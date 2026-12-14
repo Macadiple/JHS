@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+@theme {
+  --color-forest: #1B4332;
+  --color-forest-dark: #122D21;
+  --color-forest-light: #265843;
+  --color-cream: #F7F4EC;
+  --color-stonewarm: #EFECE2;
+  --color-borderwarm: #DDD7C8;
+  --color-crimson: #C1292E;
+  --color-crimson-dark: #9E1E22;
+  --color-obsidian: #161917;
+
+  --font-slab: "Roboto Slab", "Noto Sans Bengali", Georgia, serif;
+  --font-sans: "Inter", "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: #F7F4EC;
+    color: #161917;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, .font-heading {
+    font-family: var(--font-slab);
+  }
+}
+
+.text-stroke-cream {
+  color: transparent;
+  -webkit-text-stroke: 1.5px #F7F4EC;
+}
+
+.text-stroke-obsidian {
+  color: transparent;
+  -webkit-text-stroke: 1.25px #161917;
+  transition: color 0.18s ease, -webkit-text-stroke-color 0.18s ease;
+}
+
+.text-stroke-obsidian:hover {
+  color: #161917;
+  -webkit-text-stroke: 0px transparent;
+}
+
+.hero-backdrop {
+  background-color: #1B4332;
+  background-image:
+    linear-gradient(145deg, #133124 0%, #1B4332 55%, #162921 100%);
+}
+
+.hero-drafting-grid {
+  background-image:
+    linear-gradient(to right, rgba(247, 244, 236, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(247, 244, 236, 0.065) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.hero-drafting-subgrid {
+  background-image:
+    linear-gradient(to right, rgba(247, 244, 236, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(247, 244, 236, 0.025) 1px, transparent 1px);
+  background-size: 8px 8px;
+}
+
+/* Classic 24x24px black hammer cursor with white outline — desktop fine-pointer devices only, with pointer fallback */
+.cursor-hammer:not(:disabled) {
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cursor-hammer:not(:disabled),
+  .cursor-hammer:not(:disabled) button:not(:disabled),
+  .cursor-hammer:not(:disabled) label,
+  .cursor-hammer:not(:disabled) input[type="checkbox"] {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg transform='translate(1.8 -0.6) rotate(-32 12 12)'%3E%3Cg fill='%23FFFFFF' stroke='%23FFFFFF' stroke-width='2.6' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M10.2 7.8h2.6l.3 12.6a1.55 1.55 0 0 1-3.2 0Z'/%3E%3Cpath d='M4 3.2h3v1.4h2.2v-.8h4.6c4.2 0 6 1.9 6.8 4.6l-.9.5c-2.2-1.9-3.9-1.8-5.9-.6H9.2v-.9H7v1.4H4Z'/%3E%3C/g%3E%3Cg fill='%23000000'%3E%3Cpath d='M10.2 7.8h2.6l.3 12.6a1.55 1.55 0 0 1-3.2 0Z'/%3E%3Cpath d='M4 3.2h3v1.4h2.2v-.8h4.6c4.2 0 6 1.9 6.8 4.6l-.9.5c-2.2-1.9-3.9-1.8-5.9-.6H9.2v-.9H7v1.4H4Z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") 3 8, pointer;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #FFFFFF !important;
+    color: #161917 !important;
+  }
+
+  .print-only-sheet {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Janata Hardware Store",
+  "description": "Digital stock catalogue and quote enquiry portal for Janata Hardware Store — Shop # 71, KBBS Super Market, Karwan Bazar, Dhaka.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

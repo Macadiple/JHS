@@ -1,0 +1,469 @@
+import { STORE_INFO } from '../config/store';
+
+export type CategoryName =
+  | 'Locks, Latches & Security Hardware'
+  | 'Door, Window & Furniture Fittings'
+  | 'Adhesives, Sealants, Waterproofing & Finishes'
+  | 'Cutting, Grinding & Abrasives'
+  | 'Nails, Screws & Wire'
+  | 'Hand Tools, Welding, Ladders & Plumbing/Misc';
+
+export type UnitOption =
+  | 'Piece'
+  | 'Box'
+  | 'Kg'
+  | 'Pack'
+  | 'Tin'
+  | 'Roll'
+  | 'Pair'
+  | 'Tube'
+  | 'Can'
+  | 'Bottle'
+  | 'Sheet';
+
+export const STANDARD_UNITS: UnitOption[] = [
+  'Piece',
+  'Box',
+  'Kg',
+  'Pack',
+  'Tin',
+  'Roll',
+  'Pair',
+  'Tube',
+  'Can',
+  'Bottle',
+  'Sheet',
+];
+
+export type StockStatus = 'In Stock' | 'Low Stock' | 'Out of Stock' | 'Call to Confirm';
+
+export interface CatalogItem {
+  id: string;
+  itemCode: string;
+  name: string;
+  brand: string;
+  category: CategoryName;
+  defaultUnit: UnitOption;
+  stockStatus: StockStatus;
+  isOutOfStock: boolean;
+  note?: string;
+  imageUrl?: string;
+  parentProduct?: string;
+  material?: string;
+  colour?: string;
+  colourOptions?: string[];
+  price?: number | null;
+  currentStock?: number | null;
+  reorderLevel?: number | null;
+  /** Internal Warehouse ledger reference only — never render in customer-facing UI */
+  ledgerPage?: string;
+}
+
+export interface ProductVariant {
+  id: string;
+  itemId: string;
+  slNo: string;
+  name: string;
+  brand: string;
+  material?: string;
+  colour?: string;
+  label: string;
+  defaultUnit: UnitOption;
+  price: number | null;
+  currentStock: number | null;
+  stockStatus: StockStatus;
+  isOutOfStock: boolean;
+  imageUrl?: string;
+  note?: string;
+}
+
+export interface GroupedCatalogProduct {
+  groupId: string;
+  name: string;
+  brand: string;
+  category: CategoryName;
+  defaultUnit: UnitOption;
+  note?: string;
+  imageUrl?: string;
+  variants: ProductVariant[];
+  hasMultipleMaterials: boolean;
+  hasMultipleColours: boolean;
+}
+
+export interface CategoryDefinition {
+  name: CategoryName;
+  shortLabel: string;
+  code: string;
+  description: string;
+}
+
+export interface ProjectBundle {
+  id: string;
+  code: string;
+  title: string;
+  summary: string;
+  itemIds: string[];
+  itemCodes: string[];
+}
+
+export interface VerifiedClient {
+  id: string;
+  index: string;
+  name: string;
+  legalName: string;
+  sector: string;
+  monogram: string;
+}
+
+export { STORE_INFO };
+
+export const FEATURED_BRANDS = [
+  'All Brands',
+  'Albion',
+  'Fevicol',
+  'Dr. Fixit',
+  'Tata',
+  'Guli',
+  'Tri-Circle',
+  'Araldite',
+  'WD-40',
+  'Sigma',
+  'Rasa',
+] as const;
+
+export type BrandFilter = (typeof FEATURED_BRANDS)[number];
+
+export const VERIFIED_CLIENTS: VerifiedClient[] = [
+  {
+    id: 'urban-developers',
+    index: '01',
+    name: 'Urban Developers',
+    legalName: 'Urban Design & Development Ltd.',
+    sector: 'Real Estate & Construction',
+    monogram: 'UD',
+  },
+  {
+    id: 'concord',
+    index: '02',
+    name: 'Concord',
+    legalName: 'Concord Group',
+    sector: 'Real Estate & Infrastructure',
+    monogram: 'CG',
+  },
+  {
+    id: 'sel',
+    index: '03',
+    name: 'SEL',
+    legalName: 'Structural Engineers Ltd.',
+    sector: 'Structural Engineers Ltd. / Real Estate',
+    monogram: 'SEL',
+  },
+  {
+    id: 'popular-diagnostics',
+    index: '04',
+    name: 'Popular Diagnostics',
+    legalName: 'Popular Diagnostic Centre Ltd.',
+    sector: 'Healthcare & Diagnostics',
+    monogram: 'PD',
+  },
+];
+
+export const CATEGORIES: CategoryDefinition[] = [
+  {
+    name: 'Locks, Latches & Security Hardware',
+    shortLabel: 'Locks & Security',
+    code: '01',
+    description:
+      'Cylinder locks, lever sets, handle locks, dead bolts, rim night locks, glass locks, and padlocks from Albion, Guli, Sigma, Rasa, and Tri-Circle.',
+  },
+  {
+    name: 'Door, Window & Furniture Fittings',
+    shortLabel: 'Door & Furniture Fittings',
+    code: '02',
+    description:
+      'Stainless steel and brass hinges, Albion & Uberarch concealed hinges, door closers, tower bolts, magnetic holders, drawer slides, and crystal handles.',
+  },
+  {
+    name: 'Adhesives, Sealants, Waterproofing & Finishes',
+    shortLabel: 'Adhesives & Waterproofing',
+    code: '03',
+    description:
+      'Fevicol wood and synthetic adhesives, Dr. Fixit waterproofing compounds, Araldite epoxy, PU foam, silicone sealants, furniture polishes, and WD-40.',
+  },
+  {
+    name: 'Cutting, Grinding & Abrasives',
+    shortLabel: 'Cutting & Abrasives',
+    code: '04',
+    description:
+      'Tata, Golden Tata, Gold Elephant, Star, and Crocodile cutting & grinding discs, 4" flap and foam discs, wire brushes, sharpening stones, and sandpaper.',
+  },
+  {
+    name: 'Nails, Screws & Wire',
+    shortLabel: 'Nails, Screws & Wire',
+    code: '05',
+    description:
+      'China Star wire nails, concrete wire nails, roofing nails and screws, wood screws, and 16 & 14 gauge GI binding wire.',
+  },
+  {
+    name: 'Hand Tools, Welding, Ladders & Plumbing/Misc',
+    shortLabel: 'Hand Tools & Ladders',
+    code: '06',
+    description:
+      'Wire & bolt cutters, clamp vices, hammers, aluminium & stainless steel ladders, measuring tapes, welding holders, shovels, and adjustable wrenches.',
+  },
+];
+
+export const QUICK_SEARCH_CHIPS = [
+  { label: 'Albion Locks', query: 'Albion' },
+  { label: 'Fevicol', query: 'Fevicol' },
+  { label: 'Tata Discs', query: 'Tata' },
+  { label: 'SS Hinges', query: 'Stainless Steel' },
+  { label: 'Dr. Fixit', query: 'Dr. Fixit' },
+] as const;
+
+interface RawCatalogSeed {
+  itemCode: string;
+  name: string;
+  brand: string;
+  category: CategoryName;
+  defaultUnit: UnitOption;
+  note?: string;
+}
+
+const RAW_CATALOG_SEEDS: RawCatalogSeed[] = [
+  // 1. Locks, Latches & Security Hardware (23 items)
+  { itemCode: '01', name: 'Albion Door Cylinder Lock', brand: 'Albion', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+  { itemCode: '02', name: 'Albion Lever Set Lock', brand: 'Albion', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+  { itemCode: '03', name: 'Albion Handle Lock', brand: 'Albion', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+  { itemCode: '21', name: 'Centre Lock', brand: 'Standard', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+  { itemCode: '22', name: 'Door Cylindrical Lock (All)', brand: 'Assorted', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+  { itemCode: '23', name: 'Door Dead Bolt Lock (All)', brand: 'Assorted', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+  { itemCode: '28', name: 'Door Handle Lock (Sigma)', brand: 'Sigma', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+  { itemCode: '29', name: 'Door Handle Lock (Rasa)', brand: 'Rasa', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+  { itemCode: '30', name: 'Door Handle Lock (All)', brand: 'Assorted', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+  { itemCode: '33A', name: 'Drawer Lock', brand: 'Standard', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+  { itemCode: '46', name: 'Guli Cylindrical Door Lock', brand: 'Guli', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+  { itemCode: '47', name: 'Guli Dead Bolt Lock', brand: 'Guli', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+  { itemCode: '48', name: 'Guli Rim Night Lock', brand: 'Guli', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+  { itemCode: '49', name: 'Guli Handle Lock', brand: 'Guli', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+  { itemCode: '50', name: 'Glass Lock', brand: 'Standard', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+  { itemCode: '59', name: 'Padlock - Tri-Circle (Original)', brand: 'Tri-Circle', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+  { itemCode: '60', name: 'Padlock - Tri-Circle (Y)', brand: 'Tri-Circle', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+  { itemCode: '61', name: 'Padlock - Kiko', brand: 'Kiko', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+  { itemCode: '62', name: 'Padlock - HMBR', brand: 'HMBR', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+  { itemCode: '63', name: 'Padlock - Golden', brand: 'Golden', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+  { itemCode: '64', name: 'Padlock - Mobaj', brand: 'Mobaj', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+  { itemCode: '65', name: 'Padlock - Indian', brand: 'Indian', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+  { itemCode: '66', name: 'Padlock - Others / All', brand: 'Assorted', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+
+  // 2. Door, Window & Furniture Fittings (21 items)
+  { itemCode: '07', name: 'Bed Joint', brand: 'Standard', category: 'Door, Window & Furniture Fittings', defaultUnit: 'Pair' },
+  { itemCode: '18', name: 'Concealed Hinges (Albion)', brand: 'Albion', category: 'Door, Window & Furniture Fittings', defaultUnit: 'Pair' },
+  { itemCode: '19', name: 'Concealed Hinges (Uberarch)', brand: 'Uberarch', category: 'Door, Window & Furniture Fittings', defaultUnit: 'Pair' },
+  { itemCode: '24', name: 'Door Closer', brand: 'Standard', category: 'Door, Window & Furniture Fittings', defaultUnit: 'Piece' },
+  { itemCode: '25', name: 'Door Chain with Bolt', brand: 'Standard', category: 'Door, Window & Furniture Fittings', defaultUnit: 'Piece' },
+  { itemCode: '26', name: 'Door Knocker with Bolt', brand: 'Standard', category: 'Door, Window & Furniture Fittings', defaultUnit: 'Piece' },
+  { itemCode: '27', name: 'Door Seal / Brush', brand: 'Standard', category: 'Door, Window & Furniture Fittings', defaultUnit: 'Piece' },
+  { itemCode: '31', name: 'Door Magnetic Holder', brand: 'Standard', category: 'Door, Window & Furniture Fittings', defaultUnit: 'Piece' },
+  { itemCode: '32', name: 'Door Bolt', brand: 'Standard', category: 'Door, Window & Furniture Fittings', defaultUnit: 'Piece' },
+  { itemCode: '33', name: 'Drawer Slides / Channel', brand: 'Standard', category: 'Door, Window & Furniture Fittings', defaultUnit: 'Pair' },
+  { itemCode: '51', name: 'Hinges 4" Stainless Steel (3mm)', brand: 'Stainless Steel', category: 'Door, Window & Furniture Fittings', defaultUnit: 'Pair' },
+  { itemCode: '52', name: 'Hinges 4" Stainless Steel (4mm)', brand: 'Stainless Steel', category: 'Door, Window & Furniture Fittings', defaultUnit: 'Pair' },
+  { itemCode: '53', name: 'Hinges 5" Stainless Steel', brand: 'Stainless Steel', category: 'Door, Window & Furniture Fittings', defaultUnit: 'Pair' },
+  { itemCode: '54', name: 'Hinges (Brass)', brand: 'Brass', category: 'Door, Window & Furniture Fittings', defaultUnit: 'Pair' },
+  { itemCode: '55', name: 'Hinges 6\'-0" Long (Piano Hinge)', brand: 'Standard', category: 'Door, Window & Furniture Fittings', defaultUnit: 'Piece' },
+  { itemCode: '78', name: 'Tower Bolt (Stainless Steel)', brand: 'Stainless Steel', category: 'Door, Window & Furniture Fittings', defaultUnit: 'Piece' },
+  { itemCode: '79', name: 'Tower Bolt (Salam)', brand: 'Salam', category: 'Door, Window & Furniture Fittings', defaultUnit: 'Piece' },
+  { itemCode: '80', name: 'Tower Bolt (Brass)', brand: 'Brass', category: 'Door, Window & Furniture Fittings', defaultUnit: 'Piece' },
+  { itemCode: '88', name: 'Crystal Glass Lift', brand: 'Crystal', category: 'Door, Window & Furniture Fittings', defaultUnit: 'Piece' },
+  { itemCode: '89', name: 'Crystal Handle', brand: 'Crystal', category: 'Door, Window & Furniture Fittings', defaultUnit: 'Piece' },
+  { itemCode: '90', name: 'Vim Hook', brand: 'Standard', category: 'Door, Window & Furniture Fittings', defaultUnit: 'Piece' },
+
+  // 3. Adhesives, Sealants, Waterproofing & Finishes (18 items)
+  { itemCode: '04', name: 'Araldite (Epoxy Adhesive)', brand: 'Araldite', category: 'Adhesives, Sealants, Waterproofing & Finishes', defaultUnit: 'Pack' },
+  { itemCode: '05', name: 'Alkatra / M. Oil Rooftex', brand: 'Rooftex', category: 'Adhesives, Sealants, Waterproofing & Finishes', defaultUnit: 'Tin', note: 'Bitumen / roof waterproofing' },
+  { itemCode: '34', name: 'Fevicol-SH Glue', brand: 'Fevicol', category: 'Adhesives, Sealants, Waterproofing & Finishes', defaultUnit: 'Tin', note: 'Wood adhesive' },
+  { itemCode: '35', name: 'Fevicol SR-998 Solution', brand: 'Fevicol', category: 'Adhesives, Sealants, Waterproofing & Finishes', defaultUnit: 'Tin', note: 'Synthetic rubber adhesive' },
+  { itemCode: '36', name: 'Fevicol Super Glue', brand: 'Fevicol', category: 'Adhesives, Sealants, Waterproofing & Finishes', defaultUnit: 'Pack' },
+  { itemCode: '37', name: 'Fevicol 1-K PUR', brand: 'Fevicol', category: 'Adhesives, Sealants, Waterproofing & Finishes', defaultUnit: 'Bottle', note: 'Polyurethane adhesive' },
+  { itemCode: '38', name: 'Fevicol M-Seal', brand: 'Fevicol', category: 'Adhesives, Sealants, Waterproofing & Finishes', defaultUnit: 'Pack', note: 'Epoxy compound' },
+  { itemCode: '38A', name: 'Fan Putty', brand: 'Standard', category: 'Adhesives, Sealants, Waterproofing & Finishes', defaultUnit: 'Pack' },
+  { itemCode: '39', name: 'Fevi Bond', brand: 'Fevicol', category: 'Adhesives, Sealants, Waterproofing & Finishes', defaultUnit: 'Tube' },
+  { itemCode: '40', name: 'Dr. Fixit LW (Pidiproof LW+)', brand: 'Dr. Fixit', category: 'Adhesives, Sealants, Waterproofing & Finishes', defaultUnit: 'Tin', note: 'Integral waterproofing' },
+  { itemCode: '41', name: 'Dr. Fixit Super Latex', brand: 'Dr. Fixit', category: 'Adhesives, Sealants, Waterproofing & Finishes', defaultUnit: 'Tin', note: 'SBR bonding & waterproofing' },
+  { itemCode: '42', name: 'MR (Marine / Resin Adhesive)', brand: 'Standard', category: 'Adhesives, Sealants, Waterproofing & Finishes', defaultUnit: 'Tin' },
+  { itemCode: '45', name: 'Furniture Polish (China & Korea)', brand: 'China & Korea', category: 'Adhesives, Sealants, Waterproofing & Finishes', defaultUnit: 'Tin' },
+  { itemCode: '67', name: 'PU Foam (Polyurethane Spray Foam)', brand: 'Standard', category: 'Adhesives, Sealants, Waterproofing & Finishes', defaultUnit: 'Can' },
+  { itemCode: '70', name: 'Silicone Sealant', brand: 'Standard', category: 'Adhesives, Sealants, Waterproofing & Finishes', defaultUnit: 'Tube' },
+  { itemCode: '71', name: 'Spray Paint Colour', brand: 'Standard', category: 'Adhesives, Sealants, Waterproofing & Finishes', defaultUnit: 'Can' },
+  { itemCode: '72', name: 'Sprayway SS & Furniture Polish', brand: 'Sprayway', category: 'Adhesives, Sealants, Waterproofing & Finishes', defaultUnit: 'Can' },
+  { itemCode: '83', name: 'WD-40 Luboil (Lubricant Spray)', brand: 'WD-40', category: 'Adhesives, Sealants, Waterproofing & Finishes', defaultUnit: 'Can' },
+
+  // 4. Cutting, Grinding & Abrasives (12 items)
+  { itemCode: '10', name: 'Cutting & Grinding Disc (Tata)', brand: 'Tata', category: 'Cutting, Grinding & Abrasives', defaultUnit: 'Piece' },
+  { itemCode: '11', name: 'Cutting & Grinding Disc (Golden Tata)', brand: 'Golden Tata', category: 'Cutting, Grinding & Abrasives', defaultUnit: 'Piece' },
+  { itemCode: '12', name: 'Cutting & Grinding Disc (Gold Elephant)', brand: 'Gold Elephant', category: 'Cutting, Grinding & Abrasives', defaultUnit: 'Piece' },
+  { itemCode: '13', name: 'Cutting & Grinding Disc (Star)', brand: 'Star', category: 'Cutting, Grinding & Abrasives', defaultUnit: 'Piece' },
+  { itemCode: '14', name: 'Cutting & Grinding Disc (Crocodile & Konka)', brand: 'Crocodile & Konka', category: 'Cutting, Grinding & Abrasives', defaultUnit: 'Piece' },
+  { itemCode: '15', name: 'Cutting & Grinding Disc (Other & All)', brand: 'Assorted', category: 'Cutting, Grinding & Abrasives', defaultUnit: 'Piece' },
+  { itemCode: '16', name: 'Cup Brush (Wire Wheel)', brand: 'Standard', category: 'Cutting, Grinding & Abrasives', defaultUnit: 'Piece' },
+  { itemCode: '43', name: 'Foam Disc 4" Red', brand: 'Standard', category: 'Cutting, Grinding & Abrasives', defaultUnit: 'Piece' },
+  { itemCode: '44', name: 'Flap Disc 4"', brand: 'Standard', category: 'Cutting, Grinding & Abrasives', defaultUnit: 'Piece' },
+  { itemCode: '73', name: 'Steel Wire Brush', brand: 'Standard', category: 'Cutting, Grinding & Abrasives', defaultUnit: 'Piece' },
+  { itemCode: '75', name: '8" Sharpening Stone', brand: 'Standard', category: 'Cutting, Grinding & Abrasives', defaultUnit: 'Piece' },
+  { itemCode: '81', name: 'Waterproof Abrasive Paper (Sandpaper)', brand: 'Standard', category: 'Cutting, Grinding & Abrasives', defaultUnit: 'Sheet' },
+
+  // 5. Nails, Screws & Wire (6 items)
+  { itemCode: '09', name: 'China Star Wire Nail', brand: 'China Star', category: 'Nails, Screws & Wire', defaultUnit: 'Kg' },
+  { itemCode: '20', name: 'Concrete Wire Nail', brand: 'Standard', category: 'Nails, Screws & Wire', defaultUnit: 'Kg' },
+  { itemCode: '68', name: 'Roofing Nail', brand: 'Standard', category: 'Nails, Screws & Wire', defaultUnit: 'Kg' },
+  { itemCode: '69', name: 'Roofing Screw', brand: 'Standard', category: 'Nails, Screws & Wire', defaultUnit: 'Box' },
+  { itemCode: '76', name: 'Wood Screw', brand: 'Standard', category: 'Nails, Screws & Wire', defaultUnit: 'Box' },
+  { itemCode: '86', name: 'GI Wire (16 & 14 Gauge)', brand: 'Standard', category: 'Nails, Screws & Wire', defaultUnit: 'Kg' },
+
+  // 6. Hand Tools, Welding, Ladders & Plumbing/Misc (13 items)
+  { itemCode: '06', name: 'Boma Kata (Wire / Bolt Cutter)', brand: 'Standard', category: 'Hand Tools, Welding, Ladders & Plumbing/Misc', defaultUnit: 'Piece' },
+  { itemCode: '08', name: 'Bucket', brand: 'Standard', category: 'Hand Tools, Welding, Ladders & Plumbing/Misc', defaultUnit: 'Piece' },
+  { itemCode: '17', name: 'Clamp Vice', brand: 'Standard', category: 'Hand Tools, Welding, Ladders & Plumbing/Misc', defaultUnit: 'Piece' },
+  { itemCode: '56', name: 'Hammer (Ball Pein & Claw)', brand: 'Standard', category: 'Hand Tools, Welding, Ladders & Plumbing/Misc', defaultUnit: 'Piece' },
+  { itemCode: '56A', name: 'Osel', brand: 'Standard', category: 'Hand Tools, Welding, Ladders & Plumbing/Misc', defaultUnit: 'Piece' },
+  { itemCode: '57', name: 'Ladder - Aluminium', brand: 'Standard', category: 'Hand Tools, Welding, Ladders & Plumbing/Misc', defaultUnit: 'Piece' },
+  { itemCode: '58', name: 'Ladder - Stainless Steel', brand: 'Stainless Steel', category: 'Hand Tools, Welding, Ladders & Plumbing/Misc', defaultUnit: 'Piece' },
+  { itemCode: '74', name: 'Steel Measuring Tape', brand: 'Standard', category: 'Hand Tools, Welding, Ladders & Plumbing/Misc', defaultUnit: 'Piece' },
+  { itemCode: '77', name: 'Shovel - Steel', brand: 'Standard', category: 'Hand Tools, Welding, Ladders & Plumbing/Misc', defaultUnit: 'Piece' },
+  { itemCode: '82', name: 'Welding Holder', brand: 'Standard', category: 'Hand Tools, Welding, Ladders & Plumbing/Misc', defaultUnit: 'Piece' },
+  { itemCode: '84', name: 'Adjustable Wrench', brand: 'Standard', category: 'Hand Tools, Welding, Ladders & Plumbing/Misc', defaultUnit: 'Piece' },
+  { itemCode: '85', name: 'Flat Bar Clamp', brand: 'Standard', category: 'Hand Tools, Welding, Ladders & Plumbing/Misc', defaultUnit: 'Piece' },
+  { itemCode: '87', name: 'Red Cock / GI Wire', brand: 'Standard', category: 'Hand Tools, Welding, Ladders & Plumbing/Misc', defaultUnit: 'Piece' },
+];
+
+export const CATALOG_ITEMS: CatalogItem[] = RAW_CATALOG_SEEDS.map((seed, index) => ({
+  id: `item-${String(index + 1).padStart(2, '0')}`,
+  stockStatus: 'In Stock',
+  isOutOfStock: false,
+  ...seed,
+}));
+
+export const CATALOG_BY_ID: Record<string, CatalogItem> = Object.fromEntries(
+  CATALOG_ITEMS.map((item) => [item.id, item]),
+);
+
+function findItemIdByCode(code: string): string {
+  const found = CATALOG_ITEMS.find((item) => item.itemCode === code);
+  if (!found) {
+    throw new Error(`Missing catalog item code: ${code}`);
+  }
+  return found.id;
+}
+
+export const PROJECT_BUNDLES: ProjectBundle[] = [
+  {
+    id: 'bundle-door-fitout',
+    code: 'Bundle 01',
+    title: 'Door Installation Kit',
+    summary:
+      'Cylinder lock, 4" stainless steel hinges, door closer, stainless steel tower bolt, and magnetic holder for complete door fitting.',
+    itemIds: [
+      findItemIdByCode('01'),
+      findItemIdByCode('51'),
+      findItemIdByCode('24'),
+      findItemIdByCode('78'),
+      findItemIdByCode('31'),
+    ],
+    itemCodes: ['01', '51', '24', '78', '31'],
+  },
+  {
+    id: 'bundle-woodwork-cabinet',
+    code: 'Bundle 02',
+    title: 'Woodwork & Cabinet Kit',
+    summary:
+      'Fevicol-SH wood adhesive, Albion concealed hinges, drawer channels, wood screws, and drawer lock for cabinetry and joinery.',
+    itemIds: [
+      findItemIdByCode('34'),
+      findItemIdByCode('18'),
+      findItemIdByCode('33'),
+      findItemIdByCode('76'),
+      findItemIdByCode('33A'),
+    ],
+    itemCodes: ['34', '18', '33', '76', '33A'],
+  },
+  {
+    id: 'bundle-metalwork-site',
+    code: 'Bundle 03',
+    title: 'Metalwork & Fabrication Kit',
+    summary:
+      'Tata cutting & grinding discs, 4" flap disc, welding holder, steel wire brush, and WD-40 spray for workshop and site fabrication.',
+    itemIds: [
+      findItemIdByCode('10'),
+      findItemIdByCode('44'),
+      findItemIdByCode('82'),
+      findItemIdByCode('73'),
+      findItemIdByCode('83'),
+    ],
+    itemCodes: ['10', '44', '82', '73', '83'],
+  },
+];
+
+export const SAMPLE_BULK_LIST = [
+  'Albion Door Cylinder Lock x10',
+  'Hinges 4" Stainless Steel (3mm) x20',
+  'Fevicol-SH Glue x5',
+  'Tata cutting disc x50',
+  'Dr. Fixit LW x4',
+].join('\n');
+
+export function getSizeSpecPresets(item: CatalogItem): string[] {
+  const lower = item.name.toLowerCase();
+
+  if (lower.includes('padlock')) {
+    return ['32mm', '50mm', '63mm'];
+  }
+  if (lower.includes('fevicol') || lower.includes('dr. fixit') || lower.includes('alkatra') || lower.includes('marine / resin')) {
+    return ['500g', '1kg', '5kg'];
+  }
+  if (lower.includes('araldite') || lower.includes('m-seal') || lower.includes('super glue') || lower.includes('fan putty') || lower.includes('fevi bond')) {
+    return ['Small Pack', 'Medium Pack', 'Large Pack'];
+  }
+  if (lower.includes('silicone') || lower.includes('pu foam') || lower.includes('wd-40') || lower.includes('spray') || lower.includes('polish')) {
+    return ['300ml', '400ml', '500ml'];
+  }
+  if (lower.includes('wood screw') || lower.includes('roofing screw')) {
+    return ['1"', '1.5"', '2"', '2.5"'];
+  }
+  if (lower.includes('wire nail') || lower.includes('roofing nail')) {
+    return ['1"', '1.5"', '2"', '3"'];
+  }
+  if (lower.includes('gi wire')) {
+    return ['14G', '16G'];
+  }
+  if (lower.includes('concealed hinges')) {
+    return ['Full Overlay', 'Half Overlay', 'Inset'];
+  }
+  if (lower.includes('hinges')) {
+    return ['4" (3mm)', '4" (4mm)', '5"'];
+  }
+  if (lower.includes('cutting & grinding disc') || lower.includes('flap disc') || lower.includes('foam disc')) {
+    return ['4"', '7"', '14"'];
+  }
+  if (lower.includes('tower bolt') || lower.includes('door bolt')) {
+    return ['4"', '6"', '8"', '10"'];
+  }
+  if (lower.includes('drawer slides')) {
+    return ['14"', '16"', '18"', '20"'];
+  }
+  if (lower.includes('ladder')) {
+    return ['4 Step', '6 Step', '8 Step'];
+  }
+  if (lower.includes('measuring tape')) {
+    return ['3m (10ft)', '5m (16ft)', '7.5m (25ft)'];
+  }
+  if (lower.includes('sandpaper') || lower.includes('abrasive paper')) {
+    return ['80 Grit', '120 Grit', '220 Grit', '400 Grit'];
+  }
+  if (lower.includes('lock')) {
+    return ['Standard', '60mm Backset', '70mm Backset'];
+  }
+
+  return ['Standard', 'Medium', 'Heavy Duty'];
+}
+

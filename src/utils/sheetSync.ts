@@ -1,0 +1,742 @@
+import { GOOGLE_SHEET_CSV_URL } from '../config/store';
+import {
+  CATALOG_ITEMS,
+  STANDARD_UNITS,
+  type CatalogItem,
+  type CategoryName,
+  type StockStatus,
+  type UnitOption,
+} from '../data/catalog';
+import { normalizeImageUrl } from '../data/productImages';
+
+export type CatalogSyncStatus = 'syncing' | 'live' | 'offline';
+
+export interface LiveCatalogResult {
+  items: CatalogItem[];
+  source: 'live' | 'offline';
+  syncedAt?: Date;
+}
+
+/**
+ * RFC-4180 compliant CSV parser that safely handles quoted fields containing
+ * commas, escaped double quotes ("" -> "), inch (") and foot (') marks,
+ * UTF-8 BOM, and CRLF / LF line endings.
+ */
+export function parseCsvRows(rawText: string): string[][] {
+  const text = rawText.replace(/^\uFEFF/, '');
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"' && field.length === 0) {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(field);
+      field = '';
+    } else if (ch === '\r') {
+      if (text[i + 1] === '\n') {
+        i += 1;
+      }
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else if (ch === '\n') {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else {
+      field += ch;
+    }
+  }
+
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+
+  return rows;
+}
+
+export function mapSheetCategory(rawCategory: string): CategoryName {
+  const lower = rawCategory.trim().toLowerCase();
+
+  if (lower.includes('lock') || lower.includes('latch') || lower.includes('security')) {
+    return 'Locks, Latches & Security Hardware';
+  }
+  if (
+    lower.includes('door') ||
+    lower.includes('window') ||
+    lower.includes('furniture') ||
+    lower.includes('fitting') ||
+    lower.includes('hinge')
+  ) {
+    return 'Door, Window & Furniture Fittings';
+  }
+  if (
+    lower.includes('adhesive') ||
+    lower.includes('sealant') ||
+    lower.includes('waterproof') ||
+    lower.includes('finish') ||
+    lower.includes('glue')
+  ) {
+    return 'Adhesives, Sealants, Waterproofing & Finishes';
+  }
+  if (
+    lower.includes('cutting') ||
+    lower.includes('grinding') ||
+    lower.includes('abrasive') ||
+    lower.includes('disc')
+  ) {
+    return 'Cutting, Grinding & Abrasives';
+  }
+  if (lower.includes('nail') || lower.includes('screw') || lower.includes('wire')) {
+    return 'Nails, Screws & Wire';
+  }
+  if (
+    lower.includes('tool') ||
+    lower.includes('welding') ||
+    lower.includes('ladder') ||
+    lower.includes('plumbing') ||
+    lower.includes('misc')
+  ) {
+    return 'Hand Tools, Welding, Ladders & Plumbing/Misc';
+  }
+
+  return 'Hand Tools, Welding, Ladders & Plumbing/Misc';
+}
+
+const UNIT_ALIAS_MAP: Record<string, UnitOption> = {
+  piece: 'Piece',
+  pieces: 'Piece',
+  pc: 'Piece',
+  pcs: 'Piece',
+  box: 'Box',
+  boxes: 'Box',
+  kg: 'Kg',
+  kgs: 'Kg',
+  kilogram: 'Kg',
+  pack: 'Pack',
+  packs: 'Pack',
+  pkt: 'Pack',
+  tin: 'Tin',
+  tins: 'Tin',
+  roll: 'Roll',
+  rolls: 'Roll',
+  pair: 'Pair',
+  pairs: 'Pair',
+  tube: 'Tube',
+  tubes: 'Tube',
+  can: 'Can',
+  cans: 'Can',
+  bottle: 'Bottle',
+  bottles: 'Bottle',
+  sheet: 'Sheet',
+  sheets: 'Sheet',
+};
+
+export function mapSheetUnit(rawUnit: string): UnitOption {
+  const cleaned = rawUnit.trim();
+  if (!cleaned) return 'Piece';
+
+  const exact = STANDARD_UNITS.find((u) => u.toLowerCase() === cleaned.toLowerCase());
+  if (exact) return exact;
+
+  const alias = UNIT_ALIAS_MAP[cleaned.toLowerCase()];
+  if (alias) return alias;
+
+  return 'Piece';
+}
+
+export function mapSheetStockStatus(
+  rawStatus: string,
+  currentStockRaw?: string,
+  reorderLevelRaw?: string,
+): StockStatus {
+  const trimmedStock = (currentStockRaw ?? '').trim();
+  const stockNum = trimmedStock !== '' ? Number(trimmedStock) : NaN;
+
+  // Treat item as Out of Stock if Current Stock / Stock Qty is 0 (or <= 0)
+  if (Number.isFinite(stockNum) && stockNum <= 0) {
+    return 'Out of Stock';
+  }
+
+  const lower = rawStatus.trim().toLowerCase();
+
+  if (
+    lower === 'out of stock' ||
+    lower === 'out-of-stock' ||
+    lower === 'outofstock' ||
+    lower === 'out' ||
+    lower === 'sold out' ||
+    lower === 'unavailable' ||
+    lower === 'restock' ||
+    lower === '0'
+  ) {
+    return 'Out of Stock';
+  }
+
+  if (
+    lower === 'in stock' ||
+    lower === 'instock' ||
+    lower === 'available' ||
+    lower === 'stocked' ||
+    lower === 'ready' ||
+    lower === 'yes'
+  ) {
+    return 'In Stock';
+  }
+
+  if (
+    lower === 'low stock' ||
+    lower === 'lowstock' ||
+    lower === 'low' ||
+    lower === 'limited' ||
+    lower === 'few left' ||
+    lower === 'reorder'
+  ) {
+    return 'Low Stock';
+  }
+
+  if (
+    lower === 'call to confirm' ||
+    lower === 'call' ||
+    lower === 'confirm' ||
+    lower === 'pending' ||
+    lower === 'pending count' ||
+    lower === 'ask' ||
+    lower === 'check' ||
+    lower === 'tbd'
+  ) {
+    return 'Call to Confirm';
+  }
+
+  // If Status cell is blank, derive availability from positive numeric Current Stock
+  if (Number.isFinite(stockNum)) {
+    const reorderNum = reorderLevelRaw?.trim() ? Number(reorderLevelRaw.trim()) : NaN;
+    if (Number.isFinite(reorderNum) && reorderNum > 0 && stockNum <= reorderNum) {
+      return 'Low Stock';
+    }
+    return 'In Stock';
+  }
+
+  return 'Call to Confirm';
+}
+
+const KNOWN_BRAND_MATCHERS: Array<{ pattern: RegExp; brand: string }> = [
+  { pattern: /\balbion\b/i, brand: 'Albion' },
+  { pattern: /\bfevicol\b|\bfevi\s*bond\b/i, brand: 'Fevicol' },
+  { pattern: /\bdr\.?\s*fixit\b/i, brand: 'Dr. Fixit' },
+  { pattern: /\bgolden\s+tata\b/i, brand: 'Golden Tata' },
+  { pattern: /\btata\b/i, brand: 'Tata' },
+  { pattern: /\bgold\s+elephant\b/i, brand: 'Gold Elephant' },
+  { pattern: /\bchina\s+star\b/i, brand: 'China Star' },
+  { pattern: /\bcrocodile\b/i, brand: 'Crocodile & Konka' },
+  { pattern: /\bstar\b/i, brand: 'Star' },
+  { pattern: /\bguli\b/i, brand: 'Guli' },
+  { pattern: /\btri[-\s]?circle\b/i, brand: 'Tri-Circle' },
+  { pattern: /\baraldite\b/i, brand: 'Araldite' },
+  { pattern: /\bwd[-\s]?40\b/i, brand: 'WD-40' },
+  { pattern: /\bsigma\b/i, brand: 'Sigma' },
+  { pattern: /\brasa\b/i, brand: 'Rasa' },
+  { pattern: /\buberarch\b/i, brand: 'Uberarch' },
+  { pattern: /\bkiko\b/i, brand: 'Kiko' },
+  { pattern: /\bhmbr\b/i, brand: 'HMBR' },
+  { pattern: /\bmobaj\b/i, brand: 'Mobaj' },
+  { pattern: /\brooftex\b/i, brand: 'Rooftex' },
+  { pattern: /\bsprayway\b/i, brand: 'Sprayway' },
+  { pattern: /\bsalam\b/i, brand: 'Salam' },
+  { pattern: /\bcrystal\b/i, brand: 'Crystal' },
+  { pattern: /\bchina\s*&\s*korea\b/i, brand: 'China & Korea' },
+  { pattern: /\bgolden\b/i, brand: 'Golden' },
+  { pattern: /\bindian\b/i, brand: 'Indian' },
+  { pattern: /\bstainless\s+steel\b/i, brand: 'Stainless Steel' },
+  { pattern: /\bbrass\b/i, brand: 'Brass' },
+  { pattern: /\(all\)|others\s*\/\s*all|other\s*&\s*all/i, brand: 'Assorted' },
+];
+
+export function inferBrandFromName(name: string): string {
+  for (const matcher of KNOWN_BRAND_MATCHERS) {
+    if (matcher.pattern.test(name)) {
+      return matcher.brand;
+    }
+  }
+  return 'Standard';
+}
+
+export function cleanCustomerNote(rawNote?: string): string | undefined {
+  const cleaned = (rawNote ?? '').trim();
+  if (!cleaned) return undefined;
+  // Filter internal ledger/handwritten audit notes from customer-facing catalog cards
+  if (/^(handwritten\b|ledger\s*page\b|warehouse\b|god[ao]wn\b|stock\s*book\b)/i.test(cleaned)) {
+    return undefined;
+  }
+  return cleaned;
+}
+
+/**
+ * Parses an optional BDT price cell (e.g. "৳ 4,500", "4500", "BDT 3,200.50").
+ * Returns null if blank or non-numeric so the store never invents prices.
+ */
+export function parseBdtPrice(rawPrice?: string): number | null {
+  const cleaned = (rawPrice ?? '').trim();
+  if (!cleaned) return null;
+  if (/^(call|quote|tbd|n\/?a|pending|-+|ask)$/i.test(cleaned)) return null;
+
+  const stripped = cleaned
+    .replace(/৳|bdt|tk\.?|taka|\/-|\s|,/gi, '')
+    .replace(/\/(pc|piece|box|kg|pack|tin|roll|pair|tube|can|bottle|sheet)s?$/i, '');
+
+  if (!/^\d+(?:\.\d{1,2})?$/.test(stripped)) return null;
+  const num = Number(stripped);
+  return Number.isFinite(num) && num > 0 ? num : null;
+}
+
+const KNOWN_COLOUR_TOKENS = new Set([
+  'clear',
+  'transparent',
+  'white',
+  'black',
+  'red',
+  'blue',
+  'green',
+  'yellow',
+  'grey',
+  'gray',
+  'silver',
+  'gold',
+  'golden',
+  'brown',
+  'orange',
+  'pink',
+  'purple',
+  'cream',
+  'ivory',
+  'matte black',
+  'gloss black',
+  'gloss white',
+  'chrome',
+  'bronze',
+  'copper',
+]);
+
+function titleCaseColour(token: string): string {
+  return token
+    .trim()
+    .split(/\s+/)
+    .map((word) => (word ? word[0].toUpperCase() + word.slice(1).toLowerCase() : ''))
+    .join(' ');
+}
+
+/**
+ * Extracts explicit colour values from a dedicated Colour column, or from
+ * Notes / Size-Spec ONLY when explicit colour tokens are listed in the sheet.
+ */
+export function extractSheetColours(
+  rawColourCol?: string,
+  rawNotesOrSpec?: string,
+  allowNoteColourScan = false,
+): { colour?: string; colourOptions?: string[] } {
+  const colTrimmed = (rawColourCol ?? '').trim();
+  if (colTrimmed) {
+    const parts = colTrimmed
+      .split(/\s*[/,|]\s*/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    const unique = Array.from(new Set(parts.map(titleCaseColour)));
+    if (unique.length === 1) {
+      return { colour: unique[0] };
+    }
+    if (unique.length > 1) {
+      return { colourOptions: unique };
+    }
+  }
+
+  if (allowNoteColourScan && rawNotesOrSpec?.trim()) {
+    const text = rawNotesOrSpec.trim();
+    // Look for "Colours: Clear / White / Black" or plain slash/comma lists of known colours
+    const prefixed = text.match(/(?:colou?rs?|shades?)\s*[:\-]\s*([^.;\n]+)/i);
+    const candidateSegment = prefixed ? prefixed[1] : text;
+    const parts = candidateSegment
+      .split(/\s*[/,|]\s*/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+
+    if (parts.length >= 2) {
+      const matched = parts.filter((p) => KNOWN_COLOUR_TOKENS.has(p.toLowerCase()));
+      if (matched.length === parts.length) {
+        const unique = Array.from(new Set(matched.map(titleCaseColour)));
+        if (unique.length > 1) {
+          return { colourOptions: unique };
+        }
+      }
+    }
+  }
+
+  return {};
+}
+
+function normalizeHeader(header: string): string {
+  return header.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function normalizeNameKey(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+interface HeaderColumnMap {
+  headerRowIndex: number;
+  codeIdx: number;
+  ledgerPageIdx: number;
+  nameIdx: number;
+  categoryIdx: number;
+  unitIdx: number;
+  statusIdx: number;
+  brandIdx: number;
+  notesIdx: number;
+  currentStockIdx: number;
+  reorderLevelIdx: number;
+  imageUrlIdx: number;
+  parentProductIdx: number;
+  materialIdx: number;
+  colourIdx: number;
+  priceIdx: number;
+  sizeSpecIdx: number;
+}
+
+function detectHeaderColumns(rows: string[][]): HeaderColumnMap | null {
+  const scanLimit = Math.min(rows.length, 15);
+
+  for (let r = 0; r < scanLimit; r += 1) {
+    const normalized = rows[r].map(normalizeHeader);
+    const nameIdx = normalized.findIndex(
+      (h) =>
+        h === 'product name (cleaned)' ||
+        h === 'product name' ||
+        h.startsWith('product name') ||
+        h === 'item name' ||
+        h === 'product' ||
+        h === 'name',
+    );
+    const categoryIdx = normalized.findIndex(
+      (h) => h === 'category' || h.includes('category'),
+    );
+    const unitIdx = normalized.findIndex(
+      (h) =>
+        h === 'unit' ||
+        h === 'default unit' ||
+        h === 'uom' ||
+        (h.includes('unit') && !h.includes('price') && !h.includes('rate')),
+    );
+    const statusIdx = normalized.findIndex(
+      (h) => h === 'status' || h.includes('stock status') || h.includes('availability'),
+    );
+
+    if (nameIdx !== -1 && (categoryIdx !== -1 || unitIdx !== -1 || statusIdx !== -1)) {
+      const codeIdx = normalized.findIndex(
+        (h) =>
+          h === 'sl no' ||
+          h === 'sl' ||
+          h === 'sl #' ||
+          h === 'code' ||
+          h === 'item code' ||
+          h === 'no',
+      );
+      const ledgerPageIdx = normalized.findIndex(
+        (h) =>
+          h === 'warehouse ledger page' ||
+          h === 'ledger page' ||
+          h.includes('ledger page'),
+      );
+      const brandIdx = normalized.findIndex((h) => h === 'brand' || h.includes('brand'));
+      const notesIdx = normalized.findIndex(
+        (h) => h === 'notes' || h === 'note' || h.includes('application'),
+      );
+      const currentStockIdx = normalized.findIndex(
+        (h) =>
+          h === 'current stock' ||
+          h === 'stock qty' ||
+          h === 'stock quantity' ||
+          h === 'qty in stock' ||
+          h === 'stock' ||
+          h === 'qty',
+      );
+      const reorderLevelIdx = normalized.findIndex(
+        (h) => h === 'reorder level' || h.includes('reorder'),
+      );
+      const imageUrlIdx = normalized.findIndex(
+        (h) =>
+          h === 'image url' ||
+          h === 'image_url' ||
+          h === 'imageurl' ||
+          h === 'image' ||
+          h === 'photo url' ||
+          h === 'photo' ||
+          h === 'picture' ||
+          h === 'img url',
+      );
+      const parentProductIdx = normalized.findIndex(
+        (h) =>
+          h === 'parent product' ||
+          h === 'parent_product' ||
+          h === 'parent' ||
+          h === 'product group' ||
+          h === 'base product',
+      );
+      const materialIdx = normalized.findIndex(
+        (h) =>
+          h === 'material / spec' ||
+          h === 'material/spec' ||
+          h === 'material spec' ||
+          h === 'material' ||
+          h === 'material / type' ||
+          h === 'material/type',
+      );
+      const colourIdx = normalized.findIndex(
+        (h) =>
+          h === 'colour' ||
+          h === 'color' ||
+          h === 'colours' ||
+          h === 'colors' ||
+          h === 'shade',
+      );
+      const priceIdx = normalized.findIndex(
+        (h) =>
+          h === 'unit price (bdt)' ||
+          h === 'price (bdt)' ||
+          h === 'unit price' ||
+          h === 'unit_price' ||
+          h === 'price' ||
+          h === 'rate' ||
+          h === 'unit rate' ||
+          h === 'bdt',
+      );
+      const sizeSpecIdx = normalized.findIndex(
+        (h) => h === 'size/spec' || h === 'size / spec' || h === 'spec' || h === 'specification',
+      );
+
+      return {
+        headerRowIndex: r,
+        codeIdx,
+        ledgerPageIdx,
+        nameIdx,
+        categoryIdx,
+        unitIdx,
+        statusIdx,
+        brandIdx,
+        notesIdx,
+        currentStockIdx,
+        reorderLevelIdx,
+        imageUrlIdx,
+        parentProductIdx,
+        materialIdx,
+        colourIdx,
+        priceIdx,
+        sizeSpecIdx,
+      };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Parses a published Google Sheet CSV feed into clean CatalogItem records with
+ * dynamic alphanumeric IDs (`item-01`, `item-02`, ...), mapped categories,
+ * normalized units, and stock statuses.
+ */
+export function parseGoogleSheetCsv(
+  csvText: string,
+  fallbackCatalog: CatalogItem[] = CATALOG_ITEMS,
+): CatalogItem[] {
+  const rows = parseCsvRows(csvText);
+  if (rows.length < 2) return [];
+
+  const cols = detectHeaderColumns(rows);
+  if (!cols) return [];
+
+  const fallbackByCode = new Map<string, CatalogItem>();
+  const fallbackByName = new Map<string, CatalogItem>();
+  for (const item of fallbackCatalog) {
+    fallbackByCode.set(item.itemCode.trim().toUpperCase(), item);
+    fallbackByName.set(normalizeNameKey(item.name), item);
+  }
+
+  const parsedItems: CatalogItem[] = [];
+
+  for (let r = cols.headerRowIndex + 1; r < rows.length; r += 1) {
+    const row = rows[r];
+    const rawName = (row[cols.nameIdx] ?? '').trim();
+    if (!rawName) continue;
+
+    // Skip accidental summary/footer rows
+    if (/^(total|summary|grand total)\b/i.test(rawName)) continue;
+
+    const rawCode = cols.codeIdx >= 0 ? (row[cols.codeIdx] ?? '').trim() : '';
+    const itemIndex = parsedItems.length + 1;
+    const paddedIndex = String(itemIndex).padStart(2, '0');
+    // Preserve two-digit SL padding (e.g. "1" -> "01", "57" -> "57")
+    const normalizedSl =
+      rawCode && /^\d+$/.test(rawCode) && rawCode.length < 2
+        ? rawCode.padStart(2, '0')
+        : rawCode;
+    const itemCode = normalizedSl || paddedIndex;
+
+    const rawLedgerPage =
+      cols.ledgerPageIdx >= 0 ? (row[cols.ledgerPageIdx] ?? '').trim() : '';
+    const ledgerPage = rawLedgerPage && rawLedgerPage !== '-' ? rawLedgerPage : undefined;
+
+    const matchedSeed =
+      fallbackByName.get(normalizeNameKey(rawName)) ??
+      fallbackByCode.get(itemCode.toUpperCase());
+
+    const rawCategory = cols.categoryIdx >= 0 ? (row[cols.categoryIdx] ?? '').trim() : '';
+    const category = rawCategory
+      ? mapSheetCategory(rawCategory)
+      : (matchedSeed?.category ?? 'Hand Tools, Welding, Ladders & Plumbing/Misc');
+
+    const rawUnit = cols.unitIdx >= 0 ? (row[cols.unitIdx] ?? '').trim() : '';
+    const defaultUnit = rawUnit
+      ? mapSheetUnit(rawUnit)
+      : (matchedSeed?.defaultUnit ?? 'Piece');
+
+    const rawStatus = cols.statusIdx >= 0 ? (row[cols.statusIdx] ?? '').trim() : '';
+    const rawCurrentStock =
+      cols.currentStockIdx >= 0 ? (row[cols.currentStockIdx] ?? '').trim() : '';
+    const parsedStockNum = rawCurrentStock !== '' ? Number(rawCurrentStock) : NaN;
+    const currentStock = Number.isFinite(parsedStockNum) ? parsedStockNum : null;
+
+    const rawReorderLevel =
+      cols.reorderLevelIdx >= 0 ? (row[cols.reorderLevelIdx] ?? '').trim() : '';
+    const parsedReorderNum = rawReorderLevel !== '' ? Number(rawReorderLevel) : NaN;
+    const reorderLevel = Number.isFinite(parsedReorderNum) ? parsedReorderNum : null;
+
+    const stockStatus = mapSheetStockStatus(rawStatus, rawCurrentStock, rawReorderLevel);
+    const isOutOfStock = stockStatus === 'Out of Stock';
+
+    const rawBrand = cols.brandIdx >= 0 ? (row[cols.brandIdx] ?? '').trim() : '';
+    const brand = rawBrand || matchedSeed?.brand || inferBrandFromName(rawName);
+
+    const rawNote = cols.notesIdx >= 0 ? row[cols.notesIdx] : undefined;
+    const note = cleanCustomerNote(rawNote) ?? matchedSeed?.note;
+
+    const rawImageUrl = cols.imageUrlIdx >= 0 ? row[cols.imageUrlIdx] : undefined;
+    const imageUrl = normalizeImageUrl(rawImageUrl);
+
+    const parentProduct =
+      cols.parentProductIdx >= 0 ? (row[cols.parentProductIdx] ?? '').trim() || undefined : undefined;
+    const material =
+      cols.materialIdx >= 0 ? (row[cols.materialIdx] ?? '').trim() || undefined : undefined;
+    const rawColour = cols.colourIdx >= 0 ? row[cols.colourIdx] : undefined;
+    const rawSizeSpec = cols.sizeSpecIdx >= 0 ? row[cols.sizeSpecIdx] : undefined;
+    const isColourCapable =
+      itemCode === '70' ||
+      itemCode === '71' ||
+      /\b(colour|color|spray\s*paint|silicone\s*sealant)\b/i.test(rawName);
+    const { colour, colourOptions } = extractSheetColours(
+      rawColour,
+      [rawSizeSpec, note].filter(Boolean).join(' | '),
+      isColourCapable,
+    );
+
+    const rawPrice = cols.priceIdx >= 0 ? row[cols.priceIdx] : undefined;
+    const price = parseBdtPrice(rawPrice);
+
+    parsedItems.push({
+      id: `item-${paddedIndex}`,
+      itemCode,
+      name: rawName,
+      brand,
+      category,
+      defaultUnit,
+      stockStatus,
+      isOutOfStock,
+      currentStock,
+      reorderLevel,
+      price,
+      ...(ledgerPage ? { ledgerPage } : {}),
+      ...(note ? { note } : {}),
+      ...(imageUrl ? { imageUrl } : {}),
+      ...(parentProduct ? { parentProduct } : {}),
+      ...(material ? { material } : {}),
+      ...(colour ? { colour } : {}),
+      ...(colourOptions ? { colourOptions } : {}),
+    });
+  }
+
+  return parsedItems;
+}
+
+export function buildCacheBustedSheetUrl(
+  baseUrl: string = GOOGLE_SHEET_CSV_URL,
+  timestamp: number = Date.now(),
+): string {
+  const separator = baseUrl.includes('?') ? '&' : '?';
+  return `${baseUrl}${separator}t=${timestamp}`;
+}
+
+export async function fetchLiveCatalog(options?: {
+  url?: string;
+  fetchImpl?: typeof fetch;
+  timeoutMs?: number;
+}): Promise<LiveCatalogResult> {
+  const baseUrl = options?.url ?? GOOGLE_SHEET_CSV_URL;
+  const fetchFn = options?.fetchImpl ?? fetch;
+  const timeoutMs = options?.timeoutMs ?? 8000;
+
+  if (!baseUrl.trim()) {
+    return { items: CATALOG_ITEMS, source: 'offline' };
+  }
+
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer =
+    controller && timeoutMs > 0
+      ? setTimeout(() => controller.abort(), timeoutMs)
+      : null;
+
+  try {
+    const requestUrl = buildCacheBustedSheetUrl(baseUrl);
+    const response = await fetchFn(requestUrl, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: controller?.signal,
+    });
+
+    if (!response.ok) {
+      return { items: CATALOG_ITEMS, source: 'offline' };
+    }
+
+    const csvText = await response.text();
+    const parsed = parseGoogleSheetCsv(csvText, CATALOG_ITEMS);
+
+    if (parsed.length === 0) {
+      return { items: CATALOG_ITEMS, source: 'offline' };
+    }
+
+    return {
+      items: parsed,
+      source: 'live',
+      syncedAt: new Date(),
+    };
+  } catch {
+    return { items: CATALOG_ITEMS, source: 'offline' };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}

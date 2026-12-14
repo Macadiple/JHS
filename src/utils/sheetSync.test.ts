@@ -1,0 +1,225 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { GOOGLE_SHEET_CSV_URL } from '../config/store';
+import { CATALOG_ITEMS } from '../data/catalog';
+import {
+  buildCacheBustedSheetUrl,
+  cleanCustomerNote,
+  fetchLiveCatalog,
+  mapSheetCategory,
+  mapSheetStockStatus,
+  mapSheetUnit,
+  parseCsvRows,
+  parseGoogleSheetCsv,
+} from './sheetSync';
+import {
+  buildWhatsAppQuoteMessage,
+  filterCatalogItems,
+  formatQuoteRequestText,
+  upsertQuoteEntry,
+} from './catalogLogic';
+
+test('parseCsvRows properly parses quoted inch/foot marks, commas, and CRLF line endings', () => {
+  const csv = [
+    ',SL No,Category,Product Name (Cleaned),Unit,Status,Notes',
+    ',51,"Door, Window & Furniture Fittings","Hinges 4"" Stainless Steel (3mm)",Pair,In Stock,',
+    ',55,"Door, Window & Furniture Fittings","Hinges 6\'-0"" Long (Piano Hinge)",Piece,Low Stock,',
+    ',44,"Cutting, Grinding & Abrasives","Flap Disc 4""",Piece,Out of Stock,"Metal finishing"',
+  ].join('\r\n');
+
+  const rows = parseCsvRows(csv);
+  assert.equal(rows.length, 4);
+  assert.equal(rows[1][2], 'Door, Window & Furniture Fittings');
+  assert.equal(rows[1][3], 'Hinges 4" Stainless Steel (3mm)');
+  assert.equal(rows[2][3], 'Hinges 6\'-0" Long (Piano Hinge)');
+  assert.equal(rows[3][3], 'Flap Disc 4"');
+  assert.equal(rows[3][6], 'Metal finishing');
+});
+
+test('category, unit, status, and customer note mappers normalize live Google Sheet values accurately', () => {
+  assert.equal(mapSheetCategory('Locks, Latches & Security'), 'Locks, Latches & Security Hardware');
+  assert.equal(
+    mapSheetCategory('Adhesives, Sealants & Finishes'),
+    'Adhesives, Sealants, Waterproofing & Finishes',
+  );
+  assert.equal(
+    mapSheetCategory('Hand Tools, Welding & Ladders'),
+    'Hand Tools, Welding, Ladders & Plumbing/Misc',
+  );
+
+  assert.equal(mapSheetUnit('pair'), 'Pair');
+  assert.equal(mapSheetUnit('pcs'), 'Piece');
+  assert.equal(mapSheetUnit(''), 'Piece');
+  assert.equal(mapSheetUnit('UnknownUnit'), 'Piece');
+
+  assert.equal(mapSheetStockStatus('In Stock'), 'In Stock');
+  assert.equal(mapSheetStockStatus('Low Stock'), 'Low Stock');
+  assert.equal(mapSheetStockStatus('Out of Stock'), 'Out of Stock');
+  assert.equal(mapSheetStockStatus('out-of-stock'), 'Out of Stock');
+  assert.equal(mapSheetStockStatus('OUT OF STOCK'), 'Out of Stock');
+  assert.equal(mapSheetStockStatus('Call to Confirm'), 'Call to Confirm');
+  assert.equal(mapSheetStockStatus('Pending Count'), 'Call to Confirm');
+  assert.equal(mapSheetStockStatus('', '0', '5'), 'Out of Stock');
+  assert.equal(mapSheetStockStatus('In Stock', ' 0 ', '5'), 'Out of Stock');
+  assert.equal(mapSheetStockStatus('Pending Count', '0', '5'), 'Out of Stock');
+  assert.equal(mapSheetStockStatus('', '3', '5'), 'Low Stock');
+  assert.equal(mapSheetStockStatus('', '20', '5'), 'In Stock');
+
+  assert.equal(cleanCustomerNote('Handwritten below SL 33'), undefined);
+  assert.equal(cleanCustomerNote('Ledger Page 626'), undefined);
+  assert.equal(cleanCustomerNote('Wood adhesive'), 'Wood adhesive');
+});
+
+test('parseGoogleSheetCsv skips banner rows, assigns dynamic item-01.. IDs, and preserves inch/foot symbols', () => {
+  const sheetCsv = [
+    ',,,,,,,,,,,',
+    ',Janata Hardware Store — Digital Stock Inventory,,,,,,,,',
+    ',"Address: 3/D, Karwan Bazar, Shop # 71, KBBS Super Market, Dhaka",,,,,,,,',
+    ',,,,,,,,,,',
+    ',SL No,Warehouse Ledger Page,Category,Product Name (Cleaned),Stock Book Entry,Unit,Current Stock,Reorder Level,Status,Notes',
+    ',01,5,"Locks, Latches & Security",Albion Door Cylinder Lock,ALBION DOOR CYLINDER LOCK,Piece,,,In Stock,',
+    ',51,550,"Door, Window & Furniture Fittings","Hinges 4"" Stainless Steel (3mm)","HINGES 4"" STAINLESS STEEL-3MM",Pair,,,Low Stock,',
+    ',55,610,"Door, Window & Furniture Fittings","Hinges 6\'-0"" Long (Piano Hinge)","HINGES 6\'-0"" LONG",Piece,,,Out of Stock,Handwritten below SL 54',
+    ',34,360,"Adhesives, Sealants & Finishes",Fevicol-SH Glue,FEVICOL-SH GLUE,Tin,,,Pending Count,Wood adhesive',
+  ].join('\r\n');
+
+  const items = parseGoogleSheetCsv(sheetCsv, CATALOG_ITEMS);
+  assert.equal(items.length, 4);
+
+  assert.equal(items[0].id, 'item-01');
+  assert.equal(items[0].itemCode, '01');
+  assert.equal(items[0].name, 'Albion Door Cylinder Lock');
+  assert.equal(items[0].brand, 'Albion');
+  assert.equal(items[0].category, 'Locks, Latches & Security Hardware');
+  assert.equal(items[0].defaultUnit, 'Piece');
+  assert.equal(items[0].stockStatus, 'In Stock');
+  assert.equal(items[0].isOutOfStock, false);
+
+  assert.equal(items[1].id, 'item-02');
+  assert.equal(items[1].name, 'Hinges 4" Stainless Steel (3mm)');
+  assert.equal(items[1].defaultUnit, 'Pair');
+  assert.equal(items[1].stockStatus, 'Low Stock');
+  assert.equal(items[1].isOutOfStock, false);
+
+  assert.equal(items[2].id, 'item-03');
+  assert.equal(items[2].name, 'Hinges 6\'-0" Long (Piano Hinge)');
+  assert.equal(items[2].stockStatus, 'Out of Stock');
+  assert.equal(items[2].isOutOfStock, true);
+  assert.equal(items[2].note, undefined); // internal handwritten note stripped
+
+  assert.equal(items[3].id, 'item-04');
+  assert.equal(items[3].brand, 'Fevicol');
+  assert.equal(items[3].stockStatus, 'Call to Confirm');
+  assert.equal(items[3].isOutOfStock, false);
+  assert.equal(items[3].note, 'Wood adhesive');
+});
+
+test('fetchLiveCatalog appends cache-busting query param and falls back silently to bundled 93 items on error', async () => {
+  const busted = buildCacheBustedSheetUrl(GOOGLE_SHEET_CSV_URL, 1700000000000);
+  assert.ok(busted.includes('&t=1700000000000'));
+
+  let requestedUrl = '';
+  const liveResult = await fetchLiveCatalog({
+    fetchImpl: (async (input: RequestInfo | URL) => {
+      requestedUrl = String(input);
+      return new Response(
+        'SL No,Category,Product Name,Unit,Status\n01,"Locks, Latches & Security",Albion Door Cylinder Lock,Piece,In Stock\n',
+        { status: 200 },
+      );
+    }) as typeof fetch,
+  });
+
+  assert.equal(liveResult.source, 'live');
+  assert.equal(liveResult.items.length, 1);
+  assert.match(requestedUrl, /&t=\d+$/);
+
+  const failedResult = await fetchLiveCatalog({
+    fetchImpl: (async () => {
+      throw new Error('Network unreachable');
+    }) as typeof fetch,
+  });
+
+  assert.equal(failedResult.source, 'offline');
+  assert.equal(failedResult.items.length, 93);
+});
+
+test('Stock Qty = 0 triggers Out of Stock and availability filter + WhatsApp/Email exports include [STOCK REQUEST - CURRENTLY OUT OF STOCK]', () => {
+  const liveCatalog = parseGoogleSheetCsv(
+    [
+      'SL No,Category,Product Name,Unit,Stock Qty,Status',
+      '01,"Locks, Latches & Security",Albion Door Cylinder Lock,Piece,12,In Stock',
+      '51,"Door, Window & Furniture Fittings","Hinges 4"" Stainless Steel (3mm)",Pair,0,In Stock',
+      '55,"Door, Window & Furniture Fittings","Hinges 6\'-0"" Long (Piano Hinge)",Piece,,out-of-stock',
+    ].join('\n'),
+    CATALOG_ITEMS,
+  );
+
+  assert.equal(liveCatalog.length, 3);
+  assert.equal(liveCatalog[0].isOutOfStock, false);
+  assert.equal(liveCatalog[1].stockStatus, 'Out of Stock');
+  assert.equal(liveCatalog[1].isOutOfStock, true);
+  assert.equal(liveCatalog[2].stockStatus, 'Out of Stock');
+  assert.equal(liveCatalog[2].isOutOfStock, true);
+
+  assert.equal(
+    filterCatalogItems(liveCatalog, { category: 'All', searchQuery: '', availability: 'all' })
+      .length,
+    3,
+  );
+  assert.equal(
+    filterCatalogItems(liveCatalog, { category: 'All', searchQuery: '', availability: 'in-stock' })
+      .length,
+    1,
+  );
+  assert.equal(
+    filterCatalogItems(liveCatalog, {
+      category: 'All',
+      searchQuery: '',
+      availability: 'out-of-stock',
+    }).length,
+    2,
+  );
+
+  const byId = Object.fromEntries(liveCatalog.map((item) => [item.id, item]));
+  const quote = upsertQuoteEntry([], liveCatalog[1].id, 6, 'Pair', '4" (3mm)', true);
+
+  const waMessage = buildWhatsAppQuoteMessage({
+    entries: quote,
+    referenceNumber: 'JHS-2026-9999',
+    dateLabel: '14 Dec 2026',
+    customerMode: 'trade',
+    catalogById: byId,
+  });
+
+  assert.ok(
+    waMessage.includes(
+      '1. Hinges 4" Stainless Steel (3mm) (SL 51) | Spec: 4" (3mm) | Qty: 6 Pair | Rate on Quote [STOCK REQUEST - CURRENTLY OUT OF STOCK]',
+    ),
+  );
+
+  const emailText = formatQuoteRequestText({
+    entries: quote,
+    referenceNumber: 'JHS-2026-9999',
+    customerMode: 'trade',
+    catalogById: byId,
+  });
+  assert.ok(emailText.includes('Enquiry Type: Trade / Contractor'));
+  assert.ok(emailText.includes('[STOCK REQUEST - CURRENTLY OUT OF STOCK]'));
+});
+
+test('parseGoogleSheetCsv reads optional Image URL column, trims valid http/https links, and ignores blank or invalid cells', () => {
+  const csv = [
+    'SL No,Category,Product Name,Unit,Status,Image URL',
+    '01,"Locks, Latches & Security",Albion Door Cylinder Lock,Piece,In Stock,"  https://example.com/albion-01.jpg  "',
+    '02,"Locks, Latches & Security",Albion Lever Set Lock,Piece,In Stock,"http://example.com/lever.png"',
+    '03,"Locks, Latches & Security",Albion Handle Lock,Piece,In Stock,   ',
+    '04,"Adhesives, Sealants & Finishes",Araldite (Epoxy Adhesive),Pack,In Stock,ftp://invalid.example.com/araldite.jpg',
+  ].join('\n');
+
+  const items = parseGoogleSheetCsv(csv, CATALOG_ITEMS);
+  assert.equal(items.length, 4);
+  assert.equal(items[0].imageUrl, 'https://example.com/albion-01.jpg');
+  assert.equal(items[1].imageUrl, 'http://example.com/lever.png');
+  assert.equal(items[2].imageUrl, undefined);
+  assert.equal(items[3].imageUrl, undefined);
+});

@@ -1,0 +1,2339 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Janata Hardware Store — Karwan Bazar, Dhaka</title>
+
+  <!-- Google Fonts: Oswald (Display), Roboto Slab (Wordmark/Headings), Inter (UI), JetBrains Mono (Ledger/Specs) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Oswald:wght@500;600;700&family=Roboto+Slab:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            forest: {
+              DEFAULT: '#1B4332',
+              dark: '#122D21',
+              light: '#265843'
+            },
+            cream: '#F7F4EC',
+            stonewarm: '#EFECE2',
+            borderwarm: '#DDD7C8',
+            crimson: {
+              DEFAULT: '#C1292E',
+              dark: '#A11F24'
+            },
+            obsidian: '#161917'
+          },
+          fontFamily: {
+            display: ['Oswald', 'sans-serif'],
+            slab: ['"Roboto Slab"', 'serif'],
+            sans: ['Inter', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #F7F4EC;
+      color: #161917;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Hollow outlined display typography for Hero & Shop by System */
+    .text-stroke-cream {
+      color: transparent;
+      -webkit-text-stroke: 1.5px #F7F4EC;
+    }
+
+    .text-stroke-obsidian {
+      color: transparent;
+      -webkit-text-stroke: 1.25px #161917;
+      transition: color 0.2s ease, -webkit-text-stroke-color 0.2s ease;
+    }
+
+    .text-stroke-obsidian:hover,
+    .system-btn-active {
+      color: #161917 !important;
+      -webkit-text-stroke: 0px transparent !important;
+    }
+
+    /* Atmospheric Architectural Hero Backdrop (Zero External Images) */
+    .hero-backdrop {
+      background-color: #122D21;
+      background-image:
+        radial-gradient(circle at 80% 20%, rgba(193, 41, 46, 0.16) 0%, transparent 45%),
+        radial-gradient(circle at 18% 85%, rgba(27, 67, 50, 0.85) 0%, transparent 55%),
+        linear-gradient(135deg, #0E2219 0%, #1B4332 52%, #161917 100%);
+    }
+
+    .hero-drafting-grid {
+      background-image:
+        linear-gradient(to right, rgba(247, 244, 236, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(247, 244, 236, 0.05) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    /* Subtle custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #EFECE2;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #B8B09E;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #1B4332;
+    }
+
+    /* Print styling for Quote Sheet */
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #quote-drawer-panel,
+      #quote-drawer-panel * {
+        visibility: visible;
+      }
+      #quote-drawer-panel {
+        position: absolute;
+        inset: 0;
+        width: 100% !important;
+        max-width: 100% !important;
+        box-shadow: none !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-forest selection:text-cream">
+
+  <!-- ===================================================================== -->
+  <!-- 1. TOP UTILITY BAR (WARM CREAM / STONE)                               -->
+  <!-- ===================================================================== -->
+  <div class="bg-stonewarm border-b border-borderwarm text-obsidian text-xs">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2">
+      <!-- Verified Address & Email -->
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span class="inline-flex items-center gap-1.5 font-medium text-obsidian/85">
+          <svg class="w-3.5 h-3.5 text-forest shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s7-5.686 7-11a7 7 0 1 0-14 0c0 5.314 7 11 7 11z" />
+            <circle cx="12" cy="10" r="2.5" />
+          </svg>
+          <span>3/D, Karwan Bazar, Shop # 71, KBBS Super Market, Dhaka</span>
+        </span>
+        <span class="hidden md:inline text-obsidian/30">|</span>
+        <span class="inline-flex items-center gap-1.5">
+          <a href="mailto:janatahardware786@gmail.com" class="font-mono text-[11px] text-forest hover:underline">janatahardware786@gmail.com</a>
+          <button type="button" onclick="copyEmail()" class="px-1.5 py-0.5 rounded bg-white border border-borderwarm text-[10px] font-mono uppercase tracking-wider text-obsidian/75 hover:border-forest hover:text-forest transition-colors">
+            Copy
+          </button>
+        </span>
+      </div>
+
+      <!-- Retail | Trade Mode Toggle & Quick Quote -->
+      <div class="flex items-center gap-3">
+        <div class="inline-flex items-center bg-white rounded-full p-0.5 border border-borderwarm" role="group" aria-label="Customer mode">
+          <button type="button" id="mode-retail-btn" onclick="setCustomerMode('retail')" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors bg-forest text-cream">
+            Retail
+          </button>
+          <button type="button" id="mode-trade-btn" onclick="setCustomerMode('trade')" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors text-obsidian/70 hover:text-obsidian">
+            Trade
+          </button>
+        </div>
+        <button type="button" onclick="openQuoteDrawer()" class="hidden sm:inline-flex items-center gap-1.5 font-semibold text-forest hover:text-crimson transition-colors">
+          <span>Quote List</span>
+          <span id="utility-quote-count" class="font-mono text-[11px] bg-crimson text-white px-1.5 py-0.5 rounded-full leading-none">0</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 2. STICKY NAVBAR (DEEP FOREST GREEN #1B4332)                          -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-30 bg-forest text-cream border-b border-white/10 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Diagonal-Split Connected "JH" Monogram + Roboto Slab Wordmark (@janata_hardware_jh) -->
+      <a href="#" class="flex items-center gap-3 shrink-0 group">
+        <!-- Flat Swiss-Industrial Connected "JH" Monogram (Crisp White & Crimson Red Diagonal Split) -->
+        <svg class="w-12 h-10 shrink-0 transition-transform duration-200 group-hover:scale-[1.03]" viewBox="0 0 52 44" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Janata Hardware Store JH Monogram">
+          <defs>
+            <clipPath id="jh-monogram-header-clip">
+              <!-- J left upturn & bottom bar -->
+              <rect x="4" y="25" width="7" height="15" />
+              <rect x="4" y="33" width="21" height="7" />
+              <!-- Shared vertical stem (J stem / H left stem) -->
+              <rect x="18" y="4" width="7" height="36" />
+              <!-- H crossbar -->
+              <rect x="25" y="18.5" width="16" height="7" />
+              <!-- H right vertical stem -->
+              <rect x="41" y="4" width="7" height="36" />
+            </clipPath>
+          </defs>
+          <g clip-path="url(#jh-monogram-header-clip)">
+            <!-- Left / J half in Crisp White (#FFFFFF) -->
+            <rect x="0" y="0" width="52" height="44" fill="#FFFFFF" />
+            <!-- Right / H diagonal split in Crimson Red (#C1292E) -->
+            <polygon points="36,0 52,0 52,44 20,44" fill="#C1292E" />
+          </g>
+        </svg>
+        <div class="leading-none">
+          <div class="font-slab font-bold tracking-[0.06em] text-xl sm:text-[22px] text-white transition-colors">
+            JANATA
+          </div>
+          <div class="font-sans font-medium text-[9px] sm:text-[10px] tracking-[0.22em] text-white/80 uppercase mt-1">
+            HARDWARE STORE
+          </div>
+        </div>
+      </a>
+
+      <!-- Desktop Navigation Links -->
+      <nav class="hidden lg:flex items-center gap-5 text-[13px] font-medium text-cream/85">
+        <a href="#system-section" class="hover:text-white transition-colors">Categories</a>
+        <a href="#catalog-section" class="hover:text-white transition-colors">Stock Catalog</a>
+        <a href="#clients-section" class="hover:text-white transition-colors">Clients</a>
+        <a href="#bundles-section" class="hover:text-white transition-colors">Project Kits</a>
+        <a href="#trade-quick-order" class="hover:text-white transition-colors">Bulk List</a>
+        <a href="#store-footer" class="hover:text-white transition-colors">Store Counter</a>
+      </nav>
+
+      <!-- Live Synced Search Input (Desktop/Tablet) -->
+      <div class="hidden md:flex items-center flex-1 max-w-xs relative">
+        <svg class="w-4 h-4 text-cream/60 absolute left-3 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="7" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M20 20l-3.5-3.5" />
+        </svg>
+        <input
+          id="nav-search-input"
+          type="text"
+          placeholder="Search 93 stock items..."
+          class="w-full bg-forest-dark/90 border border-white/15 rounded-full pl-9 pr-3 py-1.5 text-xs text-cream placeholder-cream/55 focus:outline-none focus:border-cream/60 transition-colors"
+        />
+      </div>
+
+      <!-- Right Actions: Quote Button + Mobile Hamburger -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          onclick="openQuoteDrawer()"
+          class="inline-flex items-center gap-2 bg-crimson hover:bg-crimson-dark text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-full transition-colors shadow-sm"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2" />
+          </svg>
+          <span class="hidden sm:inline">Quote List</span>
+          <span id="nav-quote-count" class="font-mono text-xs bg-white text-crimson font-bold px-1.5 py-0.5 rounded-full leading-none">0</span>
+        </button>
+
+        <button
+          type="button"
+          id="mobile-menu-btn"
+          onclick="toggleMobileMenu()"
+          class="lg:hidden p-2 rounded-lg text-cream hover:bg-forest-dark transition-colors"
+          aria-label="Toggle navigation menu"
+        >
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Navigation Drawer -->
+    <div id="mobile-menu" class="hidden lg:hidden bg-forest-dark border-t border-white/10 px-4 pt-3 pb-4 space-y-3">
+      <div class="relative">
+        <svg class="w-4 h-4 text-cream/60 absolute left-3 top-2.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="7" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M20 20l-3.5-3.5" />
+        </svg>
+        <input
+          id="mobile-search-input"
+          type="text"
+          placeholder="Search 93 stock items..."
+          class="w-full bg-forest border border-white/15 rounded-full pl-9 pr-3 py-2 text-xs text-cream placeholder-cream/55 focus:outline-none focus:border-cream/60"
+        />
+      </div>
+      <div class="grid grid-cols-2 gap-2 text-xs font-medium">
+        <a href="#system-section" onclick="toggleMobileMenu()" class="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10">Categories</a>
+        <a href="#catalog-section" onclick="toggleMobileMenu()" class="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10">Stock Catalog</a>
+        <a href="#clients-section" onclick="toggleMobileMenu()" class="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10">Past Clients</a>
+        <a href="#bundles-section" onclick="toggleMobileMenu()" class="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10">Project Kits</a>
+        <a href="#trade-quick-order" onclick="toggleMobileMenu()" class="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10">Bulk Material List</a>
+        <a href="#store-footer" onclick="toggleMobileMenu()" class="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10">Store Counter</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- 3. ARCHITECTURAL HERO SECTION (ZERO EXTERNAL IMAGES)                  -->
+  <!-- ===================================================================== -->
+  <section class="relative hero-backdrop text-cream overflow-hidden pt-10 sm:pt-14 pb-24 md:pb-28">
+    <!-- Subtle Drafting Grid Overlay -->
+    <div class="absolute inset-0 hero-drafting-grid pointer-events-none"></div>
+
+    <!-- Crisp Architectural Inline SVG Hardware Blueprint Linework (Right Side Decorative) -->
+    <svg class="hidden lg:block absolute right-0 top-6 w-[520px] h-[440px] text-cream/10 pointer-events-none" viewBox="0 0 520 440" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <!-- Outer blueprint frame -->
+      <rect x="24" y="20" width="472" height="400" rx="12" stroke="currentColor" stroke-width="1" stroke-dasharray="6 6" />
+      <!-- Precision cutting disc blueprint -->
+      <circle cx="340" cy="175" r="105" stroke="currentColor" stroke-width="1.5" />
+      <circle cx="340" cy="175" r="78" stroke="currentColor" stroke-width="1" stroke-dasharray="4 4" />
+      <circle cx="340" cy="175" r="24" stroke="#C1292E" stroke-opacity="0.45" stroke-width="2" />
+      <line x1="215" y1="175" x2="465" y2="175" stroke="currentColor" stroke-width="1" />
+      <line x1="340" y1="50" x2="340" y2="300" stroke="currentColor" stroke-width="1" />
+      <!-- Door hinge elevation schematic -->
+      <rect x="75" y="100" width="110" height="220" rx="6" stroke="currentColor" stroke-width="1.5" />
+      <line x1="130" y1="100" x2="130" y2="320" stroke="currentColor" stroke-width="1.5" />
+      <circle cx="102" cy="140" r="8" stroke="currentColor" stroke-width="1.2" />
+      <circle cx="102" cy="210" r="8" stroke="currentColor" stroke-width="1.2" />
+      <circle cx="102" cy="280" r="8" stroke="currentColor" stroke-width="1.2" />
+      <circle cx="158" cy="140" r="8" stroke="currentColor" stroke-width="1.2" />
+      <circle cx="158" cy="210" r="8" stroke="currentColor" stroke-width="1.2" />
+      <circle cx="158" cy="280" r="8" stroke="currentColor" stroke-width="1.2" />
+      <!-- Technical dimension lines -->
+      <line x1="75" y1="345" x2="185" y2="345" stroke="currentColor" stroke-width="1" />
+      <line x1="75" y1="338" x2="75" y2="352" stroke="currentColor" stroke-width="1" />
+      <line x1="185" y1="338" x2="185" y2="352" stroke="currentColor" stroke-width="1" />
+    </svg>
+
+    <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <!-- Top Eyebrow Row -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-7">
+        <span class="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-cream/90 bg-white/10 px-3 py-1 rounded-full border border-white/15">
+          <span class="w-1.5 h-1.5 rounded-full bg-crimson"></span>
+          Hardware Stock Catalog · Shop # 71
+        </span>
+        <span class="font-mono text-[11px] tracking-[0.14em] text-cream/70 uppercase">
+          23°45' N · 90°23' E · KARWAN BAZAR, DHAKA
+        </span>
+      </div>
+
+      <!-- Stacked Solid + Hollow Display Headline -->
+      <div class="max-w-3xl">
+        <h1 class="font-display font-bold uppercase tracking-tight leading-[0.94] text-5xl sm:text-6xl md:text-7xl">
+          <span class="block text-cream">RIGHT HARDWARE.</span>
+          <span class="block text-stroke-cream mt-1.5">FIRST TIME.</span>
+        </h1>
+
+        <p class="mt-6 text-sm sm:text-base md:text-lg text-cream/85 leading-relaxed max-w-2xl">
+          Walk-in hardware shop at Shop # 71, KBBS Super Market, Karwan Bazar, Dhaka. Check what we carry across 93 stocked items—locks, door fittings, adhesives, cutting discs, fasteners, and tools—then visit the shop in person or send your list ahead for current rates.
+        </p>
+
+        <!-- Primary & Secondary Pill CTAs -->
+        <div class="mt-8 flex flex-wrap items-center gap-3.5">
+          <a
+            href="#catalog-section"
+            class="inline-flex items-center gap-2.5 bg-crimson hover:bg-crimson-dark text-white font-semibold text-sm px-6 py-3.5 rounded-full shadow-lg shadow-black/25 transition-all"
+          >
+            <span>Browse 93 Stock Items</span>
+            <span>→</span>
+          </a>
+          <a
+            href="#trade-quick-order"
+            class="inline-flex items-center gap-2 bg-white/5 hover:bg-white/15 text-cream border border-cream/35 font-semibold text-sm px-6 py-3.5 rounded-full transition-all"
+          >
+            <span>Bulk Material List</span>
+          </a>
+        </div>
+
+        <!-- Verified Past Clients Credibility Strip -->
+        <div class="mt-9 pt-6 border-t border-white/15">
+          <div class="font-mono text-[10px] uppercase tracking-[0.18em] text-cream/65 mb-2.5">
+            Supplied Hardware &amp; Materials for Projects By:
+          </div>
+          <div id="hero-clients-strip" class="flex flex-wrap items-center gap-2.5">
+            <!-- Populated dynamically with actual company logos -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- 4. FLOATING "FIND HARDWARE" FILTER BAR                                -->
+  <!-- ===================================================================== -->
+  <section class="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-12">
+    <div class="bg-white rounded-2xl border border-borderwarm shadow-xl shadow-obsidian/10 p-4 sm:p-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
+        <!-- Label -->
+        <div class="lg:col-span-2 flex items-center gap-2 pb-1 text-obsidian font-display font-bold uppercase tracking-wide text-lg">
+          <span class="w-8 h-8 rounded-lg bg-cream border border-borderwarm flex items-center justify-center text-forest shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="7" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20 20l-3.5-3.5" />
+            </svg>
+          </span>
+          <span>FIND HARDWARE</span>
+        </div>
+
+        <!-- Category Dropdown -->
+        <div class="lg:col-span-3">
+          <label for="finder-dept" class="block font-mono text-[10px] uppercase tracking-wider text-obsidian/60 mb-1">Category</label>
+          <select id="finder-dept" class="w-full bg-cream/70 border border-borderwarm rounded-xl px-3 py-2.5 text-sm font-medium text-obsidian focus:outline-none focus:border-forest">
+            <option value="All">All Categories (93)</option>
+          </select>
+        </div>
+
+        <!-- Brand Dropdown -->
+        <div class="lg:col-span-2">
+          <label for="finder-brand" class="block font-mono text-[10px] uppercase tracking-wider text-obsidian/60 mb-1">Brand</label>
+          <select id="finder-brand" class="w-full bg-cream/70 border border-borderwarm rounded-xl px-3 py-2.5 text-sm font-medium text-obsidian focus:outline-none focus:border-forest">
+            <option value="All">All Brands</option>
+          </select>
+        </div>
+
+        <!-- Keyword / Stock Search -->
+        <div class="lg:col-span-3">
+          <label for="finder-keyword" class="block font-mono text-[10px] uppercase tracking-wider text-obsidian/60 mb-1">Item Name or Keyword</label>
+          <input
+            id="finder-keyword"
+            type="text"
+            placeholder="e.g. Albion, Fevicol, Tata..."
+            class="w-full bg-cream/70 border border-borderwarm rounded-xl px-3 py-2.5 text-sm text-obsidian placeholder-obsidian/45 focus:outline-none focus:border-forest"
+          />
+        </div>
+
+        <!-- Dynamic Crimson CTA -->
+        <div class="lg:col-span-2">
+          <button
+            type="button"
+            onclick="applyFinderAndScroll()"
+            class="w-full bg-crimson hover:bg-crimson-dark text-white font-semibold text-sm px-4 py-2.5 rounded-full transition-colors flex items-center justify-center gap-1.5 shadow-sm"
+          >
+            <span id="finder-count-label">Show 93 Items</span>
+            <span>→</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick-Search Chips -->
+      <div class="mt-4 pt-3 border-t border-borderwarm/70 flex flex-wrap items-center gap-2">
+        <span class="font-mono text-[10px] uppercase tracking-wider text-obsidian/55 mr-1">Quick Search:</span>
+        <button type="button" onclick="quickSearchChip('Albion')" class="text-xs font-medium px-3 py-1 rounded-full bg-cream hover:bg-forest hover:text-cream border border-borderwarm transition-colors">Albion Locks</button>
+        <button type="button" onclick="quickSearchChip('Fevicol')" class="text-xs font-medium px-3 py-1 rounded-full bg-cream hover:bg-forest hover:text-cream border border-borderwarm transition-colors">Fevicol</button>
+        <button type="button" onclick="quickSearchChip('Tata')" class="text-xs font-medium px-3 py-1 rounded-full bg-cream hover:bg-forest hover:text-cream border border-borderwarm transition-colors">Tata Discs</button>
+        <button type="button" onclick="quickSearchChip('Stainless Steel')" class="text-xs font-medium px-3 py-1 rounded-full bg-cream hover:bg-forest hover:text-cream border border-borderwarm transition-colors">SS Hinges</button>
+        <button type="button" onclick="quickSearchChip('Dr. Fixit')" class="text-xs font-medium px-3 py-1 rounded-full bg-cream hover:bg-forest hover:text-cream border border-borderwarm transition-colors">Dr. Fixit</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- 5. ORGANIZATIONS WE HAVE SUPPLIED (ARCHITECTURAL CLIENT PLAQUES)      -->
+  <!-- ===================================================================== -->
+  <section id="clients-section" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 sm:pt-16 pb-10">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
+      <div>
+        <span class="font-mono text-[11px] uppercase tracking-[0.18em] text-forest font-semibold">— VERIFIED SUPPLY HISTORY</span>
+        <h2 class="font-display font-bold uppercase text-3xl sm:text-4xl text-obsidian mt-1 tracking-tight">
+          ORGANIZATIONS WE HAVE SUPPLIED
+        </h2>
+        <p class="text-xs sm:text-sm text-obsidian/70 mt-1 max-w-2xl">
+          Hardware, locks, fittings, and construction supplies provided for projects and sites across Dhaka.
+        </p>
+      </div>
+      <button
+        type="button"
+        id="reset-client-logos-btn"
+        onclick="resetCustomClientLogos()"
+        class="hidden self-start sm:self-auto font-mono text-[11px] uppercase tracking-wider text-crimson hover:underline"
+      >
+        Reset Custom Logos
+      </button>
+    </div>
+
+    <div id="clients-plaque-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- Populated dynamically by renderVerifiedClients() -->
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- 6. "BROWSE BY CATEGORY" TYPOGRAPHIC SWITCHER                          -->
+  <!-- ===================================================================== -->
+  <section id="system-section" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 border-t border-borderwarm">
+    <div class="mb-8">
+      <span class="font-mono text-[11px] uppercase tracking-[0.18em] text-forest font-semibold">— IN-SHOP STOCK · 6 PRODUCT CATEGORIES</span>
+      <h2 class="font-display font-bold uppercase text-3xl sm:text-4xl text-obsidian mt-1 tracking-tight">
+        BROWSE BY CATEGORY
+      </h2>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <!-- Left Column: Large Typographic Department List -->
+      <div id="system-dept-list" class="lg:col-span-7 flex flex-wrap gap-x-6 gap-y-3 items-baseline">
+        <!-- Populated dynamically from DEPARTMENTS -->
+      </div>
+
+      <!-- Right Column: Active Department Preview Card -->
+      <div class="lg:col-span-5">
+        <div id="system-preview-card" class="bg-white rounded-2xl border border-borderwarm p-6 shadow-sm">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- 7. FULL 93-ITEM GODAWN STOCK CATALOG                                  -->
+  <!-- ===================================================================== -->
+  <section id="catalog-section" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 border-t border-borderwarm">
+    <!-- Catalog Header & Controls -->
+    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-6">
+      <div>
+        <span class="font-mono text-[11px] uppercase tracking-[0.18em] text-forest font-semibold">— COMPLETE INVENTORY</span>
+        <h2 class="font-display font-bold uppercase text-3xl sm:text-4xl text-obsidian mt-1 tracking-tight">
+          STOCK CATALOG
+        </h2>
+        <p id="catalog-status-text" class="text-xs sm:text-sm text-obsidian/70 mt-1">
+          Showing 93 of 93 catalog items
+        </p>
+      </div>
+
+      <!-- Filter & View Controls -->
+      <div class="flex flex-wrap items-center gap-2.5">
+        <select id="catalog-brand-select" class="bg-white border border-borderwarm rounded-xl px-3 py-2 text-xs font-medium text-obsidian focus:outline-none focus:border-forest">
+          <option value="All">All Brands</option>
+        </select>
+
+        <button
+          type="button"
+          id="clear-filters-btn"
+          onclick="clearAllFilters()"
+          class="hidden text-xs font-semibold text-crimson hover:underline px-2 py-1"
+        >
+          Clear Filters
+        </button>
+
+        <!-- Grid / Table View Toggle -->
+        <div class="inline-flex items-center bg-stonewarm p-1 rounded-xl border border-borderwarm">
+          <button
+            type="button"
+            id="view-grid-btn"
+            onclick="setCatalogView('grid')"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors bg-obsidian text-cream"
+          >
+            Grid
+          </button>
+          <button
+            type="button"
+            id="view-table-btn"
+            onclick="setCatalogView('table')"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors text-obsidian/70 hover:text-obsidian"
+          >
+            Table
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Department Filter Pills -->
+    <div id="catalog-dept-pills" class="flex flex-wrap items-center gap-2 mb-6">
+      <!-- Populated dynamically -->
+    </div>
+
+    <!-- Catalog Container (Grid or Table) -->
+    <div id="catalog-container">
+      <!-- Populated dynamically -->
+    </div>
+
+    <!-- Pagination / Show All Toggle -->
+    <div id="catalog-pagination-bar" class="mt-8 text-center hidden">
+      <button
+        type="button"
+        id="catalog-toggle-all-btn"
+        onclick="toggleShowAllCatalog()"
+        class="inline-flex items-center gap-2 bg-white hover:bg-forest hover:text-cream text-obsidian border border-borderwarm font-semibold text-sm px-6 py-3 rounded-full shadow-sm transition-colors"
+      >
+        Show All 93 Items
+      </button>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- 8. DARK "COMMON PROJECT BUNDLES" SECTION (OBSIDIAN #161917)           -->
+  <!-- ===================================================================== -->
+  <section id="bundles-section" class="bg-obsidian text-cream py-14 sm:py-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+        <div>
+          <span class="font-mono text-[11px] uppercase tracking-[0.18em] text-crimson font-semibold">— READY-TO-QUOTE KITS</span>
+          <h2 class="font-display font-bold uppercase text-3xl sm:text-4xl text-cream mt-1 tracking-tight">
+            COMMON PROJECT BUNDLES
+          </h2>
+        </div>
+        <p class="text-xs sm:text-sm text-cream/70 max-w-xl leading-relaxed">
+          Practical hardware sets assembled from our 93-item stock catalog. Uncheck any item you don't need and add the rest directly to your Quote List.
+        </p>
+      </div>
+
+      <div id="bundles-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Populated dynamically from PROJECT_BUNDLES -->
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- 9. TRADE & BULK MATERIAL LIST PARSER                                  -->
+  <!-- ===================================================================== -->
+  <section id="trade-quick-order" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-18">
+    <div class="bg-stonewarm/80 rounded-3xl border border-borderwarm p-6 sm:p-10">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <!-- Left Intro -->
+        <div class="lg:col-span-5">
+          <span class="font-mono text-[11px] uppercase tracking-[0.18em] text-forest font-semibold">— TRADE &amp; CONTRACTOR INQUIRY</span>
+          <h2 class="font-display font-bold uppercase text-3xl sm:text-4xl text-obsidian mt-1 tracking-tight">
+            RUNNING A CREW OR PROJECT SITE?
+          </h2>
+          <p class="text-sm text-obsidian/75 mt-3 leading-relaxed">
+            Built for contractors, real estate developers, and procurement teams—backed by supply experience with organizations including Urban Developers, Concord, SEL, and Popular Diagnostics. Paste your bill of materials below (one item per line with quantities) to match against our 93 catalog items.
+          </p>
+          <div class="mt-5 p-4 bg-white rounded-2xl border border-borderwarm text-xs text-obsidian/75 space-y-1.5">
+            <div class="font-mono text-[10px] uppercase tracking-wider text-forest font-semibold">Format Examples</div>
+            <div class="font-mono text-[11px]">Albion Door Cylinder Lock x10</div>
+            <div class="font-mono text-[11px]">Fevicol-SH Glue x5</div>
+            <div class="font-mono text-[11px]">Tata cutting disc x50</div>
+          </div>
+        </div>
+
+        <!-- Right Interactive Parser -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-borderwarm p-5 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <label for="bulk-textarea" class="font-mono text-[11px] uppercase tracking-wider text-obsidian/70 font-semibold">Paste Material List</label>
+            <button
+              type="button"
+              onclick="loadSampleBulkList()"
+              class="text-xs font-semibold text-forest hover:text-crimson transition-colors underline"
+            >
+              Load Sample List
+            </button>
+          </div>
+
+          <textarea
+            id="bulk-textarea"
+            rows="5"
+            placeholder="Albion Door Cylinder Lock x10&#10;Fevicol-SH Glue x5&#10;Tata cutting disc x50"
+            class="w-full bg-cream/60 border border-borderwarm rounded-xl p-3 font-mono text-xs text-obsidian placeholder-obsidian/40 focus:outline-none focus:border-forest"
+          ></textarea>
+
+          <div class="mt-3 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onclick="parseBulkMaterialList()"
+              class="bg-forest hover:bg-forest-dark text-cream font-semibold text-xs sm:text-sm px-5 py-2.5 rounded-full transition-colors"
+            >
+              Match Against Stock
+            </button>
+            <button
+              type="button"
+              onclick="clearBulkList()"
+              class="text-xs font-medium text-obsidian/60 hover:text-obsidian px-2 py-1"
+            >
+              Clear
+            </button>
+          </div>
+
+          <!-- Parsed Results Table -->
+          <div id="bulk-results-wrapper" class="hidden mt-5 pt-4 border-t border-borderwarm">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <span id="bulk-results-summary" class="font-mono text-xs font-semibold text-obsidian"></span>
+              <button
+                type="button"
+                id="bulk-add-all-btn"
+                onclick="addAllParsedToQuote()"
+                class="bg-crimson hover:bg-crimson-dark text-white font-semibold text-xs px-4 py-2 rounded-full transition-colors"
+              >
+                Add All Matched to Quote
+              </button>
+            </div>
+            <div class="overflow-x-auto border border-borderwarm rounded-xl">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-stonewarm text-obsidian/70 font-mono text-[10px] uppercase">
+                  <tr>
+                    <th class="px-3 py-2">Input Line</th>
+                    <th class="px-3 py-2">Matched Stock Item</th>
+                    <th class="px-3 py-2">Qty</th>
+                    <th class="px-3 py-2">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="bulk-results-tbody" class="divide-y divide-borderwarm"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- 10. STORE LOCATION & FOOTER (DEEP FOREST GREEN #1B4332)               -->
+  <!-- ===================================================================== -->
+  <footer id="store-footer" class="bg-forest text-cream border-t border-white/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-8">
+        <!-- Brand Column -->
+        <div class="md:col-span-4 space-y-4">
+          <div class="flex items-center gap-3">
+            <!-- Flat Swiss-Industrial Connected "JH" Monogram (Crisp White & Crimson Red Diagonal Split) -->
+            <svg class="w-12 h-10 shrink-0" viewBox="0 0 52 44" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Janata Hardware Store JH Monogram">
+              <defs>
+                <clipPath id="jh-monogram-footer-clip">
+                  <rect x="4" y="25" width="7" height="15" />
+                  <rect x="4" y="33" width="21" height="7" />
+                  <rect x="18" y="4" width="7" height="36" />
+                  <rect x="25" y="18.5" width="16" height="7" />
+                  <rect x="41" y="4" width="7" height="36" />
+                </clipPath>
+              </defs>
+              <g clip-path="url(#jh-monogram-footer-clip)">
+                <rect x="0" y="0" width="52" height="44" fill="#FFFFFF" />
+                <polygon points="36,0 52,0 52,44 20,44" fill="#C1292E" />
+              </g>
+            </svg>
+            <div class="leading-none">
+              <div class="font-slab font-bold tracking-[0.06em] text-xl text-white">JANATA</div>
+              <div class="font-sans font-medium text-[10px] tracking-[0.22em] text-white/80 uppercase mt-1">HARDWARE STORE</div>
+            </div>
+          </div>
+          <p class="text-xs sm:text-sm text-cream/75 leading-relaxed">
+            Hardware shop at Shop # 71, KBBS Super Market, Karwan Bazar, Dhaka. Visit us in person to order or pick up locks, door fittings, adhesives, cutting discs, fasteners, and tools—or send your quote list ahead of time.
+          </p>
+        </div>
+
+        <!-- Verified Counter Details -->
+        <div class="md:col-span-5 space-y-3">
+          <div class="font-mono text-[11px] uppercase tracking-[0.16em] text-cream/65">Shop Counter &amp; Contact</div>
+          <div class="text-sm text-cream font-medium">
+            3/D, Karwan Bazar, Shop # 71, KBBS Super Market, Dhaka
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <a href="mailto:janatahardware786@gmail.com" class="font-mono text-cream underline hover:text-white">janatahardware786@gmail.com</a>
+            <button type="button" onclick="copyEmail()" class="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] font-mono uppercase tracking-wider">Copy Email</button>
+          </div>
+          <!-- Clean Placeholder Slots for Owner to Fill Later -->
+          <div class="pt-2 flex flex-wrap gap-2">
+            <span class="inline-flex items-center gap-1.5 font-mono text-[11px] px-3 py-1.5 rounded-lg bg-forest-dark border border-dashed border-cream/35 text-cream/80">
+              [Add Phone / WhatsApp]
+            </span>
+            <span class="inline-flex items-center gap-1.5 font-mono text-[11px] px-3 py-1.5 rounded-lg bg-forest-dark border border-dashed border-cream/35 text-cream/80">
+              [Add Shop Hours]
+            </span>
+          </div>
+        </div>
+
+        <!-- Quick Links -->
+        <div class="md:col-span-3 space-y-2.5">
+          <div class="font-mono text-[11px] uppercase tracking-[0.16em] text-cream/65">Navigation</div>
+          <ul class="space-y-2 text-xs sm:text-sm text-cream/80">
+            <li><a href="#system-section" class="hover:text-white transition-colors">Browse by Category</a></li>
+            <li><a href="#catalog-section" class="hover:text-white transition-colors">93-Item Stock Catalog</a></li>
+            <li><a href="#clients-section" class="hover:text-white transition-colors">Organizations Supplied</a></li>
+            <li><a href="#bundles-section" class="hover:text-white transition-colors">Common Project Bundles</a></li>
+            <li><a href="#trade-quick-order" class="hover:text-white transition-colors">Bulk Material List</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="mt-10 pt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-cream/60">
+        <span>Janata Hardware Store · Karwan Bazar, Dhaka</span>
+        <span>23°45' N · 90°23' E</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- 11. PRODUCT SPECIFICATION QUICK-VIEW MODAL (z-50)                     -->
+  <!-- ===================================================================== -->
+  <div id="spec-modal-backdrop" class="hidden fixed inset-0 z-50 bg-obsidian/70 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeSpecModalOnBackdrop(event)">
+    <div id="spec-modal-content" class="bg-cream text-obsidian w-full max-w-lg rounded-2xl border border-borderwarm shadow-2xl overflow-hidden">
+      <!-- Populated dynamically by openSpecModal(itemId) -->
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 12. SLIDE-OVER QUOTE LIST DRAWER (z-50)                               -->
+  <!-- ===================================================================== -->
+  <div id="quote-drawer-backdrop" class="hidden fixed inset-0 z-50 bg-obsidian/65 backdrop-blur-sm flex justify-end" onclick="closeQuoteDrawerOnBackdrop(event)">
+    <div id="quote-drawer-panel" class="bg-cream text-obsidian w-full max-w-md h-full flex flex-col shadow-2xl border-l border-borderwarm">
+      <!-- Drawer Header -->
+      <div class="bg-forest text-cream px-5 py-4 flex items-center justify-between shrink-0">
+        <div>
+          <div class="font-display font-bold uppercase text-xl tracking-wide">YOUR QUOTE LIST</div>
+          <div class="font-mono text-[10px] text-cream/75 uppercase tracking-wider">Janata Hardware Store · Shop # 71</div>
+        </div>
+        <button type="button" onclick="closeQuoteDrawer()" class="no-print p-2 rounded-lg hover:bg-forest-dark text-cream/80 hover:text-white transition-colors" aria-label="Close quote drawer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Drawer Items List -->
+      <div id="quote-drawer-items" class="flex-1 overflow-y-auto p-5 space-y-3">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- Optional Project / Company Details & Actions -->
+      <div class="bg-white border-t border-borderwarm p-5 space-y-3 shrink-0">
+        <div class="grid grid-cols-1 gap-2 no-print">
+          <input
+            id="quote-company-input"
+            type="text"
+            placeholder="Your Name / Company / Project Site (optional)"
+            class="w-full bg-cream/60 border border-borderwarm rounded-xl px-3 py-2 text-xs text-obsidian placeholder-obsidian/45 focus:outline-none focus:border-forest"
+          />
+          <input
+            id="quote-notes-input"
+            type="text"
+            placeholder="Notes (e.g. required sizes, counter pickup date)"
+            class="w-full bg-cream/60 border border-borderwarm rounded-xl px-3 py-2 text-xs text-obsidian placeholder-obsidian/45 focus:outline-none focus:border-forest"
+          />
+        </div>
+
+        <div class="grid grid-cols-1 gap-2 no-print">
+          <button
+            type="button"
+            onclick="emailQuoteList()"
+            class="w-full bg-crimson hover:bg-crimson-dark text-white font-semibold text-sm py-2.5 px-4 rounded-full transition-colors flex items-center justify-center gap-2"
+          >
+            <span>Email Quote List</span>
+            <span>→</span>
+          </button>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onclick="copyQuoteForWhatsApp()"
+              class="bg-forest hover:bg-forest-dark text-cream font-semibold text-xs py-2.5 px-3 rounded-full transition-colors"
+            >
+              Copy for WhatsApp
+            </button>
+            <button
+              type="button"
+              onclick="window.print()"
+              class="bg-stonewarm hover:bg-borderwarm text-obsidian font-semibold text-xs py-2.5 px-3 rounded-full border border-borderwarm transition-colors"
+            >
+              Print Quote Sheet
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 13. TOAST NOTIFICATION (z-index: 60)                                  -->
+  <!-- ===================================================================== -->
+  <div id="toast-container" style="z-index: 60;" class="fixed bottom-5 right-5 pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT APPLICATION LOGIC (STRICT ID-BASED, ZERO RAW ESCAPING)     -->
+  <!-- ===================================================================== -->
+  <script>
+    // -----------------------------------------------------------------------
+    // 1. HTML ESCAPING & SAFE CLIPBOARD HELPERS
+    // -----------------------------------------------------------------------
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function copyTextToClipboard(text, successMsg) {
+      try {
+        const textarea = document.createElement("textarea");
+        textarea.value = text;
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        const copied = document.execCommand("copy");
+        document.body.removeChild(textarea);
+        if (copied) {
+          showToast(successMsg);
+          return;
+        }
+      } catch (e) {
+        // Fallback below
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          showToast(successMsg);
+        }).catch(function () {
+          showToast("Could not copy automatically. Please copy manually.");
+        });
+      } else {
+        showToast("Could not copy automatically. Please copy manually.");
+      }
+    }
+
+    function showToast(message) {
+      const container = document.getElementById("toast-container");
+      if (!container) return;
+      const el = document.createElement("div");
+      el.className = "pointer-events-auto bg-obsidian text-cream border border-white/15 px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium flex items-center gap-2 transition-all duration-300";
+      el.innerHTML = `<span class="w-2 h-2 rounded-full bg-crimson shrink-0"></span><span>${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(function () {
+        el.style.opacity = "0";
+        el.style.transform = "translateY(6px)";
+        setTimeout(function () {
+          if (el.parentNode) el.parentNode.removeChild(el);
+        }, 300);
+      }, 2600);
+    }
+
+    // -----------------------------------------------------------------------
+    // 2. COMPLETE 93-ITEM GODAWN STOCK BOOK DATASET (CLEAN ALPHANUMERIC IDS)
+    // -----------------------------------------------------------------------
+    const UNITS = ["Piece", "Box", "Kg", "Pack", "Tin", "Roll", "Set", "Tube", "Pair"];
+
+    const RAW_GODAWN_DATA = [
+      // Department 1: Locks & Security (23 items)
+      { sl: "01", name: "Albion Door Cylinder Lock", brand: "Albion", page: "5", unit: "Piece", dept: "Locks & Security" },
+      { sl: "02", name: "Albion Lever Set Lock", brand: "Albion", page: "12", unit: "Set", dept: "Locks & Security" },
+      { sl: "03", name: "Albion Handle Lock", brand: "Albion", page: "18", unit: "Set", dept: "Locks & Security" },
+      { sl: "21", name: "Centre Lock", brand: "Standard", page: "182", unit: "Piece", dept: "Locks & Security" },
+      { sl: "22", name: "Door Cylindrical Lock (All)", brand: "Assorted", page: "186", unit: "Piece", dept: "Locks & Security" },
+      { sl: "23", name: "Door Dead Bolt Lock (All)", brand: "Assorted", page: "206", unit: "Piece", dept: "Locks & Security" },
+      { sl: "28", name: "Door Handle Lock (Sigma)", brand: "Sigma", page: "246", unit: "Set", dept: "Locks & Security" },
+      { sl: "29", name: "Door Handle Lock (Rasa)", brand: "Rasa", page: "260", unit: "Set", dept: "Locks & Security" },
+      { sl: "30", name: "Door Handle Lock (All)", brand: "Assorted", page: "280", unit: "Set", dept: "Locks & Security" },
+      { sl: "33A", name: "Drawer Lock", brand: "Standard", page: "336", unit: "Piece", dept: "Locks & Security" },
+      { sl: "46", name: "Guli Cylindrical Door Lock", brand: "Guli", page: "512", unit: "Piece", dept: "Locks & Security" },
+      { sl: "47", name: "Guli Dead Bolt Lock", brand: "Guli", page: "530", unit: "Piece", dept: "Locks & Security" },
+      { sl: "48", name: "Guli Rim Night Lock", brand: "Guli", page: "540", unit: "Piece", dept: "Locks & Security" },
+      { sl: "49", name: "Guli Handle Lock", brand: "Guli", page: "546", unit: "Set", dept: "Locks & Security" },
+      { sl: "50", name: "Glass Lock", brand: "Standard", page: "548", unit: "Piece", dept: "Locks & Security" },
+      { sl: "59", name: "Padlock — Tri-Circle (Original)", brand: "Tri-Circle", page: "650", unit: "Piece", dept: "Locks & Security" },
+      { sl: "60", name: "Padlock — Tri-Circle (Y)", brand: "Tri-Circle", page: "656", unit: "Piece", dept: "Locks & Security" },
+      { sl: "61", name: "Padlock — Kiko", brand: "Kiko", page: "680", unit: "Piece", dept: "Locks & Security" },
+      { sl: "62", name: "Padlock — HMBR", brand: "HMBR", page: "686", unit: "Piece", dept: "Locks & Security" },
+      { sl: "63", name: "Padlock — Golden", brand: "Golden", page: "—", unit: "Piece", dept: "Locks & Security" },
+      { sl: "64", name: "Padlock — Mobaj", brand: "Mobaj", page: "—", unit: "Piece", dept: "Locks & Security" },
+      { sl: "65", name: "Padlock — Indian", brand: "Indian", page: "—", unit: "Piece", dept: "Locks & Security" },
+      { sl: "66", name: "Padlock — Others / All", brand: "Assorted", page: "—", unit: "Piece", dept: "Locks & Security" },
+
+      // Department 2: Door & Window Fittings (21 items)
+      { sl: "07", name: "Bed Joint", brand: "Standard", page: "34", unit: "Set", dept: "Door & Window Fittings" },
+      { sl: "18", name: "Concealed Hinges (Albion)", brand: "Albion", page: "148", unit: "Pair", dept: "Door & Window Fittings" },
+      { sl: "19", name: "Concealed Hinges (Uberarch)", brand: "Uberarch", page: "164", unit: "Pair", dept: "Door & Window Fittings" },
+      { sl: "24", name: "Door Closer", brand: "Standard", page: "220", unit: "Piece", dept: "Door & Window Fittings" },
+      { sl: "25", name: "Door Chain with Bolt", brand: "Standard", page: "230", unit: "Piece", dept: "Door & Window Fittings" },
+      { sl: "26", name: "Door Knocker with Bolt", brand: "Standard", page: "236", unit: "Piece", dept: "Door & Window Fittings" },
+      { sl: "27", name: "Door Seal / Brush", brand: "Standard", page: "242", unit: "Piece", dept: "Door & Window Fittings" },
+      { sl: "31", name: "Door Magnetic Holder", brand: "Standard", page: "310", unit: "Piece", dept: "Door & Window Fittings" },
+      { sl: "32", name: "Door Bolt", brand: "Standard", page: "320", unit: "Piece", dept: "Door & Window Fittings" },
+      { sl: "33", name: "Drawer Slides / Channel", brand: "Standard", page: "326", unit: "Pair", dept: "Door & Window Fittings" },
+      { sl: "51", name: "Hinges 4\" Stainless Steel (3mm)", brand: "SS Hardware", page: "550", unit: "Pair", dept: "Door & Window Fittings" },
+      { sl: "52", name: "Hinges 4\" Stainless Steel (4mm)", brand: "SS Hardware", page: "580", unit: "Pair", dept: "Door & Window Fittings" },
+      { sl: "53", name: "Hinges 5\" Stainless Steel", brand: "SS Hardware", page: "590", unit: "Pair", dept: "Door & Window Fittings" },
+      { sl: "54", name: "Hinges (Brass)", brand: "Brass", page: "600", unit: "Pair", dept: "Door & Window Fittings" },
+      { sl: "55", name: "Hinges 6'-0\" Long (Piano Hinge)", brand: "Standard", page: "610", unit: "Piece", dept: "Door & Window Fittings" },
+      { sl: "78", name: "Tower Bolt (Stainless Steel)", brand: "SS Hardware", page: "700+", unit: "Piece", dept: "Door & Window Fittings" },
+      { sl: "79", name: "Tower Bolt (Salam)", brand: "Salam", page: "700+", unit: "Piece", dept: "Door & Window Fittings" },
+      { sl: "80", name: "Tower Bolt (Brass)", brand: "Brass", page: "800+", unit: "Piece", dept: "Door & Window Fittings" },
+      { sl: "88", name: "Crystal Glass Lift", brand: "Crystal", page: "800+", unit: "Piece", dept: "Door & Window Fittings" },
+      { sl: "89", name: "Crystal Handle", brand: "Crystal", page: "800+", unit: "Piece", dept: "Door & Window Fittings" },
+      { sl: "90", name: "Vim Hook", brand: "Standard", page: "626", unit: "Piece", dept: "Door & Window Fittings" },
+
+      // Department 3: Adhesives & Sealants (18 items)
+      { sl: "04", name: "Araldite (Epoxy Adhesive)", brand: "Araldite", page: "22", unit: "Pack", dept: "Adhesives & Sealants" },
+      { sl: "05", name: "Alkatra / M. Oil Rooftex", brand: "Rooftex", page: "28", unit: "Tin", dept: "Adhesives & Sealants" },
+      { sl: "34", name: "Fevicol-SH Glue", brand: "Fevicol", page: "360", unit: "Tin", dept: "Adhesives & Sealants" },
+      { sl: "35", name: "Fevicol SR-998 Solution", brand: "Fevicol", page: "400", unit: "Tin", dept: "Adhesives & Sealants" },
+      { sl: "36", name: "Fevicol Super Glue", brand: "Fevicol", page: "440", unit: "Pack", dept: "Adhesives & Sealants" },
+      { sl: "37", name: "Fevicol 1-K PUR", brand: "Fevicol", page: "486", unit: "Tin", dept: "Adhesives & Sealants" },
+      { sl: "38", name: "Fevicol M-Seal", brand: "Fevicol", page: "490", unit: "Pack", dept: "Adhesives & Sealants" },
+      { sl: "38A", name: "Fan Putty", brand: "Standard", page: "—", unit: "Pack", dept: "Adhesives & Sealants" },
+      { sl: "39", name: "Fevi Bond", brand: "Fevicol", page: "492", unit: "Tube", dept: "Adhesives & Sealants" },
+      { sl: "40", name: "Dr. Fixit LW (Pidiproof LW+)", brand: "Dr. Fixit", page: "494", unit: "Tin", dept: "Adhesives & Sealants" },
+      { sl: "41", name: "Dr. Fixit Super Latex", brand: "Dr. Fixit", page: "498", unit: "Tin", dept: "Adhesives & Sealants" },
+      { sl: "42", name: "MR (Marine / Resin Adhesive)", brand: "Standard", page: "500", unit: "Tin", dept: "Adhesives & Sealants" },
+      { sl: "45", name: "Furniture Polish (China & Korea)", brand: "China & Korea", page: "510", unit: "Tin", dept: "Adhesives & Sealants" },
+      { sl: "67", name: "PU Foam (Polyurethane Spray Foam)", brand: "Standard", page: "—", unit: "Tin", dept: "Adhesives & Sealants" },
+      { sl: "70", name: "Silicone Sealant", brand: "Standard", page: "—", unit: "Tube", dept: "Adhesives & Sealants" },
+      { sl: "71", name: "Spray Paint Colour", brand: "Standard", page: "—", unit: "Tin", dept: "Adhesives & Sealants" },
+      { sl: "72", name: "Sprayway SS & Furniture Polish", brand: "Sprayway", page: "—", unit: "Tin", dept: "Adhesives & Sealants" },
+      { sl: "83", name: "WD-40 Luboil (Lubricant Spray)", brand: "WD-40", page: "810+", unit: "Tin", dept: "Adhesives & Sealants" },
+
+      // Department 4: Cutting & Abrasives (12 items)
+      { sl: "10", name: "Cutting & Grinding Disc (Tata)", brand: "Tata", page: "100", unit: "Box", dept: "Cutting & Abrasives" },
+      { sl: "11", name: "Cutting & Grinding Disc (Golden Tata)", brand: "Golden Tata", page: "120", unit: "Box", dept: "Cutting & Abrasives" },
+      { sl: "12", name: "Cutting & Grinding Disc (Gold Elephant)", brand: "Gold Elephant", page: "126", unit: "Box", dept: "Cutting & Abrasives" },
+      { sl: "13", name: "Cutting & Grinding Disc (Star)", brand: "Star", page: "130", unit: "Box", dept: "Cutting & Abrasives" },
+      { sl: "14", name: "Cutting & Grinding Disc (Crocodile & Konka)", brand: "Crocodile & Konka", page: "132", unit: "Box", dept: "Cutting & Abrasives" },
+      { sl: "15", name: "Cutting & Grinding Disc (Other & All)", brand: "Assorted", page: "134", unit: "Box", dept: "Cutting & Abrasives" },
+      { sl: "16", name: "Cup Brush (Wire Wheel)", brand: "Standard", page: "136", unit: "Piece", dept: "Cutting & Abrasives" },
+      { sl: "43", name: "Foam Disc 4\" Red", brand: "Standard", page: "504", unit: "Piece", dept: "Cutting & Abrasives" },
+      { sl: "44", name: "Flap Disc 4\"", brand: "Standard", page: "506", unit: "Piece", dept: "Cutting & Abrasives" },
+      { sl: "73", name: "Steel Wire Brush", brand: "Standard", page: "—", unit: "Piece", dept: "Cutting & Abrasives" },
+      { sl: "75", name: "8\" Sharpening Stone", brand: "Standard", page: "—", unit: "Piece", dept: "Cutting & Abrasives" },
+      { sl: "81", name: "Waterproof Abrasive Paper (Sandpaper)", brand: "Standard", page: "800+", unit: "Pack", dept: "Cutting & Abrasives" },
+
+      // Department 5: Fasteners & Wire (6 items)
+      { sl: "09", name: "China Star Wire Nail", brand: "China Star", page: "40", unit: "Kg", dept: "Fasteners & Wire" },
+      { sl: "20", name: "Concrete Wire Nail", brand: "Standard", page: "170", unit: "Box", dept: "Fasteners & Wire" },
+      { sl: "68", name: "Roofing Nail", brand: "Standard", page: "—", unit: "Kg", dept: "Fasteners & Wire" },
+      { sl: "69", name: "Roofing Screw", brand: "Standard", page: "—", unit: "Box", dept: "Fasteners & Wire" },
+      { sl: "76", name: "Wood Screw", brand: "Standard", page: "—", unit: "Box", dept: "Fasteners & Wire" },
+      { sl: "86", name: "GI Wire (16 & 14 Gauge)", brand: "Standard", page: "—", unit: "Kg", dept: "Fasteners & Wire" },
+
+      // Department 6: Tools, Welding & Misc (13 items)
+      { sl: "06", name: "Boma Kata (Wire / Bolt Cutter)", brand: "Standard", page: "32", unit: "Piece", dept: "Tools, Welding & Misc" },
+      { sl: "08", name: "Bucket", brand: "Standard", page: "38", unit: "Piece", dept: "Tools, Welding & Misc" },
+      { sl: "17", name: "Clamp Vice", brand: "Standard", page: "144", unit: "Piece", dept: "Tools, Welding & Misc" },
+      { sl: "56", name: "Hammer (Ball Pein & Claw)", brand: "Standard", page: "620", unit: "Piece", dept: "Tools, Welding & Misc" },
+      { sl: "56A", name: "Osel", brand: "Standard", page: "785", unit: "Piece", dept: "Tools, Welding & Misc" },
+      { sl: "57", name: "Ladder — Aluminium", brand: "Standard", page: "630", unit: "Piece", dept: "Tools, Welding & Misc" },
+      { sl: "58", name: "Ladder — Stainless Steel", brand: "SS Hardware", page: "640", unit: "Piece", dept: "Tools, Welding & Misc" },
+      { sl: "74", name: "Steel Measuring Tape", brand: "Standard", page: "—", unit: "Piece", dept: "Tools, Welding & Misc" },
+      { sl: "77", name: "Shovel — Steel", brand: "Standard", page: "—", unit: "Piece", dept: "Tools, Welding & Misc" },
+      { sl: "82", name: "Welding Holder", brand: "Standard", page: "800+", unit: "Piece", dept: "Tools, Welding & Misc" },
+      { sl: "84", name: "Adjustable Wrench", brand: "Standard", page: "—", unit: "Piece", dept: "Tools, Welding & Misc" },
+      { sl: "85", name: "Flat Bar Clamp", brand: "Standard", page: "—", unit: "Piece", dept: "Tools, Welding & Misc" },
+      { sl: "87", name: "Red Cock / GI Wire", brand: "Standard", page: "—", unit: "Piece", dept: "Tools, Welding & Misc" }
+    ];
+
+    // Assign guaranteed clean alphanumeric IDs: item-01 through item-93
+    const GODAWN_ITEMS = RAW_GODAWN_DATA.map(function (item, idx) {
+      const num = String(idx + 1).padStart(2, "0");
+      return {
+        id: "item-" + num,
+        sl: item.sl,
+        name: item.name,
+        brand: item.brand,
+        page: item.page,
+        unit: item.unit,
+        dept: item.dept
+      };
+    });
+
+    const ITEM_BY_ID = {};
+    const ITEM_BY_SL = {};
+    GODAWN_ITEMS.forEach(function (item) {
+      ITEM_BY_ID[item.id] = item;
+      ITEM_BY_SL[item.sl] = item;
+    });
+
+    // Department metadata with technical inline SVG icons
+    const DEPARTMENT_META = [
+      {
+        id: "Locks & Security",
+        num: "01",
+        desc: "Cylinder locks, lever sets, handle locks, rim night locks, glass locks, and heavy-duty padlocks from Albion, Guli, Sigma, Rasa, and Tri-Circle.",
+        icon: '<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path stroke-linecap="round" d="M8 11V7a4 4 0 1 1 8 0v4"/><circle cx="12" cy="16" r="1.2"/></svg>'
+      },
+      {
+        id: "Door & Window Fittings",
+        num: "02",
+        desc: "Stainless steel and brass hinges, concealed hinges, door closers, tower bolts, magnetic holders, drawer channels, and crystal handles.",
+        icon: '<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="1.5"/><line x1="12" y1="3" x2="12" y2="21"/><circle cx="8" cy="8" r="1"/><circle cx="8" cy="16" r="1"/><circle cx="16" cy="8" r="1"/><circle cx="16" cy="16" r="1"/></svg>'
+      },
+      {
+        id: "Adhesives & Sealants",
+        num: "03",
+        desc: "Fevicol wood & rubber adhesives, Dr. Fixit waterproofing compounds, Araldite epoxy, PU foam, silicone sealants, polishes, and WD-40.",
+        icon: '<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3s6 6.8 6 11a6 6 0 1 1-12 0c0-4.2 6-11 6-11z"/></svg>'
+      },
+      {
+        id: "Cutting & Abrasives",
+        num: "04",
+        desc: "Tata, Golden Tata, Gold Elephant, and Star cutting & grinding discs, 4-inch flap & foam discs, wire brushes, sharpening stones, and sandpaper.",
+        icon: '<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>'
+      },
+      {
+        id: "Fasteners & Wire",
+        num: "05",
+        desc: "China Star wire nails, concrete nails, roofing nails & screws, wood screws, and 16 & 14 gauge GI binding wire.",
+        icon: '<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 4h8l-2 4v10l-2 3-2-3V8L8 4z"/><path stroke-linecap="round" d="M9 11h6M9 14h6"/></svg>'
+      },
+      {
+        id: "Tools, Welding & Misc",
+        num: "06",
+        desc: "Wire cutters, clamp vices, hammers, aluminium & stainless steel ladders, measuring tapes, welding holders, and adjustable wrenches.",
+        icon: '<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.3 2.3-2.8-2.8 2.1-2.5z"/></svg>'
+      }
+    ];
+
+    const DEPARTMENTS = DEPARTMENT_META.map(function (d) {
+      return {
+        id: d.id,
+        num: d.num,
+        desc: d.desc,
+        icon: d.icon,
+        count: GODAWN_ITEMS.filter(function (i) { return i.dept === d.id; }).length
+      };
+    });
+
+    const DEPT_ICON_MAP = {};
+    DEPARTMENTS.forEach(function (d) {
+      DEPT_ICON_MAP[d.id] = d.icon;
+    });
+
+    // 3 Practical Project Bundles using verified SL numbers
+    const PROJECT_BUNDLES = [
+      {
+        id: "bundle-door",
+        code: "KIT · 01",
+        title: "Door Installation Kit",
+        desc: "Core lock, stainless steel hinges, closer, tower bolt, and magnetic holder for standard door installation.",
+        sls: ["01", "51", "24", "78", "31"]
+      },
+      {
+        id: "bundle-wood",
+        code: "KIT · 02",
+        title: "Woodwork & Cabinet Kit",
+        desc: "Fevicol-SH wood glue, Albion concealed hinges, drawer channels, wood screws, and drawer lock.",
+        sls: ["34", "18", "33", "76", "33A"]
+      },
+      {
+        id: "bundle-metal",
+        code: "KIT · 03",
+        title: "Metalwork & Site Prep Kit",
+        desc: "Tata cutting discs, 4\" flap disc, welding holder, steel wire brush, and WD-40 lubricant spray.",
+        sls: ["10", "44", "82", "73", "83"]
+      }
+    ];
+
+    // -----------------------------------------------------------------------
+    // 3. APPLICATION STATE
+    // -----------------------------------------------------------------------
+    const CLIENT_LOGO_STORAGE_KEY = "janata_custom_client_logos_v1";
+
+    const VERIFIED_CLIENTS = [
+      {
+        id: "urban",
+        num: "01",
+        shortName: "Urban Developers",
+        fullName: "Urban Design & Development Ltd.",
+        sector: "Real Estate & Construction",
+        monogram: "UD",
+        primaryLogo: "https://www.google.com/s2/favicons?domain=urban.com.bd&sz=256",
+        fallbackLogo: "https://icons.duckduckgo.com/ip3/urban.com.bd.ico"
+      },
+      {
+        id: "concord",
+        num: "02",
+        shortName: "Concord",
+        fullName: "Concord Group",
+        sector: "Engineering & Real Estate",
+        monogram: "CG",
+        primaryLogo: "https://commons.wikimedia.org/wiki/Special:FilePath/Concord_Group_logo.svg",
+        fallbackLogo: "https://www.google.com/s2/favicons?domain=concordgroupbd.com&sz=256"
+      },
+      {
+        id: "sel",
+        num: "03",
+        shortName: "SEL",
+        fullName: "The Structural Engineers Ltd.",
+        sector: "Structural Engineering & Development",
+        monogram: "SEL",
+        primaryLogo: "https://www.google.com/s2/favicons?domain=sel.com.bd&sz=256",
+        fallbackLogo: "https://icons.duckduckgo.com/ip3/sel.com.bd.ico"
+      },
+      {
+        id: "popular",
+        num: "04",
+        shortName: "Popular Diagnostics",
+        fullName: "Popular Diagnostic Centre Ltd.",
+        sector: "Healthcare & Diagnostics",
+        monogram: "PD",
+        primaryLogo: "https://www.google.com/s2/favicons?domain=populardiagnostic.com&sz=256",
+        fallbackLogo: "https://icons.duckduckgo.com/ip3/populardiagnostic.com.ico"
+      }
+    ];
+
+    function loadCustomClientLogos() {
+      try {
+        const raw = localStorage.getItem(CLIENT_LOGO_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveCustomClientLogos(map) {
+      try {
+        localStorage.setItem(CLIENT_LOGO_STORAGE_KEY, JSON.stringify(map));
+      } catch (e) {
+        showToast("Could not save logo to browser storage.");
+      }
+    }
+
+    function handleClientLogoError(imgEl, clientId) {
+      const client = VERIFIED_CLIENTS.find(function (c) { return c.id === clientId; });
+      if (!client) return;
+      const stage = parseInt(imgEl.getAttribute("data-fallback-stage") || "0", 10);
+      if (stage === 0 && client.fallbackLogo) {
+        imgEl.setAttribute("data-fallback-stage", "1");
+        imgEl.src = client.fallbackLogo;
+      } else {
+        imgEl.style.display = "none";
+        const fallbackBox = imgEl.parentElement ? imgEl.parentElement.querySelector("[data-monogram-fallback]") : null;
+        if (fallbackBox) fallbackBox.classList.remove("hidden");
+      }
+    }
+
+    function triggerClientLogoUpload(clientId) {
+      const input = document.getElementById("logo-upload-" + clientId);
+      if (input) input.click();
+    }
+
+    function handleClientLogoFileChange(event, clientId) {
+      const file = event.target && event.target.files ? event.target.files[0] : null;
+      if (!file) return;
+      if (!file.type || !file.type.startsWith("image/")) {
+        showToast("Please choose an image file (PNG, SVG, JPG, or WebP).");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const customMap = loadCustomClientLogos();
+        customMap[clientId] = e.target.result;
+        saveCustomClientLogos(customMap);
+        renderVerifiedClients();
+        showToast("Custom company logo updated in preview");
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetCustomClientLogos() {
+      try {
+        localStorage.removeItem(CLIENT_LOGO_STORAGE_KEY);
+      } catch (e) {
+        // ignore
+      }
+      renderVerifiedClients();
+      showToast("Restored default company logos");
+    }
+
+    function renderVerifiedClients() {
+      const heroStrip = document.getElementById("hero-clients-strip");
+      const plaqueGrid = document.getElementById("clients-plaque-grid");
+      const resetBtn = document.getElementById("reset-client-logos-btn");
+      const customLogos = loadCustomClientLogos();
+      const hasCustom = Object.keys(customLogos).length > 0;
+
+      if (resetBtn) {
+        if (hasCustom) resetBtn.classList.remove("hidden");
+        else resetBtn.classList.add("hidden");
+      }
+
+      if (heroStrip) {
+        heroStrip.innerHTML = VERIFIED_CLIENTS.map(function (c) {
+          const logoSrc = customLogos[c.id] || c.primaryLogo;
+          return `
+            <a href="#clients-section" class="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 border border-white/15 pl-1.5 pr-3 py-1 rounded-full transition-colors">
+              <span class="w-6 h-6 rounded-full bg-white flex items-center justify-center overflow-hidden p-0.5 shrink-0">
+                <img
+                  src="${escapeHtml(logoSrc)}"
+                  alt="${escapeHtml(c.shortName)} logo"
+                  referrerpolicy="no-referrer"
+                  data-fallback-stage="0"
+                  onerror="handleClientLogoError(this, '${c.id}')"
+                  class="w-full h-full object-contain"
+                />
+                <span data-monogram-fallback class="hidden font-mono text-[9px] font-bold text-forest">${escapeHtml(c.monogram)}</span>
+              </span>
+              <span class="font-mono text-[11px] font-medium text-cream">${escapeHtml(c.shortName)}</span>
+            </a>
+          `;
+        }).join("");
+      }
+
+      if (plaqueGrid) {
+        plaqueGrid.innerHTML = VERIFIED_CLIENTS.map(function (c) {
+          const logoSrc = customLogos[c.id] || c.primaryLogo;
+          return `
+            <div class="group bg-white rounded-2xl border border-borderwarm p-5 flex flex-col justify-between hover:border-forest/50 transition-all shadow-sm">
+              <div>
+                <div class="flex items-center justify-between mb-3">
+                  <span class="font-mono text-[10px] uppercase tracking-widest text-obsidian/45">CLIENT · ${escapeHtml(c.num)}</span>
+                  <button
+                    type="button"
+                    onclick="triggerClientLogoUpload('${c.id}')"
+                    class="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-opacity font-mono text-[10px] uppercase tracking-wider text-forest hover:text-crimson bg-cream border border-borderwarm px-2 py-0.5 rounded"
+                  >
+                    Replace Logo
+                  </button>
+                  <input
+                    id="logo-upload-${c.id}"
+                    type="file"
+                    accept="image/*"
+                    onchange="handleClientLogoFileChange(event, '${c.id}')"
+                    class="hidden"
+                  />
+                </div>
+
+                <!-- Clean White Logo Showcase Container -->
+                <div class="h-20 w-full bg-white rounded-xl border border-borderwarm/80 flex items-center justify-center p-3 mb-4 overflow-hidden">
+                  <img
+                    src="${escapeHtml(logoSrc)}"
+                    alt="${escapeHtml(c.fullName)} logo"
+                    referrerpolicy="no-referrer"
+                    data-fallback-stage="0"
+                    onerror="handleClientLogoError(this, '${c.id}')"
+                    class="max-h-full max-w-full object-contain"
+                  />
+                  <div data-monogram-fallback class="hidden w-12 h-12 rounded-xl bg-cream border border-borderwarm flex items-center justify-center font-slab font-bold text-base text-forest">
+                    ${escapeHtml(c.monogram)}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div class="font-slab font-bold uppercase text-base sm:text-lg tracking-wide text-obsidian leading-tight">${escapeHtml(c.shortName)}</div>
+                <div class="text-xs text-obsidian/70 mt-0.5">${escapeHtml(c.fullName)}</div>
+                <div class="font-mono text-[10px] uppercase tracking-wider text-forest mt-2 pt-2 border-t border-borderwarm/70">${escapeHtml(c.sector)}</div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+    }
+
+    const state = {
+      customerMode: "retail",
+      activeSystemDept: "Locks & Security",
+      selectedDept: "All",
+      selectedBrand: "All",
+      searchQuery: "",
+      viewMode: "grid",
+      showAllCatalog: false,
+      quote: [],
+      parsedBulkMatches: []
+    };
+
+    const QUOTE_STORAGE_KEY = "janata_quote_list_v2";
+
+    function loadQuoteFromStorage() {
+      try {
+        const raw = localStorage.getItem(QUOTE_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            state.quote = parsed.filter(function (entry) {
+              return entry && entry.id && ITEM_BY_ID[entry.id];
+            });
+          }
+        }
+      } catch (e) {
+        state.quote = [];
+      }
+    }
+
+    function saveQuoteToStorage() {
+      try {
+        localStorage.setItem(QUOTE_STORAGE_KEY, JSON.stringify(state.quote));
+      } catch (e) {
+        // Ignore storage quota errors
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. INITIALIZATION (DOMContentLoaded)
+    // -----------------------------------------------------------------------
+    document.addEventListener("DOMContentLoaded", function () {
+      loadQuoteFromStorage();
+      populateDropdowns();
+      renderVerifiedClients();
+      renderSystemSwitcher();
+      renderDeptPills();
+      renderCatalog();
+      renderProjectBundles();
+      renderQuoteDrawer();
+      updateFinderCount();
+      attachListeners();
+    });
+
+    // -----------------------------------------------------------------------
+    // 5. DROPDOWNS, FILTERS & LIVE SEARCH SYNC
+    // -----------------------------------------------------------------------
+    function populateDropdowns() {
+      const finderDept = document.getElementById("finder-dept");
+      const finderBrand = document.getElementById("finder-brand");
+      const catalogBrand = document.getElementById("catalog-brand-select");
+
+      if (finderDept) {
+        finderDept.innerHTML =
+          `<option value="All">All Categories (${GODAWN_ITEMS.length})</option>` +
+          DEPARTMENTS.map(function (d) {
+            return `<option value="${escapeHtml(d.id)}">${escapeHtml(d.id)} (${d.count})</option>`;
+          }).join("");
+      }
+
+      const brandSet = new Set();
+      GODAWN_ITEMS.forEach(function (item) {
+        if (item.brand) brandSet.add(item.brand);
+      });
+      const sortedBrands = Array.from(brandSet).sort();
+
+      const brandOptionsHtml =
+        `<option value="All">All Brands</option>` +
+        sortedBrands.map(function (b) {
+          return `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`;
+        }).join("");
+
+      if (finderBrand) finderBrand.innerHTML = brandOptionsHtml;
+      if (catalogBrand) catalogBrand.innerHTML = brandOptionsHtml;
+    }
+
+    function attachListeners() {
+      const navSearch = document.getElementById("nav-search-input");
+      const mobileSearch = document.getElementById("mobile-search-input");
+      const finderKeyword = document.getElementById("finder-keyword");
+      const finderDept = document.getElementById("finder-dept");
+      const finderBrand = document.getElementById("finder-brand");
+      const catalogBrand = document.getElementById("catalog-brand-select");
+
+      function onSearchInput(val) {
+        state.searchQuery = val;
+        syncSearchInputs(val);
+        updateFinderCount();
+        renderCatalog();
+      }
+
+      if (navSearch) {
+        navSearch.addEventListener("input", function (e) {
+          onSearchInput(e.target.value);
+        });
+      }
+      if (mobileSearch) {
+        mobileSearch.addEventListener("input", function (e) {
+          onSearchInput(e.target.value);
+        });
+      }
+      if (finderKeyword) {
+        finderKeyword.addEventListener("input", function (e) {
+          onSearchInput(e.target.value);
+        });
+      }
+      if (finderDept) {
+        finderDept.addEventListener("change", function (e) {
+          state.selectedDept = e.target.value;
+          updateFinderCount();
+          renderDeptPills();
+          renderCatalog();
+        });
+      }
+      if (finderBrand) {
+        finderBrand.addEventListener("change", function (e) {
+          state.selectedBrand = e.target.value;
+          if (catalogBrand) catalogBrand.value = state.selectedBrand;
+          updateFinderCount();
+          renderCatalog();
+        });
+      }
+      if (catalogBrand) {
+        catalogBrand.addEventListener("change", function (e) {
+          state.selectedBrand = e.target.value;
+          if (finderBrand) finderBrand.value = state.selectedBrand;
+          updateFinderCount();
+          renderCatalog();
+        });
+      }
+
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+          closeSpecModal();
+          closeQuoteDrawer();
+        }
+      });
+    }
+
+    function syncSearchInputs(val) {
+      const ids = ["nav-search-input", "mobile-search-input", "finder-keyword"];
+      ids.forEach(function (id) {
+        const el = document.getElementById(id);
+        if (el && el.value !== val) el.value = val;
+      });
+    }
+
+    function getFilteredItems() {
+      const q = (state.searchQuery || "").trim().toLowerCase();
+      return GODAWN_ITEMS.filter(function (item) {
+        if (state.selectedDept !== "All" && item.dept !== state.selectedDept) return false;
+        if (state.selectedBrand !== "All" && item.brand !== state.selectedBrand) return false;
+        if (q) {
+          const hay = (item.name + " " + item.brand + " " + item.dept + " " + item.sl + " " + item.page).toLowerCase();
+          if (hay.indexOf(q) === -1) return false;
+        }
+        return true;
+      });
+    }
+
+    function updateFinderCount() {
+      const label = document.getElementById("finder-count-label");
+      if (!label) return;
+      const count = getFilteredItems().length;
+      label.textContent = `Show ${count} ${count === 1 ? "Item" : "Items"}`;
+    }
+
+    function applyFinderAndScroll() {
+      renderDeptPills();
+      renderCatalog();
+      const target = document.getElementById("catalog-section");
+      if (target) target.scrollIntoView({ behavior: "smooth" });
+    }
+
+    function quickSearchChip(term) {
+      state.selectedDept = "All";
+      state.selectedBrand = "All";
+      state.searchQuery = term;
+      syncSearchInputs(term);
+      const finderDept = document.getElementById("finder-dept");
+      const finderBrand = document.getElementById("finder-brand");
+      const catalogBrand = document.getElementById("catalog-brand-select");
+      if (finderDept) finderDept.value = "All";
+      if (finderBrand) finderBrand.value = "All";
+      if (catalogBrand) catalogBrand.value = "All";
+      updateFinderCount();
+      renderDeptPills();
+      renderCatalog();
+      const target = document.getElementById("catalog-section");
+      if (target) target.scrollIntoView({ behavior: "smooth" });
+    }
+
+    function clearAllFilters() {
+      state.selectedDept = "All";
+      state.selectedBrand = "All";
+      state.searchQuery = "";
+      syncSearchInputs("");
+      const finderDept = document.getElementById("finder-dept");
+      const finderBrand = document.getElementById("finder-brand");
+      const catalogBrand = document.getElementById("catalog-brand-select");
+      if (finderDept) finderDept.value = "All";
+      if (finderBrand) finderBrand.value = "All";
+      if (catalogBrand) catalogBrand.value = "All";
+      updateFinderCount();
+      renderDeptPills();
+      renderCatalog();
+    }
+
+    // -----------------------------------------------------------------------
+    // 6. UTILITY ACTIONS (EMAIL COPY, CUSTOMER MODE, MOBILE MENU)
+    // -----------------------------------------------------------------------
+    function copyEmail() {
+      copyTextToClipboard("janatahardware786@gmail.com", "Copied janatahardware786@gmail.com");
+    }
+
+    function setCustomerMode(mode) {
+      state.customerMode = mode === "trade" ? "trade" : "retail";
+      const retailBtn = document.getElementById("mode-retail-btn");
+      const tradeBtn = document.getElementById("mode-trade-btn");
+      if (retailBtn && tradeBtn) {
+        if (state.customerMode === "retail") {
+          retailBtn.className = "px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors bg-forest text-cream";
+          tradeBtn.className = "px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors text-obsidian/70 hover:text-obsidian";
+        } else {
+          tradeBtn.className = "px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors bg-forest text-cream";
+          retailBtn.className = "px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors text-obsidian/70 hover:text-obsidian";
+        }
+      }
+      showToast(state.customerMode === "trade" ? "Switched to Trade / Contractor inquiry mode" : "Switched to Retail counter mode");
+    }
+
+    function toggleMobileMenu() {
+      const menu = document.getElementById("mobile-menu");
+      if (menu) menu.classList.toggle("hidden");
+    }
+
+    // -----------------------------------------------------------------------
+    // 7. "BROWSE BY CATEGORY" TYPOGRAPHIC SWITCHER
+    // -----------------------------------------------------------------------
+    function selectSystemDept(deptId) {
+      state.activeSystemDept = deptId;
+      renderSystemSwitcher();
+    }
+
+    function filterByDeptAndScroll(deptId) {
+      state.selectedDept = deptId;
+      const finderDept = document.getElementById("finder-dept");
+      if (finderDept) finderDept.value = deptId;
+      updateFinderCount();
+      renderDeptPills();
+      renderCatalog();
+      const target = document.getElementById("catalog-section");
+      if (target) target.scrollIntoView({ behavior: "smooth" });
+    }
+
+    function renderSystemSwitcher() {
+      const listEl = document.getElementById("system-dept-list");
+      const cardEl = document.getElementById("system-preview-card");
+      if (!listEl || !cardEl) return;
+
+      listEl.innerHTML = DEPARTMENTS.map(function (d) {
+        const isActive = d.id === state.activeSystemDept;
+        return `
+          <button
+            type="button"
+            onclick="selectSystemDept('${escapeHtml(d.id)}')"
+            class="group text-left font-display font-bold uppercase text-3xl sm:text-4xl md:text-5xl tracking-tight leading-none py-1 transition-colors ${isActive ? "system-btn-active" : "text-stroke-obsidian"}"
+          >
+            <span>${escapeHtml(d.id)}</span><sup class="font-mono text-xs sm:text-sm ml-1 text-forest align-super">${d.count}</sup>
+          </button>
+        `;
+      }).join("");
+
+      const activeDept = DEPARTMENTS.find(function (d) { return d.id === state.activeSystemDept; }) || DEPARTMENTS[0];
+      const sampleItems = GODAWN_ITEMS.filter(function (i) { return i.dept === activeDept.id; }).slice(0, 5);
+
+      cardEl.innerHTML = `
+        <div class="flex items-start justify-between gap-3 mb-4">
+          <div class="w-12 h-12 rounded-xl bg-cream border border-borderwarm flex items-center justify-center text-forest shrink-0">
+            ${activeDept.icon}
+          </div>
+          <span class="font-mono text-[11px] uppercase tracking-widest text-obsidian/50">
+            CATEGORY ${escapeHtml(activeDept.num)} OF 06
+          </span>
+        </div>
+        <h3 class="font-display font-bold uppercase text-2xl text-obsidian tracking-tight">
+          ${escapeHtml(activeDept.id)}
+        </h3>
+        <p class="text-xs sm:text-sm text-obsidian/70 mt-2 leading-relaxed">
+          ${escapeHtml(activeDept.desc)}
+        </p>
+        <div class="mt-5 pt-4 border-t border-borderwarm">
+          <div class="font-mono text-[10px] uppercase tracking-wider text-obsidian/55 mb-2.5">
+            Sample Stock Items (${activeDept.count} Total)
+          </div>
+          <ul class="space-y-1.5">
+            ${sampleItems.map(function (item) {
+              return `
+                <li class="flex items-center justify-between gap-2 text-xs">
+                  <button type="button" onclick="openSpecModal('${item.id}')" class="text-left font-medium text-obsidian hover:text-forest hover:underline truncate">
+                    ${escapeHtml(item.name)}
+                  </button>
+                  <span class="font-mono text-[10px] text-obsidian/55 shrink-0">Pg ${escapeHtml(item.page)}</span>
+                </li>
+              `;
+            }).join("")}
+          </ul>
+        </div>
+        <button
+          type="button"
+          onclick="filterByDeptAndScroll('${escapeHtml(activeDept.id)}')"
+          class="mt-6 w-full bg-obsidian hover:bg-forest text-cream font-semibold text-xs sm:text-sm py-3 px-5 rounded-full transition-colors flex items-center justify-center gap-2"
+        >
+          <span>View ${activeDept.count} Items in ${escapeHtml(activeDept.id)}</span>
+          <span>→</span>
+        </button>
+      `;
+    }
+
+    // -----------------------------------------------------------------------
+    // 8. FULL 93-ITEM STOCK CATALOG (GRID & TABLE VIEWS)
+    // -----------------------------------------------------------------------
+    function selectDeptPill(deptId) {
+      state.selectedDept = deptId;
+      const finderDept = document.getElementById("finder-dept");
+      if (finderDept) finderDept.value = deptId;
+      updateFinderCount();
+      renderDeptPills();
+      renderCatalog();
+    }
+
+    function renderDeptPills() {
+      const container = document.getElementById("catalog-dept-pills");
+      if (!container) return;
+
+      const allPill = { id: "All", label: `All (${GODAWN_ITEMS.length})` };
+      const pills = [allPill].concat(
+        DEPARTMENTS.map(function (d) {
+          return { id: d.id, label: `${d.id} (${d.count})` };
+        })
+      );
+
+      container.innerHTML = pills.map(function (p) {
+        const active = state.selectedDept === p.id;
+        return `
+          <button
+            type="button"
+            onclick="selectDeptPill('${escapeHtml(p.id)}')"
+            class="px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+              active
+                ? "bg-forest text-cream border-forest"
+                : "bg-white text-obsidian/80 border-borderwarm hover:border-forest hover:text-forest"
+            }"
+          >
+            ${escapeHtml(p.label)}
+          </button>
+        `;
+      }).join("");
+    }
+
+    function setCatalogView(mode) {
+      state.viewMode = mode === "table" ? "table" : "grid";
+      const gridBtn = document.getElementById("view-grid-btn");
+      const tableBtn = document.getElementById("view-table-btn");
+      if (gridBtn && tableBtn) {
+        if (state.viewMode === "grid") {
+          gridBtn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors bg-obsidian text-cream";
+          tableBtn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors text-obsidian/70 hover:text-obsidian";
+        } else {
+          tableBtn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors bg-obsidian text-cream";
+          gridBtn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors text-obsidian/70 hover:text-obsidian";
+        }
+      }
+      renderCatalog();
+    }
+
+    function toggleShowAllCatalog() {
+      state.showAllCatalog = !state.showAllCatalog;
+      renderCatalog();
+    }
+
+    function renderCatalog() {
+      const container = document.getElementById("catalog-container");
+      const statusText = document.getElementById("catalog-status-text");
+      const clearBtn = document.getElementById("clear-filters-btn");
+      const paginationBar = document.getElementById("catalog-pagination-bar");
+      const toggleAllBtn = document.getElementById("catalog-toggle-all-btn");
+      if (!container) return;
+
+      const filtered = getFilteredItems();
+      const hasActiveFilters = state.selectedDept !== "All" || state.selectedBrand !== "All" || state.searchQuery.trim() !== "";
+
+      if (clearBtn) {
+        clearBtn.classList.toggle("hidden", !hasActiveFilters);
+      }
+
+      const initialLimit = 18;
+      const shouldSlice = !state.showAllCatalog && !hasActiveFilters && filtered.length > initialLimit;
+      const visibleItems = shouldSlice ? filtered.slice(0, initialLimit) : filtered;
+
+      if (statusText) {
+        statusText.textContent = `Showing ${visibleItems.length} of ${filtered.length} matching stock items (${GODAWN_ITEMS.length} total in catalog)`;
+      }
+
+      if (paginationBar && toggleAllBtn) {
+        if (!hasActiveFilters && filtered.length > initialLimit) {
+          paginationBar.classList.remove("hidden");
+          toggleAllBtn.textContent = state.showAllCatalog
+            ? `Show Fewer Items`
+            : `Show All ${filtered.length} Stock Items`;
+        } else {
+          paginationBar.classList.add("hidden");
+        }
+      }
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-borderwarm p-10 text-center">
+            <div class="font-display font-bold uppercase text-xl text-obsidian">No matching stock items found</div>
+            <p class="text-xs sm:text-sm text-obsidian/65 mt-1">Try clearing your search or choosing another category.</p>
+            <button type="button" onclick="clearAllFilters()" class="mt-4 bg-forest text-cream text-xs font-semibold px-5 py-2.5 rounded-full hover:bg-forest-dark transition-colors">
+              Reset Filters
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.viewMode === "grid") {
+        container.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            ${visibleItems.map(function (item) {
+              const iconSvg = DEPT_ICON_MAP[item.dept] || "";
+              return `
+                <div class="bg-white rounded-2xl border border-borderwarm p-5 flex flex-col justify-between hover:border-forest/60 transition-all shadow-sm">
+                  <div>
+                    <div class="flex items-start justify-between gap-2 mb-3">
+                      <span class="font-mono text-[10px] uppercase tracking-wider bg-cream border border-borderwarm text-obsidian/75 px-2 py-0.5 rounded">
+                        SL #${escapeHtml(item.sl)} · Pg ${escapeHtml(item.page)}
+                      </span>
+                      <span class="text-forest/70">${iconSvg}</span>
+                    </div>
+                    <div class="font-mono text-[11px] font-semibold text-forest uppercase tracking-wide">
+                      ${escapeHtml(item.brand)}
+                    </div>
+                    <h3 class="font-semibold text-sm sm:text-base text-obsidian mt-1 leading-snug">
+                      <button type="button" onclick="openSpecModal('${item.id}')" class="text-left hover:text-forest hover:underline">
+                        ${escapeHtml(item.name)}
+                      </button>
+                    </h3>
+                    <div class="text-xs text-obsidian/60 mt-1.5">
+                      ${escapeHtml(item.dept)} · Default: <span class="font-mono">${escapeHtml(item.unit)}</span>
+                    </div>
+                  </div>
+
+                  <div class="mt-4 pt-3 border-t border-borderwarm/80 flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onclick="openSpecModal('${item.id}')"
+                      class="text-xs font-semibold text-obsidian/70 hover:text-forest transition-colors"
+                    >
+                      Details
+                    </button>
+                    <button
+                      type="button"
+                      onclick="addItemToQuote('${item.id}', 1)"
+                      class="bg-obsidian hover:bg-crimson text-cream text-xs font-semibold px-3.5 py-1.5 rounded-full transition-colors"
+                    >
+                      + Add to Quote
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+      } else {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-borderwarm overflow-hidden shadow-sm">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-stonewarm text-obsidian/70 font-mono text-[10px] uppercase tracking-wider border-b border-borderwarm">
+                  <tr>
+                    <th class="px-4 py-3">SL</th>
+                    <th class="px-4 py-3">Item Name</th>
+                    <th class="px-4 py-3">Brand</th>
+                    <th class="px-4 py-3">Category</th>
+                    <th class="px-4 py-3">Ref Pg</th>
+                    <th class="px-4 py-3">Default Unit</th>
+                    <th class="px-4 py-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-borderwarm/80">
+                  ${visibleItems.map(function (item) {
+                    return `
+                      <tr class="hover:bg-cream/50 transition-colors">
+                        <td class="px-4 py-3 font-mono font-semibold text-obsidian/70">${escapeHtml(item.sl)}</td>
+                        <td class="px-4 py-3 font-semibold text-obsidian">
+                          <button type="button" onclick="openSpecModal('${item.id}')" class="text-left hover:text-forest hover:underline">
+                            ${escapeHtml(item.name)}
+                          </button>
+                        </td>
+                        <td class="px-4 py-3 font-mono text-[11px] text-forest">${escapeHtml(item.brand)}</td>
+                        <td class="px-4 py-3 text-obsidian/75">${escapeHtml(item.dept)}</td>
+                        <td class="px-4 py-3 font-mono text-obsidian/65">Pg ${escapeHtml(item.page)}</td>
+                        <td class="px-4 py-3 text-obsidian/75">${escapeHtml(item.unit)}</td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onclick="addItemToQuote('${item.id}', 1)"
+                            class="bg-obsidian hover:bg-crimson text-cream text-[11px] font-semibold px-3 py-1.5 rounded-full transition-colors"
+                          >
+                            + Quote
+                          </button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 9. PRODUCT SPECIFICATION QUICK-VIEW MODAL
+    // -----------------------------------------------------------------------
+    function openSpecModal(itemId) {
+      const item = ITEM_BY_ID[itemId];
+      const backdrop = document.getElementById("spec-modal-backdrop");
+      const content = document.getElementById("spec-modal-content");
+      if (!item || !backdrop || !content) return;
+
+      const unitOptions = UNITS.map(function (u) {
+        return `<option value="${escapeHtml(u)}" ${u === item.unit ? "selected" : ""}>${escapeHtml(u)}</option>`;
+      }).join("");
+
+      content.innerHTML = `
+        <div class="bg-forest text-cream px-6 py-4 flex items-center justify-between">
+          <div>
+            <div class="font-mono text-[10px] uppercase tracking-widest text-cream/75">
+              STOCK CATALOG · SL #${escapeHtml(item.sl)} · PG ${escapeHtml(item.page)}
+            </div>
+            <h3 class="font-display font-bold uppercase text-2xl tracking-wide mt-0.5">
+              ${escapeHtml(item.name)}
+            </h3>
+          </div>
+          <button type="button" onclick="closeSpecModal()" class="p-1.5 rounded-lg hover:bg-forest-dark text-cream/80 hover:text-white" aria-label="Close modal">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="p-6 space-y-5">
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div class="bg-white rounded-xl border border-borderwarm p-3">
+              <div class="font-mono text-[10px] uppercase text-obsidian/55">Brand</div>
+              <div class="font-semibold text-obsidian mt-0.5">${escapeHtml(item.brand)}</div>
+            </div>
+            <div class="bg-white rounded-xl border border-borderwarm p-3">
+              <div class="font-mono text-[10px] uppercase text-obsidian/55">Category</div>
+              <div class="font-semibold text-obsidian mt-0.5">${escapeHtml(item.dept)}</div>
+            </div>
+            <div class="bg-white rounded-xl border border-borderwarm p-3">
+              <div class="font-mono text-[10px] uppercase text-obsidian/55">Stock Reference</div>
+              <div class="font-mono font-semibold text-forest mt-0.5">SL #${escapeHtml(item.sl)} · Page ${escapeHtml(item.page)}</div>
+            </div>
+            <div class="bg-white rounded-xl border border-borderwarm p-3">
+              <div class="font-mono text-[10px] uppercase text-obsidian/55">Counter Rate</div>
+              <div class="font-semibold text-obsidian mt-0.5">Confirm via Quote</div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-borderwarm p-4">
+            <div class="font-mono text-[10px] uppercase tracking-wider text-obsidian/60 mb-2.5">
+              Add to Your Quote List
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="modal-qty-input" class="block text-[11px] font-medium text-obsidian/70 mb-1">Quantity</label>
+                <input id="modal-qty-input" type="number" min="1" value="1" class="w-full bg-cream/60 border border-borderwarm rounded-xl px-3 py-2 text-sm font-mono text-obsidian focus:outline-none focus:border-forest" />
+              </div>
+              <div>
+                <label for="modal-unit-select" class="block text-[11px] font-medium text-obsidian/70 mb-1">Unit</label>
+                <select id="modal-unit-select" class="w-full bg-cream/60 border border-borderwarm rounded-xl px-3 py-2 text-sm text-obsidian focus:outline-none focus:border-forest">
+                  ${unitOptions}
+                </select>
+              </div>
+            </div>
+            <button
+              type="button"
+              onclick="addModalItemToQuote('${item.id}')"
+              class="mt-4 w-full bg-crimson hover:bg-crimson-dark text-white font-semibold text-sm py-2.5 px-4 rounded-full transition-colors"
+            >
+              Add to Quote List →
+            </button>
+          </div>
+        </div>
+      `;
+
+      backdrop.classList.remove("hidden");
+    }
+
+    function addModalItemToQuote(itemId) {
+      const qtyInput = document.getElementById("modal-qty-input");
+      const unitSelect = document.getElementById("modal-unit-select");
+      const qty = Math.max(1, parseInt(qtyInput ? qtyInput.value : "1", 10) || 1);
+      const unit = unitSelect ? unitSelect.value : undefined;
+      addItemToQuote(itemId, qty, unit);
+      closeSpecModal();
+    }
+
+    function closeSpecModal() {
+      const backdrop = document.getElementById("spec-modal-backdrop");
+      if (backdrop) backdrop.classList.add("hidden");
+    }
+
+    function closeSpecModalOnBackdrop(event) {
+      if (event.target && event.target.id === "spec-modal-backdrop") {
+        closeSpecModal();
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 10. COMMON PROJECT BUNDLES (DARK SECTION)
+    // -----------------------------------------------------------------------
+    function renderProjectBundles() {
+      const grid = document.getElementById("bundles-grid");
+      if (!grid) return;
+
+      grid.innerHTML = PROJECT_BUNDLES.map(function (bundle) {
+        const items = bundle.sls.map(function (sl) {
+          return ITEM_BY_SL[sl];
+        }).filter(Boolean);
+
+        return `
+          <div class="bg-[#1F2421] rounded-2xl border border-white/10 p-6 flex flex-col justify-between">
+            <div>
+              <div class="font-mono text-[10px] uppercase tracking-widest text-crimson font-semibold">
+                ${escapeHtml(bundle.code)}
+              </div>
+              <h3 class="font-display font-bold uppercase text-2xl text-cream mt-1 tracking-wide">
+                ${escapeHtml(bundle.title)}
+              </h3>
+              <p class="text-xs text-cream/70 mt-2 leading-relaxed">
+                ${escapeHtml(bundle.desc)}
+              </p>
+
+              <div class="mt-5 pt-4 border-t border-white/10 space-y-2.5">
+                ${items.map(function (item) {
+                  return `
+                    <label class="flex items-start gap-2.5 cursor-pointer text-xs text-cream/90 hover:text-white">
+                      <input
+                        type="checkbox"
+                        checked
+                        data-bundle="${bundle.id}"
+                        value="${item.id}"
+                        class="mt-0.5 rounded accent-crimson"
+                      />
+                      <span class="flex-1">
+                        <span class="font-medium">${escapeHtml(item.name)}</span>
+                        <span class="block font-mono text-[10px] text-cream/55">SL #${escapeHtml(item.sl)} · ${escapeHtml(item.unit)}</span>
+                      </span>
+                    </label>
+                  `;
+                }).join("")}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onclick="addBundleToQuote('${bundle.id}')"
+              class="mt-6 w-full bg-crimson hover:bg-crimson-dark text-white font-semibold text-xs sm:text-sm py-3 px-4 rounded-full transition-colors"
+            >
+              Add Selected Kit to Quote →
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function addBundleToQuote(bundleId) {
+      const checkboxes = document.querySelectorAll(`input[data-bundle="${bundleId}"]:checked`);
+      if (!checkboxes || checkboxes.length === 0) {
+        showToast("Please select at least one item in the kit.");
+        return;
+      }
+      let added = 0;
+      checkboxes.forEach(function (cb) {
+        if (ITEM_BY_ID[cb.value]) {
+          addItemToQuote(cb.value, 1, undefined, true);
+          added++;
+        }
+      });
+      if (added > 0) {
+        renderQuoteDrawer();
+        showToast(`Added ${added} kit ${added === 1 ? "item" : "items"} to your Quote List`);
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 11. BULK MATERIAL LIST PARSER
+    // -----------------------------------------------------------------------
+    function loadSampleBulkList() {
+      const textarea = document.getElementById("bulk-textarea");
+      if (!textarea) return;
+      textarea.value = [
+        "Albion Door Cylinder Lock x10",
+        "Fevicol-SH Glue x5",
+        "Tata cutting disc x50",
+        "Hinges 4\" Stainless Steel x20",
+        "Dr. Fixit LW x4"
+      ].join("\n");
+      parseBulkMaterialList();
+    }
+
+    function clearBulkList() {
+      const textarea = document.getElementById("bulk-textarea");
+      const wrapper = document.getElementById("bulk-results-wrapper");
+      if (textarea) textarea.value = "";
+      if (wrapper) wrapper.classList.add("hidden");
+      state.parsedBulkMatches = [];
+    }
+
+    function findBestStockMatch(queryText) {
+      const cleaned = queryText.toLowerCase().replace(/[^a-z0-9\s]/g, " ").trim();
+      if (!cleaned) return null;
+      const tokens = cleaned.split(/\s+/).filter(function (t) { return t.length > 1; });
+      if (tokens.length === 0) return null;
+
+      let bestItem = null;
+      let bestScore = 0;
+
+      GODAWN_ITEMS.forEach(function (item) {
+        const target = (item.name + " " + item.brand + " " + item.dept).toLowerCase();
+        let score = 0;
+        if (target.indexOf(cleaned) !== -1) score += 10;
+        tokens.forEach(function (tok) {
+          if (target.indexOf(tok) !== -1) score += 2;
+        });
+        if (score > bestScore) {
+          bestScore = score;
+          bestItem = item;
+        }
+      });
+
+      return bestScore >= 2 ? bestItem : null;
+    }
+
+    function parseBulkMaterialList() {
+      const textarea = document.getElementById("bulk-textarea");
+      const wrapper = document.getElementById("bulk-results-wrapper");
+      const summary = document.getElementById("bulk-results-summary");
+      const tbody = document.getElementById("bulk-results-tbody");
+      const addAllBtn = document.getElementById("bulk-add-all-btn");
+      if (!textarea || !wrapper || !summary || !tbody) return;
+
+      const lines = textarea.value
+        .split(/\r?\n/)
+        .map(function (l) { return l.trim(); })
+        .filter(Boolean);
+
+      if (lines.length === 0) {
+        showToast("Paste at least one line to match against our stock catalog.");
+        return;
+      }
+
+      const results = lines.map(function (line) {
+        let qty = 1;
+        let queryPart = line;
+        const qtyMatch = line.match(/(?:\s+[xX*]\s*|\s+)(\d+)\s*$/);
+        if (qtyMatch) {
+          qty = Math.max(1, parseInt(qtyMatch[1], 10) || 1);
+          queryPart = line.slice(0, qtyMatch.index).trim();
+        }
+        const matched = findBestStockMatch(queryPart);
+        return {
+          rawLine: line,
+          qty: qty,
+          item: matched
+        };
+      });
+
+      state.parsedBulkMatches = results.filter(function (r) { return Boolean(r.item); });
+      const matchedCount = state.parsedBulkMatches.length;
+
+      summary.textContent = `${matchedCount} of ${results.length} lines matched in stock`;
+      if (addAllBtn) {
+        addAllBtn.disabled = matchedCount === 0;
+        addAllBtn.classList.toggle("opacity-50", matchedCount === 0);
+      }
+
+      tbody.innerHTML = results.map(function (r) {
+        if (r.item) {
+          return `
+            <tr>
+              <td class="px-3 py-2 font-mono text-[11px] text-obsidian/80">${escapeHtml(r.rawLine)}</td>
+              <td class="px-3 py-2 font-medium text-obsidian">${escapeHtml(r.item.name)} <span class="font-mono text-[10px] text-obsidian/55">(SL #${escapeHtml(r.item.sl)})</span></td>
+              <td class="px-3 py-2 font-mono font-semibold">${r.qty} ${escapeHtml(r.item.unit)}</td>
+              <td class="px-3 py-2"><span class="inline-block bg-forest/15 text-forest font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full">Matched</span></td>
+            </tr>
+          `;
+        }
+        return `
+          <tr class="bg-crimson/5">
+            <td class="px-3 py-2 font-mono text-[11px] text-obsidian/80">${escapeHtml(r.rawLine)}</td>
+            <td class="px-3 py-2 text-obsidian/50 italic">No direct stock match</td>
+            <td class="px-3 py-2 font-mono">${r.qty}</td>
+            <td class="px-3 py-2"><span class="inline-block bg-crimson/15 text-crimson font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full">Check Counter</span></td>
+          </tr>
+        `;
+      }).join("");
+
+      wrapper.classList.remove("hidden");
+    }
+
+    function addAllParsedToQuote() {
+      if (!state.parsedBulkMatches.length) {
+        showToast("No matched items to add.");
+        return;
+      }
+      state.parsedBulkMatches.forEach(function (entry) {
+        addItemToQuote(entry.item.id, entry.qty, entry.item.unit, true);
+      });
+      renderQuoteDrawer();
+      showToast(`Added ${state.parsedBulkMatches.length} matched items to your Quote List`);
+      openQuoteDrawer();
+    }
+
+    // -----------------------------------------------------------------------
+    // 12. QUOTE LIST DRAWER & EXPORT (EMAIL / WHATSAPP / PRINT)
+    // -----------------------------------------------------------------------
+    function addItemToQuote(itemId, qty, customUnit, silent) {
+      const item = ITEM_BY_ID[itemId];
+      if (!item) return;
+      const unit = customUnit || item.unit;
+      const addQty = Math.max(1, parseInt(qty, 10) || 1);
+
+      const existing = state.quote.find(function (q) {
+        return q.id === item.id && q.unit === unit;
+      });
+      if (existing) {
+        existing.qty += addQty;
+      } else {
+        state.quote.push({
+          id: item.id,
+          qty: addQty,
+          unit: unit
+        });
+      }
+
+      saveQuoteToStorage();
+      if (!silent) {
+        renderQuoteDrawer();
+        showToast(`Added ${item.name} to Quote List`);
+      }
+    }
+
+    function updateQuoteItemQty(index, delta) {
+      const entry = state.quote[index];
+      if (!entry) return;
+      entry.qty += delta;
+      if (entry.qty <= 0) {
+        state.quote.splice(index, 1);
+      }
+      saveQuoteToStorage();
+      renderQuoteDrawer();
+    }
+
+    function updateQuoteItemUnit(index, newUnit) {
+      const entry = state.quote[index];
+      if (!entry) return;
+      entry.unit = newUnit;
+      saveQuoteToStorage();
+      renderQuoteDrawer();
+    }
+
+    function removeQuoteItem(index) {
+      state.quote.splice(index, 1);
+      saveQuoteToStorage();
+      renderQuoteDrawer();
+    }
+
+    function clearQuoteList() {
+      state.quote = [];
+      saveQuoteToStorage();
+      renderQuoteDrawer();
+      showToast("Quote List cleared");
+    }
+
+    function openQuoteDrawer() {
+      const backdrop = document.getElementById("quote-drawer-backdrop");
+      if (backdrop) backdrop.classList.remove("hidden");
+      renderQuoteDrawer();
+    }
+
+    function closeQuoteDrawer() {
+      const backdrop = document.getElementById("quote-drawer-backdrop");
+      if (backdrop) backdrop.classList.add("hidden");
+    }
+
+    function closeQuoteDrawerOnBackdrop(event) {
+      if (event.target && event.target.id === "quote-drawer-backdrop") {
+        closeQuoteDrawer();
+      }
+    }
+
+    function renderQuoteDrawer() {
+      const container = document.getElementById("quote-drawer-items");
+      const navCount = document.getElementById("nav-quote-count");
+      const utilCount = document.getElementById("utility-quote-count");
+
+      const totalLines = state.quote.length;
+      if (navCount) navCount.textContent = String(totalLines);
+      if (utilCount) utilCount.textContent = String(totalLines);
+
+      if (!container) return;
+
+      if (state.quote.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-dashed border-borderwarm p-8 text-center">
+            <div class="font-display font-bold uppercase text-lg text-obsidian">Your Quote List is Empty</div>
+            <p class="text-xs text-obsidian/65 mt-1.5 leading-relaxed">
+              Add items from the 93-item Stock Catalog, Common Project Bundles, or the Bulk Material List parser.
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="flex items-center justify-between text-xs pb-1 no-print">
+          <span class="font-mono text-obsidian/70">${totalLines} ${totalLines === 1 ? "line item" : "line items"} selected</span>
+          <button type="button" onclick="clearQuoteList()" class="text-crimson font-semibold hover:underline">Clear All</button>
+        </div>
+        ${state.quote.map(function (entry, idx) {
+          const item = ITEM_BY_ID[entry.id];
+          if (!item) return "";
+          const unitOptions = UNITS.map(function (u) {
+            return `<option value="${escapeHtml(u)}" ${u === entry.unit ? "selected" : ""}>${escapeHtml(u)}</option>`;
+          }).join("");
+          return `
+            <div class="bg-white rounded-xl border border-borderwarm p-3.5 shadow-sm">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="font-mono text-[10px] text-forest font-semibold">SL #${escapeHtml(item.sl)} · Pg ${escapeHtml(item.page)} · ${escapeHtml(item.brand)}</div>
+                  <div class="font-semibold text-xs sm:text-sm text-obsidian mt-0.5">${escapeHtml(item.name)}</div>
+                </div>
+                <button type="button" onclick="removeQuoteItem(${idx})" class="no-print text-obsidian/40 hover:text-crimson p-1" aria-label="Remove item">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+              <div class="mt-3 flex items-center justify-between gap-2">
+                <div class="inline-flex items-center border border-borderwarm rounded-lg bg-cream/60">
+                  <button type="button" onclick="updateQuoteItemQty(${idx}, -1)" class="no-print px-2.5 py-1 text-xs font-bold hover:text-crimson">−</button>
+                  <span class="px-2.5 py-1 font-mono text-xs font-semibold">${entry.qty}</span>
+                  <button type="button" onclick="updateQuoteItemQty(${idx}, 1)" class="no-print px-2.5 py-1 text-xs font-bold hover:text-forest">+</button>
+                </div>
+                <select onchange="updateQuoteItemUnit(${idx}, this.value)" class="bg-cream/60 border border-borderwarm rounded-lg px-2 py-1 text-xs text-obsidian focus:outline-none focus:border-forest">
+                  ${unitOptions}
+                </select>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      `;
+    }
+
+    function buildQuoteSummaryText() {
+      const company = (document.getElementById("quote-company-input")?.value || "").trim();
+      const notes = (document.getElementById("quote-notes-input")?.value || "").trim();
+      const lines = [
+        "JANATA HARDWARE STORE — QUOTE REQUEST",
+        "Shop # 71, 3/D Karwan Bazar, KBBS Super Market, Dhaka",
+        "Mode: " + (state.customerMode === "trade" ? "Trade / Contractor" : "Retail Counter")
+      ];
+      if (company) lines.push("Customer / Project: " + company);
+      if (notes) lines.push("Notes: " + notes);
+      lines.push("----------------------------------------");
+      state.quote.forEach(function (entry, idx) {
+        const item = ITEM_BY_ID[entry.id];
+        if (!item) return;
+        lines.push(`${idx + 1}. ${item.name} [SL #${item.sl}, Pg ${item.page}] — ${entry.qty} ${entry.unit}`);
+      });
+      lines.push("----------------------------------------");
+      lines.push("Please confirm current counter rates and availability.");
+      return lines.join("\n");
+    }
+
+    function emailQuoteList() {
+      if (state.quote.length === 0) {
+        showToast("Add at least one item before sending a quote email.");
+        return;
+      }
+      const subject = encodeURIComponent("Quote Request — Janata Hardware Store (" + state.quote.length + " items)");
+      const body = encodeURIComponent(buildQuoteSummaryText());
+      window.location.href = `mailto:janatahardware786@gmail.com?subject=${subject}&body=${body}`;
+      showToast("Opening email draft to janatahardware786@gmail.com");
+    }
+
+    function copyQuoteForWhatsApp() {
+      if (state.quote.length === 0) {
+        showToast("Add at least one item to copy your Quote List.");
+        return;
+      }
+      copyTextToClipboard(buildQuoteSummaryText(), "Quote List copied — ready to paste into WhatsApp!");
+    }
+  </script>
+</body>
+</html>
