@@ -399,7 +399,7 @@ export default function App() {
           onShowResults={scrollToCatalog}
         />
 
-        <ClientPlaques t={t} onNotify={showToast} />
+        <ClientPlaques t={t} />
 
         <CatalogSection
           t={t}

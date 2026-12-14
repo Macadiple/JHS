@@ -113,6 +113,7 @@ export interface VerifiedClient {
   legalName: string;
   sector: string;
   monogram: string;
+  logo: string;
 }
 
 export { STORE_INFO };
@@ -141,6 +142,7 @@ export const VERIFIED_CLIENTS: VerifiedClient[] = [
     legalName: 'Urban Design & Development Ltd.',
     sector: 'Real Estate & Construction',
     monogram: 'UD',
+    logo: '/logos/urban.png',
   },
   {
     id: 'concord',
@@ -149,6 +151,7 @@ export const VERIFIED_CLIENTS: VerifiedClient[] = [
     legalName: 'Concord Group',
     sector: 'Real Estate & Infrastructure',
     monogram: 'CG',
+    logo: '/logos/concord.png',
   },
   {
     id: 'sel',
@@ -157,6 +160,7 @@ export const VERIFIED_CLIENTS: VerifiedClient[] = [
     legalName: 'Structural Engineers Ltd.',
     sector: 'Structural Engineers Ltd. / Real Estate',
     monogram: 'SEL',
+    logo: '/logos/sel.png',
   },
   {
     id: 'popular-diagnostics',
@@ -165,6 +169,7 @@ export const VERIFIED_CLIENTS: VerifiedClient[] = [
     legalName: 'Popular Diagnostic Centre Ltd.',
     sector: 'Healthcare & Diagnostics',
     monogram: 'PD',
+    logo: '/logos/popular.png',
   },
 ];
 
