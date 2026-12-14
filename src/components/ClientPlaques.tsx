@@ -36,46 +36,37 @@ export function ClientPlaques({ t }: ClientPlaquesProps) {
               key={client.id}
               className="group bg-white border border-[#DDD7C8] rounded-xl p-5 flex flex-col justify-between transition-colors hover:border-[#1B4332]/60"
             >
-              <div>
-                {/* Plaque Top Header */}
-                <div className="flex items-center justify-between gap-2 mb-3.5 min-h-[26px]">
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#161917]/45 tabular-nums">
-                    {t.clients.recordPrefix} {client.index}
-                  </span>
-                </div>
-
-                {/* Crisp White h-20 Logo Showcase Container */}
-                <div className="h-20 w-full bg-white border border-[#DDD7C8]/90 rounded-lg flex items-center justify-center p-3 mb-4 overflow-hidden">
-                  {!logoFailed ? (
-                    <img
-                      src={client.logo}
-                      alt={client.name}
-                      onError={() =>
-                        setFailedLogos((prev) =>
-                          prev[client.id] ? prev : { ...prev, [client.id]: true },
-                        )
-                      }
-                      className="max-h-14 max-w-full object-contain"
-                    />
-                  ) : (
-                    <div
-                      aria-label={`${client.name} architectural monogram`}
-                      className="flex items-center gap-3"
-                    >
-                      <div className="w-11 h-11 rounded-md bg-[#F7F4EC] border border-[#DDD7C8] flex items-center justify-center font-slab font-bold text-base tracking-wide text-[#1B4332] shrink-0">
-                        {client.monogram}
+              {/* Borderless Logo Showcase Area */}
+              <div className="h-20 w-full flex items-center justify-center px-2 py-2 mb-4 overflow-hidden">
+                {!logoFailed ? (
+                  <img
+                    src={client.logo}
+                    alt={client.name}
+                    onError={() =>
+                      setFailedLogos((prev) =>
+                        prev[client.id] ? prev : { ...prev, [client.id]: true },
+                      )
+                    }
+                    className="max-h-14 max-w-full object-contain"
+                  />
+                ) : (
+                  <div
+                    aria-label={`${client.name} architectural monogram`}
+                    className="flex items-center gap-3"
+                  >
+                    <div className="w-11 h-11 rounded-md bg-[#F7F4EC] border border-[#DDD7C8] flex items-center justify-center font-slab font-bold text-base tracking-wide text-[#1B4332] shrink-0">
+                      {client.monogram}
+                    </div>
+                    <div className="text-left leading-tight min-w-0">
+                      <div className="font-slab font-bold text-sm text-[#161917] tracking-tight truncate">
+                        {client.monogram === client.name ? client.legalName : client.name}
                       </div>
-                      <div className="text-left leading-tight min-w-0">
-                        <div className="font-slab font-bold text-sm text-[#161917] tracking-tight truncate">
-                          {client.monogram === client.name ? client.legalName : client.name}
-                        </div>
-                        <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#161917]/50 mt-0.5">
-                          Dhaka
-                        </div>
+                      <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#161917]/50 mt-0.5">
+                        Dhaka
                       </div>
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
 
               {/* Client Details */}
