@@ -43,16 +43,16 @@ export const FEATURED_BRAND_LOGOS: BrandLogoItem[] = [
     scale: 0.94,
   },
   {
-    name: 'Araldite',
-    filterKey: 'Araldite',
-    logo: '/brands/araldite.png',
-    scale: 1.9,
-  },
-  {
     name: 'Sprayway',
     filterKey: 'Sprayway',
     logo: '/brands/sprayway.png',
     scale: 0.88,
+  },
+  {
+    name: 'Araldite',
+    filterKey: 'Araldite',
+    logo: '/brands/araldite.png',
+    scale: 1.9,
   },
   {
     name: 'Tri-Circle',
@@ -63,7 +63,7 @@ export const FEATURED_BRAND_LOGOS: BrandLogoItem[] = [
   {
     name: 'WD-40',
     filterKey: 'WD-40',
-    logo: '/brands/wd-40.jpg',
+    logo: '/brands/WD-40.jpeg',
     scale: 1.26,
   },
 ];
