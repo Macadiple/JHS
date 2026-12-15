@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { getWhatsAppContactInfo } from '../config/store';
 import { FEATURED_BRAND_LOGOS } from '../data/brandLogos';
 import {
@@ -57,13 +59,15 @@ test('FEATURED_BRAND_LOGOS uses local /brands/ paths, valid brand filter keys, a
       { name: 'Albion', filterKey: 'Albion', logo: '/brands/albion.jpg' },
       { name: 'Linde', filterKey: 'Linde', logo: '/brands/linde.png' },
       { name: 'Araldite', filterKey: 'Araldite', logo: '/brands/araldite.png' },
-      { name: 'Sprayway', filterKey: 'Sprayway', logo: '/brands/sprayway.jpg' },
+      { name: 'Sprayway', filterKey: 'Sprayway', logo: '/brands/sprayway.png' },
       { name: 'Tri-Circle', filterKey: 'Tri-Circle', logo: '/brands/tri-circle.jpg' },
       { name: 'WD-40', filterKey: 'WD-40', logo: '/brands/wd-40.jpg' },
     ],
   );
   for (const entry of FEATURED_BRAND_LOGOS) {
     assert.ok(entry.logo.startsWith('/brands/'), `Expected ${entry.logo} to start with /brands/`);
+    const diskPath = path.join(process.cwd(), 'public', entry.logo.replace(/^\//, ''));
+    assert.ok(fs.existsSync(diskPath), `Expected brand logo file to exist on disk: ${diskPath}`);
     assert.ok(entry.filterKey.trim().length > 0);
     if (entry.scale !== undefined) {
       assert.equal(typeof entry.scale, 'number');
