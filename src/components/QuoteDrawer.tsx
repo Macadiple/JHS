@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import {
   Copy,
   Mail,
@@ -49,8 +49,6 @@ interface QuoteDrawerProps {
   onNotify: (message: string) => void;
 }
 
-const CUSTOM_SENTINEL = '__CUSTOM__';
-
 export function QuoteDrawer({
   t,
   catalogById,
@@ -73,25 +71,6 @@ export function QuoteDrawer({
   onCopyText,
   onNotify,
 }: QuoteDrawerProps) {
-  const [customSpecModeRows, setCustomSpecModeRows] = useState<Record<number, boolean>>({});
-
-  useEffect(() => {
-    if (entries.length === 0) {
-      setCustomSpecModeRows({});
-    }
-  }, [entries.length]);
-
-  const dropCustomSpecRowIndex = (removedIdx: number) => {
-    setCustomSpecModeRows((prev) => {
-      const next: Record<number, boolean> = {};
-      for (const [key, val] of Object.entries(prev)) {
-        const numKey = Number(key);
-        if (!val || Number.isNaN(numKey) || numKey === removedIdx) continue;
-        next[numKey > removedIdx ? numKey - 1 : numKey] = true;
-      }
-      return next;
-    });
-  };
 
   useEffect(() => {
     if (!isOpen) return;
@@ -210,10 +189,7 @@ export function QuoteDrawer({
                 </span>
                 <button
                   type="button"
-                  onClick={() => {
-                    setCustomSpecModeRows({});
-                    onClearAll();
-                  }}
+                  onClick={onClearAll}
                   className="text-[#C1292E] font-semibold hover:underline"
                 >
                   {t.drawer.clearAll}
@@ -225,10 +201,7 @@ export function QuoteDrawer({
                 if (!item) return null;
                 const presets = getSizeSpecPresets(item);
                 const currentSpec = entry.sizeSpec ?? '';
-                const isCustomValue =
-                  Boolean(customSpecModeRows[idx]) ||
-                  (currentSpec.length > 0 && !presets.includes(currentSpec));
-                const selectValue = isCustomValue ? CUSTOM_SENTINEL : currentSpec;
+                const selectValue = presets.includes(currentSpec) ? currentSpec : '';
                 const isRestock = Boolean(
                   entry.restockInquiry || item.isOutOfStock || item.stockStatus === 'Out of Stock',
                 );
@@ -283,10 +256,7 @@ export function QuoteDrawer({
                       </div>
                       <button
                         type="button"
-                        onClick={() => {
-                          dropCustomSpecRowIndex(idx);
-                          onRemoveItem(idx);
-                        }}
+                        onClick={() => onRemoveItem(idx)}
                         aria-label={`Remove ${item.name} from Quote List`}
                         className="p-2 text-[#161917]/45 hover:text-[#C1292E] transition-colors shrink-0"
                       >
@@ -295,7 +265,7 @@ export function QuoteDrawer({
                     </div>
 
                     {/* Editable Compact Size / Spec Control */}
-                    <div className="space-y-1.5">
+                    {presets.length > 0 && (
                       <div className="flex items-center justify-between gap-2">
                         <label
                           htmlFor={`drawer-spec-select-${idx}`}
@@ -307,18 +277,7 @@ export function QuoteDrawer({
                           id={`drawer-spec-select-${idx}`}
                           aria-label={`Size or spec for ${item.name}`}
                           value={selectValue}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            if (val === CUSTOM_SENTINEL) {
-                              setCustomSpecModeRows((prev) => ({ ...prev, [idx]: true }));
-                              if (presets.includes(currentSpec)) {
-                                onUpdateSizeSpec(idx, '');
-                              }
-                            } else {
-                              setCustomSpecModeRows((prev) => ({ ...prev, [idx]: false }));
-                              onUpdateSizeSpec(idx, val);
-                            }
-                          }}
+                          onChange={(e) => onUpdateSizeSpec(idx, e.target.value)}
                           className="h-9 max-w-[205px] bg-[#F7F4EC]/80 border border-[#DDD7C8] rounded-md px-2 text-xs font-medium text-[#161917] focus:outline-none focus:border-[#1B4332]"
                         >
                           <option value="">{t.drawer.standardAny}</option>
@@ -327,33 +286,16 @@ export function QuoteDrawer({
                               {p}
                             </option>
                           ))}
-                          <option value={CUSTOM_SENTINEL}>{t.drawer.customOption}</option>
                         </select>
                       </div>
-
-                      {isCustomValue && (
-                        <input
-                          type="text"
-                          value={currentSpec}
-                          onChange={(e) => onUpdateSizeSpec(idx, e.target.value)}
-                          aria-label={`Custom size or spec for ${item.name}`}
-                          placeholder={t.drawer.customSpecPlaceholder}
-                          className="w-full h-9 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-2.5 text-xs text-[#161917] placeholder:text-[#161917]/45 focus:outline-none focus:border-[#1B4332]"
-                        />
-                      )}
-                    </div>
+                    )}
 
                     {/* Quantity +/- and Unit */}
                     <div className="flex items-center justify-between gap-3 pt-1">
                       <div className="inline-flex items-center border border-[#DDD7C8] rounded-md bg-[#F7F4EC]/70">
                         <button
                           type="button"
-                          onClick={() => {
-                            if (entry.qty <= 1) {
-                              dropCustomSpecRowIndex(idx);
-                            }
-                            onUpdateQty(idx, -1);
-                          }}
+                          onClick={() => onUpdateQty(idx, -1)}
                           aria-label={`Decrease quantity for ${item.name}`}
                           className="w-9 h-9 inline-flex items-center justify-center hover:text-[#C1292E] transition-colors"
                         >

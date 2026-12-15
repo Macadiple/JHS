@@ -41,8 +41,6 @@ export function ProductModal({
   const [qty, setQty] = useState(1);
   const [unit, setUnit] = useState<UnitOption>('Piece');
   const [selectedPreset, setSelectedPreset] = useState<string>('');
-  const [isCustomSpec, setIsCustomSpec] = useState(false);
-  const [customSpec, setCustomSpec] = useState('');
 
   const activeVariant = useMemo(() => {
     if (!group) return null;
@@ -86,8 +84,6 @@ export function ProductModal({
       setQty(1);
       setUnit(startVariant.defaultUnit);
       setSelectedPreset('');
-      setIsCustomSpec(false);
-      setCustomSpec('');
     }
   }, [group, initialVariantId]);
 
@@ -107,7 +103,7 @@ export function ProductModal({
   const isOutOfStock = Boolean(
     activeVariant.isOutOfStock || activeVariant.stockStatus === 'Out of Stock',
   );
-  const resolvedSpec = isCustomSpec ? customSpec.trim() : selectedPreset;
+  const resolvedSpec = selectedPreset;
 
   const handleVariantChange = (nextVariant: ProductVariant) => {
     setSelectedVariantId(nextVariant.id);
@@ -259,71 +255,45 @@ export function ProductModal({
             className="bg-white border border-[#DDD7C8] rounded-lg p-4 space-y-4"
           >
             {/* Optional Size / Spec Selector */}
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#161917]/65">
-                  {t.modal.sizeSpecLabel}
-                </span>
-                <span className="text-[11px] text-[#161917]/45">
-                  {t.modal.sizeSpecOptional}
-                </span>
-              </div>
+            {presets.length > 0 && (
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#161917]/65">
+                    {t.modal.sizeSpecLabel}
+                  </span>
+                  <span className="text-[11px] text-[#161917]/45">
+                    {t.modal.sizeSpecOptional}
+                  </span>
+                </div>
 
-              <div
-                className="flex flex-wrap gap-2"
-                role="group"
-                aria-label="Size or specification presets"
-              >
-                {presets.map((preset) => {
-                  const active = !isCustomSpec && selectedPreset === preset;
-                  return (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => {
-                        setIsCustomSpec(false);
-                        setSelectedPreset((prev) => (prev === preset ? '' : preset));
-                      }}
-                      aria-pressed={active}
-                      className={`px-3 min-h-[36px] py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
-                        active
-                          ? 'bg-[#1B4332] text-[#F7F4EC] border-[#1B4332]'
-                          : 'bg-[#F7F4EC] text-[#161917] border-[#DDD7C8] hover:border-[#1B4332]'
-                      }`}
-                    >
-                      {preset}
-                    </button>
-                  );
-                })}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsCustomSpec((prev) => !prev);
-                    setSelectedPreset('');
-                  }}
-                  aria-pressed={isCustomSpec}
-                  className={`px-3 min-h-[36px] py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
-                    isCustomSpec
-                      ? 'bg-[#161917] text-[#F7F4EC] border-[#161917]'
-                      : 'bg-white text-[#161917]/80 border-dashed border-[#161917]/35 hover:border-[#161917]'
-                  }`}
+                <div
+                  className="flex flex-wrap gap-2"
+                  role="group"
+                  aria-label="Size or specification presets"
                 >
-                  {t.modal.otherCustomSpec}
-                </button>
+                  {presets.map((preset) => {
+                    const active = selectedPreset === preset;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() =>
+                          setSelectedPreset((prev) => (prev === preset ? '' : preset))
+                        }
+                        aria-pressed={active}
+                        className={`px-3 min-h-[36px] py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
+                          active
+                            ? 'bg-[#1B4332] text-[#F7F4EC] border-[#1B4332]'
+                            : 'bg-[#F7F4EC] text-[#161917] border-[#DDD7C8] hover:border-[#1B4332]'
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-
-              {isCustomSpec && (
-                <input
-                  type="text"
-                  value={customSpec}
-                  onChange={(e) => setCustomSpec(e.target.value)}
-                  aria-label="Custom size or specification"
-                  placeholder={t.modal.customSpecPlaceholder}
-                  className="mt-2.5 w-full h-10 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-3 text-xs text-[#161917] placeholder:text-[#161917]/45 focus:outline-none focus:border-[#1B4332]"
-                />
-              )}
-            </div>
+            )}
 
             {/* Quantity & Unit */}
             <div className="grid grid-cols-2 gap-3 pt-1 border-t border-[#DDD7C8]/75">

@@ -506,7 +506,7 @@ export function TradeSection({
                   <button
                     type="submit"
                     data-testid="trade-submit-whatsapp"
-                    className="flex-1 min-h-[46px] bg-[#1B4332] hover:bg-[#245741] text-white font-semibold text-sm px-5 py-2.5 rounded-md border border-white/15 transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                    className="cursor-hammer flex-1 min-h-[46px] bg-[#1B4332] hover:bg-[#245741] text-white font-semibold text-sm px-5 py-2.5 rounded-md border border-white/15 transition-colors inline-flex items-center justify-center gap-2"
                   >
                     <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>{t.trade.sendWhatsAppBtn}</span>
@@ -516,7 +516,7 @@ export function TradeSection({
                     type="button"
                     data-testid="trade-submit-email"
                     onClick={handleEmailSubmit}
-                    className="min-h-[46px] bg-[#C1292E] hover:bg-[#9E1E22] text-white font-semibold text-sm px-5 py-2.5 rounded-md transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                    className="cursor-hammer min-h-[46px] bg-[#C1292E] hover:bg-[#9E1E22] text-white font-semibold text-sm px-5 py-2.5 rounded-md transition-colors inline-flex items-center justify-center gap-2"
                   >
                     <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>{t.trade.sendEmailBtn}</span>

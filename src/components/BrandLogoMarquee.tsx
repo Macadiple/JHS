@@ -52,7 +52,7 @@ export function BrandLogoMarquee({
         aria-pressed={isActive}
         aria-label={`${item.name} — ${t.brands.heading}`}
         onClick={() => onSelectBrand(isActive ? 'All Brands' : item.filterKey)}
-        className={`group shrink-0 w-40 sm:w-48 h-20 sm:h-24 bg-white rounded-xl px-3 py-2 flex items-center justify-center border transition-all duration-200 cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B4332] ${
+        className={`group shrink-0 w-40 sm:w-48 h-20 sm:h-24 bg-white rounded-xl px-3 py-2 flex items-center justify-center overflow-hidden border transition-all duration-200 cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B4332] ${
           isActive
             ? 'border-[#1B4332] ring-2 ring-[#1B4332]/20 shadow-md -translate-y-0.5'
             : 'border-[#DDD7C8] hover:border-[#1B4332]/65 hover:shadow-md hover:-translate-y-0.5'
@@ -63,19 +63,22 @@ export function BrandLogoMarquee({
             {item.name}
           </span>
         ) : (
-          <img
-            src={item.logo}
-            alt={item.name}
-            loading="eager"
-            draggable={false}
-            onError={() =>
-              setFailedLogos((prev) => ({
-                ...prev,
-                [item.logo]: true,
-              }))
-            }
-            className="max-h-full max-w-full w-auto h-auto object-contain transition-transform duration-200 group-hover:scale-[1.04]"
-          />
+          <span className="w-full h-full flex items-center justify-center transition-transform duration-200 group-hover:scale-[1.04]">
+            <img
+              src={item.logo}
+              alt={item.name}
+              loading="eager"
+              draggable={false}
+              style={{ transform: `scale(${item.scale ?? 1})` }}
+              onError={() =>
+                setFailedLogos((prev) => ({
+                  ...prev,
+                  [item.logo]: true,
+                }))
+              }
+              className="max-h-full max-w-full w-auto h-auto object-contain"
+            />
+          </span>
         )}
       </button>
     );

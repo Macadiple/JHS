@@ -47,7 +47,7 @@ test('centralised shopInfo contains verified Karwan Bazar details and Google Map
   assert.ok(getGoogleMapsDirectionsUrl().includes('https://www.google.com/maps/dir/?api=1&destination='));
 });
 
-test('FEATURED_BRAND_LOGOS uses local /brands/ paths and valid brand filter keys', () => {
+test('FEATURED_BRAND_LOGOS uses local /brands/ paths, valid brand filter keys, and valid optical scale values', () => {
   assert.deepEqual(
     FEATURED_BRAND_LOGOS.map((b) => ({ name: b.name, filterKey: b.filterKey, logo: b.logo })),
     [
@@ -56,11 +56,19 @@ test('FEATURED_BRAND_LOGOS uses local /brands/ paths and valid brand filter keys
       { name: 'Guli', filterKey: 'Guli', logo: '/brands/guli.png' },
       { name: 'Albion', filterKey: 'Albion', logo: '/brands/albion.jpg' },
       { name: 'Linde', filterKey: 'Linde', logo: '/brands/linde.png' },
+      { name: 'Araldite', filterKey: 'Araldite', logo: '/brands/araldite.png' },
+      { name: 'Sprayway', filterKey: 'Sprayway', logo: '/brands/sprayway.jpg' },
+      { name: 'Tri-Circle', filterKey: 'Tri-Circle', logo: '/brands/tri-circle.jpg' },
+      { name: 'WD-40', filterKey: 'WD-40', logo: '/brands/wd-40.jpg' },
     ],
   );
   for (const entry of FEATURED_BRAND_LOGOS) {
     assert.ok(entry.logo.startsWith('/brands/'), `Expected ${entry.logo} to start with /brands/`);
     assert.ok(entry.filterKey.trim().length > 0);
+    if (entry.scale !== undefined) {
+      assert.equal(typeof entry.scale, 'number');
+      assert.ok(entry.scale > 0 && entry.scale <= 3, `Expected reasonable scale for ${entry.name}, got ${entry.scale}`);
+    }
   }
 });
 

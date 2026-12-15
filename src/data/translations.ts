@@ -102,8 +102,6 @@ export interface Translations {
     application: string;
     sizeSpecLabel: string;
     sizeSpecOptional: string;
-    otherCustomSpec: string;
-    customSpecPlaceholder: string;
     quantity: string;
     unit: string;
     requestPriceBtn: string;
@@ -151,8 +149,6 @@ export interface Translations {
     clearAll: string;
     sizeSpecLabel: string;
     standardAny: string;
-    customOption: string;
-    customSpecPlaceholder: string;
     companyPlaceholder: string;
     projectRefPlaceholder: string;
     notesPlaceholder: string;
@@ -333,8 +329,6 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       application: 'Application:',
       sizeSpecLabel: 'Size / Spec',
       sizeSpecOptional: 'Optional',
-      otherCustomSpec: 'Other / Custom Spec',
-      customSpecPlaceholder: 'e.g. 50mm brass, 2kg tin, heavy duty...',
       quantity: 'Quantity',
       unit: 'Unit',
       requestPriceBtn: 'Request Price',
@@ -390,8 +384,6 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       clearAll: 'Clear All',
       sizeSpecLabel: 'Size / Spec',
       standardAny: 'Standard / Any',
-      customOption: 'Other / Custom Spec',
-      customSpecPlaceholder: 'Enter custom size or spec...',
       companyPlaceholder: 'Client / Company (optional)',
       projectRefPlaceholder: 'Project / Site Ref (optional)',
       notesPlaceholder: 'Notes (e.g. preferred collection time, special gauge)',
@@ -573,8 +565,6 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       application: 'ব্যবহার:',
       sizeSpecLabel: 'সাইজ / স্পেসিফিকেশন',
       sizeSpecOptional: 'ঐচ্ছিক',
-      otherCustomSpec: 'অন্যান্য / কাস্টম সাইজ',
-      customSpecPlaceholder: 'যেমন: 50mm, 1kg, হেভি ডিউটি...',
       quantity: 'পরিমাণ',
       unit: 'একক',
       requestPriceBtn: 'দর জানতে চান',
@@ -630,8 +620,6 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       clearAll: 'সব মুছুন',
       sizeSpecLabel: 'সাইজ / স্পেক',
       standardAny: 'Standard / Any',
-      customOption: 'কাস্টম স্পেক',
-      customSpecPlaceholder: 'কাস্টম সাইজ বা স্পেক লিখুন...',
       companyPlaceholder: 'আপনার নাম / প্রতিষ্ঠানের নাম (ঐচ্ছিক)',
       projectRefPlaceholder: 'প্রজেক্ট / সাইট রেফারেন্স (ঐচ্ছিক)',
       notesPlaceholder: 'অতিরিক্ত নোট (যেমন: পিকআপের সময় বা নির্দিষ্ট গেজ)',
