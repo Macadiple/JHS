@@ -18,27 +18,79 @@ export function normalizeProductNameKey(rawName?: string): string {
 }
 
 /**
- * Accepts only local static product photos served from /products/ (public/products/).
- * External hotlinked URLs (Wikimedia, third-party CDNs, data URLs) are rejected so
- * product cards never rely on external hotlinks.
+ * Converts common Google Drive share URLs into a direct-embeddable thumbnail URL
+ * so shop owners can paste Drive links directly into the Google Sheet Image URL column.
+ */
+function normalizeGoogleDriveImageUrl(parsed: URL): string | null {
+  const host = parsed.hostname.toLowerCase();
+  if (host !== 'drive.google.com' && host !== 'docs.google.com') {
+    return null;
+  }
+
+  const fileMatch = parsed.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+  const fileId = fileMatch?.[1] ?? parsed.searchParams.get('id');
+  if (!fileId || !/^[a-zA-Z0-9_-]+$/.test(fileId)) {
+    return null;
+  }
+
+  return `https://drive.google.com/thumbnail?id=${fileId}&sz=w800`;
+}
+
+/**
+ * Accepts safe root-relative local image paths starting with `/`
+ * (such as `/products/araldite.webp` or `/images/item.png`), while rejecting
+ * protocol-relative URLs (`//...`), path traversal (`..`), and control characters.
  */
 export function normalizeLocalProductImage(rawPath?: string): string | undefined {
   const trimmed = (rawPath ?? '').trim();
-  if (!trimmed) return undefined;
-  if (!/^\/products\/[^\s]+$/i.test(trimmed)) return undefined;
-  if (trimmed.includes('..')) return undefined;
+  if (!trimmed || trimmed.length < 2) return undefined;
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return undefined;
+  if (trimmed.includes('..') || trimmed.includes('\\') || /[\r\n\t]/.test(trimmed)) {
+    return undefined;
+  }
   return trimmed;
 }
 
 /**
- * Resolves a product's local static image path (from `item.image` or local `/products/` sheet value).
- * Returns undefined when no local product photo is configured so the UI renders the neutral placeholder.
+ * Accepts root-relative paths starting with `/` (e.g. `/products/araldite.webp`)
+ * and safe external `http://` / `https://` image URLs from Google Sheets
+ * (including automatic conversion of Google Drive share links). Rejects unsafe schemes
+ * (`javascript:`, `data:`, `ftp:`, `blob:`), protocol-relative URLs (`//...`), and traversal.
  */
-export function getLocalProductImage(
+export function normalizeProductImageUrl(rawUrl?: string): string | undefined {
+  const trimmed = (rawUrl ?? '').trim();
+  if (!trimmed) return undefined;
+
+  const localPath = normalizeLocalProductImage(trimmed);
+  if (localPath) return localPath;
+
+  if (!/^https?:\/\//i.test(trimmed)) return undefined;
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return undefined;
+    }
+    const driveUrl = normalizeGoogleDriveImageUrl(parsed);
+    return driveUrl ?? parsed.href;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Resolves a product's image URL (from `item.image` or `item.imageUrl`, supporting
+ * root-relative `/` paths as well as `http://` and `https://` URLs from Google Sheets).
+ * Returns undefined when no valid product photo is configured so the UI renders the placeholder.
+ */
+export function getProductImageUrl(
   item: Pick<CatalogItem, 'image' | 'imageUrl'>,
 ): string | undefined {
   return (
-    normalizeLocalProductImage(item.image) ??
-    normalizeLocalProductImage(item.imageUrl)
+    normalizeProductImageUrl(item.image) ??
+    normalizeProductImageUrl(item.imageUrl)
   );
 }
+
+/** @deprecated Prefer getProductImageUrl */
+export const getLocalProductImage = getProductImageUrl;

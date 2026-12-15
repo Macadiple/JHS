@@ -276,19 +276,27 @@ test('Stock Qty = 0 triggers Out of Stock and availability filter + WhatsApp/Ema
   assert.ok(!emailText.includes('৳'));
 });
 
-test('parseGoogleSheetCsv accepts only local /products/ image paths and ignores external hotlinks or blanks', () => {
+test('parseGoogleSheetCsv preserves valid root-relative / paths and http(s):// image URLs and ignores unsafe schemes or blanks', () => {
   const csv = [
     'SL No,Category,Product Name,Unit,Status,Image URL',
-    '01,"Locks, Latches & Security",Albion Door Cylinder Lock,Piece,In Stock,"  /products/albion-01.jpg  "',
+    '01,"Locks, Latches & Security",Albion Door Cylinder Lock,Piece,In Stock,"  /products/araldite.webp  "',
     '02,"Locks, Latches & Security",Albion Lever Set Lock,Piece,In Stock,"https://example.com/lever.png"',
     '03,"Locks, Latches & Security",Albion Handle Lock,Piece,In Stock,   ',
     '04,"Adhesives, Sealants & Finishes",Araldite (Epoxy Adhesive),Pack,In Stock,ftp://invalid.example.com/araldite.jpg',
+    '05,"Adhesives, Sealants & Finishes",Fevi Bond,Tin,In Stock,https://drive.google.com/file/d/abc123XYZ/view',
+    '06,"Adhesives, Sealants & Finishes",Fevicol-SH Glue,Tin,In Stock,/images/fevicol-sh.webp',
+    '07,"Adhesives, Sealants & Finishes",Dr. Fixit,Tin,In Stock,http://cdn.example.com/dr-fixit.jpg',
+    '08,"Locks, Latches & Security",Glass Lock,Piece,In Stock,//evil.example.com/lock.jpg',
   ].join('\n');
 
   const items = parseGoogleSheetCsv(csv, CATALOG_ITEMS);
-  assert.equal(items.length, 4);
-  assert.equal(items[0].image, '/products/albion-01.jpg');
-  assert.equal(items[1].image, undefined);
+  assert.equal(items.length, 8);
+  assert.equal(items[0].image, '/products/araldite.webp');
+  assert.equal(items[1].image, 'https://example.com/lever.png');
   assert.equal(items[2].image, undefined);
   assert.equal(items[3].image, undefined);
+  assert.equal(items[4].image, 'https://drive.google.com/thumbnail?id=abc123XYZ&sz=w800');
+  assert.equal(items[5].image, '/images/fevicol-sh.webp');
+  assert.equal(items[6].image, 'http://cdn.example.com/dr-fixit.jpg');
+  assert.equal(items[7].image, undefined);
 });

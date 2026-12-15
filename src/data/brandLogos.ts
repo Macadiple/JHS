@@ -66,4 +66,10 @@ export const FEATURED_BRAND_LOGOS: BrandLogoItem[] = [
     logo: '/brands/WD-40.jpeg',
     scale: 1.26,
   },
+  {
+    name: 'Yale',
+    filterKey: 'Yale',
+    logo: '/brands/yale.png',
+    scale: 0.94,
+  },
 ];

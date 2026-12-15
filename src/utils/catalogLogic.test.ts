@@ -62,6 +62,7 @@ test('FEATURED_BRAND_LOGOS uses local /brands/ paths, valid brand filter keys, a
       { name: 'Araldite', filterKey: 'Araldite', logo: '/brands/araldite.png' },
       { name: 'Tri-Circle', filterKey: 'Tri-Circle', logo: '/brands/tri-circle.jpg' },
       { name: 'WD-40', filterKey: 'WD-40', logo: '/brands/WD-40.jpeg' },
+      { name: 'Yale', filterKey: 'Yale', logo: '/brands/yale.png' },
     ],
   );
   for (const entry of FEATURED_BRAND_LOGOS) {
@@ -166,6 +167,39 @@ test('getOrderedBrands dynamically orders All Brands, Guli, Yale, Albion first f
   assert.equal(brandCounts['All Brands'], 93);
   assert.equal(brandCounts.Tata, 2);
   assert.equal(brandCounts.Fevicol, 6);
+
+  // Word-boundary brand matching: "Linde" must NEVER match "Albion Door Cylinder Lock" ("cy-linde-r")
+  const lindeFiltered = filterCatalogItems(CATALOG_ITEMS, {
+    category: 'All',
+    searchQuery: '',
+    brand: 'Linde',
+  });
+  assert.equal(
+    lindeFiltered.some((item) => item.name === 'Albion Door Cylinder Lock'),
+    false,
+  );
+  assert.equal(lindeFiltered.length, 0);
+
+  // Genuine Linde items still match accurately
+  const withLinde = [
+    ...CATALOG_ITEMS,
+    {
+      ...CATALOG_ITEMS[0],
+      id: 'item-98',
+      itemCode: '98',
+      name: 'Linde Welding Electrode 3.2mm',
+      brand: 'Linde',
+    },
+  ];
+  const matchedLinde = filterCatalogItems(withLinde, {
+    category: 'All',
+    searchQuery: '',
+    brand: 'Linde',
+  });
+  assert.deepEqual(
+    matchedLinde.map((item) => item.name),
+    ['Linde Welding Electrode 3.2mm'],
+  );
 });
 
 test('size/spec presets, bulk parser, project bundles, and Bengali digit formatter work accurately', () => {

@@ -66,19 +66,19 @@ test('groupCatalogProducts auto-groups Ladder, Tower Bolt, and Door & Window Hin
   assert.equal(pianoHinge.variants.length, 1);
 });
 
-test('explicit Parent Product, Material, Colour, local /products/ image inheritance, and Stock Qty=0 work dynamically', () => {
+test('explicit Parent Product, Material, Colour, image URL inheritance, and Stock Qty=0 work dynamically', () => {
   const csv = [
     'SL No,Category,Parent Product,Product Name,Material,Colour,Unit,Current Stock,Status,Price,Image URL',
     '57,"Hand Tools, Welding & Ladders",Ladder,Ladder — Aluminium,Aluminium,,Piece,10,In Stock,"৳ 3,200",/products/ladder-alum.jpg',
     '58,"Hand Tools, Welding & Ladders",Ladder,Ladder — Stainless Steel,Stainless Steel,,Piece,0,In Stock,4800,',
-    '71,"Adhesives, Sealants & Finishes",,Spray Paint Colour,,"Red, Black, Silver",Can,15,In Stock,350,https://external.example.com/blocked.jpg',
+    '71,"Adhesives, Sealants & Finishes",,Spray Paint Colour,,"Red, Black, Silver",Can,15,In Stock,350,https://cdn.example.com/spray-paint.jpg',
   ].join('\n');
 
   const items = parseGoogleSheetCsv(csv, CATALOG_ITEMS);
   assert.equal(items.length, 3);
   assert.equal(items[0].image, '/products/ladder-alum.jpg');
   assert.equal(items[1].isOutOfStock, true);
-  assert.equal(items[2].image, undefined); // External hotlink rejected
+  assert.equal(items[2].image, 'https://cdn.example.com/spray-paint.jpg');
   assert.deepEqual(items[2].colourOptions, ['Red', 'Black', 'Silver']);
 
   const groups = groupCatalogProducts(items);
@@ -86,7 +86,7 @@ test('explicit Parent Product, Material, Colour, local /products/ image inherita
 
   const ladder = groups[0];
   assert.equal(ladder.variants.length, 2);
-  // Variant 2 inherits parent's local /products/ image
+  // Variant 2 inherits parent's image
   assert.equal(ladder.variants[1].image, '/products/ladder-alum.jpg');
   assert.equal(selectVariantByMaterial(ladder, 'Stainless Steel').slNo, '58');
 
@@ -107,6 +107,7 @@ test('explicit Parent Product, Material, Colour, local /products/ image inherita
   assert.equal(fuzzyLadder[0].name, 'Ladder');
 
   const spray = groups[1];
+  assert.equal(spray.image, 'https://cdn.example.com/spray-paint.jpg');
   assert.deepEqual(getGroupColourOptions(spray), ['Red', 'Black', 'Silver']);
   assert.equal(selectVariantByColour(spray, 'Silver').colour, 'Silver');
 });

@@ -167,6 +167,7 @@ const SECONDARY_BRAND_ORDER = [
   'Mobaj',
   'Rooftex',
   'Sprayway',
+  'Linde',
 ];
 
 function canonicalizeBrandName(rawBrand: string): string | null {
@@ -233,20 +234,38 @@ export function getCategoryCounts(items: CatalogItem[] = CATALOG_ITEMS): Categor
   }));
 }
 
+function containsWholeBrandToken(haystack: string, token: string): boolean {
+  const escaped = token.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (!escaped) return false;
+  const pattern = new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, 'i');
+  return pattern.test(haystack);
+}
+
 export function matchesBrandFilter(item: CatalogItem, brand: BrandFilter): boolean {
   if (brand === 'All Brands') return true;
-  const brandLower = brand.toLowerCase();
-  const itemBrand = item.brand.toLowerCase();
-  const itemName = item.name.toLowerCase();
+  const brandLower = brand.trim().toLowerCase();
+  const itemBrand = item.brand.trim().toLowerCase();
 
   // Support multi-match rules: e.g. "Tata" -> Tata + Golden Tata, "Fevicol" -> Fevicol + Fevi Bond
   if (brandLower === 'tata') {
-    return itemBrand.includes('tata') || itemName.includes('tata');
+    return (
+      containsWholeBrandToken(item.brand, 'tata') ||
+      containsWholeBrandToken(item.name, 'tata')
+    );
   }
   if (brandLower === 'fevicol') {
-    return itemBrand.includes('fevicol') || itemName.includes('fevicol') || itemName.includes('fevi bond');
+    return (
+      containsWholeBrandToken(item.brand, 'fevicol') ||
+      containsWholeBrandToken(item.name, 'fevicol') ||
+      containsWholeBrandToken(item.name, 'fevi bond') ||
+      containsWholeBrandToken(item.name, 'fevibond')
+    );
   }
-  return itemBrand === brandLower || itemBrand.includes(brandLower) || itemName.includes(brandLower);
+  return (
+    itemBrand === brandLower ||
+    containsWholeBrandToken(item.brand, brandLower) ||
+    containsWholeBrandToken(item.name, brandLower)
+  );
 }
 
 export function getBrandCounts(

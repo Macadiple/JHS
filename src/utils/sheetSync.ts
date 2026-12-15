@@ -7,7 +7,7 @@ import {
   type StockStatus,
   type UnitOption,
 } from '../data/catalog';
-import { normalizeLocalProductImage } from '../data/productImages';
+import { normalizeProductImageUrl } from '../data/productImages';
 
 export type CatalogSyncStatus = 'syncing' | 'live' | 'offline';
 
@@ -241,6 +241,7 @@ export function mapSheetStockStatus(
 
 const KNOWN_BRAND_MATCHERS: Array<{ pattern: RegExp; brand: string }> = [
   { pattern: /\balbion\b/i, brand: 'Albion' },
+  { pattern: /\byale\b/i, brand: 'Yale' },
   { pattern: /\bfevicol\b|\bfevi\s*bond\b/i, brand: 'Fevicol' },
   { pattern: /\bdr\.?\s*fixit\b/i, brand: 'Dr. Fixit' },
   { pattern: /\bgolden\s+tata\b/i, brand: 'Golden Tata' },
@@ -261,6 +262,7 @@ const KNOWN_BRAND_MATCHERS: Array<{ pattern: RegExp; brand: string }> = [
   { pattern: /\bmobaj\b/i, brand: 'Mobaj' },
   { pattern: /\brooftex\b/i, brand: 'Rooftex' },
   { pattern: /\bsprayway\b/i, brand: 'Sprayway' },
+  { pattern: /\blinde\b/i, brand: 'Linde' },
   { pattern: /\bsalam\b/i, brand: 'Salam' },
   { pattern: /\bcrystal\b/i, brand: 'Crystal' },
   { pattern: /\bchina\s*&\s*korea\b/i, brand: 'China & Korea' },
@@ -637,7 +639,7 @@ export function parseGoogleSheetCsv(
     const note = cleanCustomerNote(rawNote) ?? matchedSeed?.note;
 
     const rawImageUrl = cols.imageUrlIdx >= 0 ? row[cols.imageUrlIdx] : undefined;
-    const image = normalizeLocalProductImage(rawImageUrl) ?? matchedSeed?.image;
+    const image = normalizeProductImageUrl(rawImageUrl) ?? matchedSeed?.image;
 
     const parentProduct =
       cols.parentProductIdx >= 0 ? (row[cols.parentProductIdx] ?? '').trim() || undefined : undefined;

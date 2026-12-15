@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Lock, Package } from 'lucide-react';
 import type { CatalogItem } from '../data/catalog';
-import { getLocalProductImage } from '../data/productImages';
+import { getProductImageUrl } from '../data/productImages';
 
 export type ProductImageVariant = 'card' | 'thumb' | 'modal';
 
@@ -12,17 +12,27 @@ interface ProductImageProps {
 }
 
 export function ProductImage({ item, variant, className = '' }: ProductImageProps) {
-  const localSrc = getLocalProductImage(item);
+  const imageSrc = getProductImageUrl(item);
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
 
   useEffect(() => {
     setFailedSrc(null);
-    setLoadedSrc(null);
-  }, [localSrc]);
+    if (
+      imageSrc &&
+      imgRef.current &&
+      imgRef.current.complete &&
+      imgRef.current.naturalWidth > 0
+    ) {
+      setLoadedSrc(imageSrc);
+    } else {
+      setLoadedSrc(null);
+    }
+  }, [imageSrc]);
 
-  const shouldRenderImg = Boolean(localSrc && failedSrc !== localSrc);
-  const isPhotoLoaded = Boolean(shouldRenderImg && loadedSrc === localSrc);
+  const shouldRenderImg = Boolean(imageSrc && failedSrc !== imageSrc);
+  const isPhotoLoaded = Boolean(shouldRenderImg && loadedSrc === imageSrc);
 
   const isLockItem =
     item.category === 'Locks, Latches & Security Hardware' ||
@@ -85,20 +95,22 @@ export function ProductImage({ item, variant, className = '' }: ProductImageProp
         )}
       </div>
 
-      {/* Optional local static product photo (/products/...) */}
-      {shouldRenderImg && localSrc && (
+      {/* Product photo from Google Sheet Image URL or local /products/ path */}
+      {shouldRenderImg && imageSrc && (
         <img
-          key={localSrc}
-          src={localSrc}
+          ref={imgRef}
+          key={imageSrc}
+          src={imageSrc}
           alt={item.name}
           width={imgDimensions.width}
           height={imgDimensions.height}
           loading={variant === 'modal' ? 'eager' : 'lazy'}
           decoding="async"
-          onLoad={() => setLoadedSrc(localSrc)}
+          referrerPolicy="no-referrer"
+          onLoad={() => setLoadedSrc(imageSrc)}
           onError={() => {
             setLoadedSrc(null);
-            setFailedSrc(localSrc);
+            setFailedSrc(imageSrc);
           }}
           className={`relative z-10 w-full h-full object-contain rounded-[4px] ${imgPaddingClasses} transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none ${
             isPhotoLoaded ? 'opacity-100' : 'opacity-0'
