@@ -193,33 +193,33 @@ test('Stock Qty = 0 triggers Out of Stock and availability filter + WhatsApp/Ema
 
   assert.ok(
     waMessage.includes(
-      '1. Hinges 4" Stainless Steel (3mm) (SL 51) | Spec: 4" (3mm) | Qty: 6 Pair | Rate on Quote [STOCK REQUEST - CURRENTLY OUT OF STOCK]',
+      '1. Hinges 4" Stainless Steel (3mm) (SL 51) | Spec: 4" (3mm) | Qty: 6 Pair [STOCK REQUEST - CURRENTLY OUT OF STOCK]',
     ),
   );
+  assert.ok(!waMessage.includes('৳'));
 
   const emailText = formatQuoteRequestText({
     entries: quote,
     referenceNumber: 'JHS-2026-9999',
-    customerMode: 'trade',
     catalogById: byId,
   });
-  assert.ok(emailText.includes('Enquiry Type: Trade / Contractor'));
   assert.ok(emailText.includes('[STOCK REQUEST - CURRENTLY OUT OF STOCK]'));
+  assert.ok(!emailText.includes('৳'));
 });
 
-test('parseGoogleSheetCsv reads optional Image URL column, trims valid http/https links, and ignores blank or invalid cells', () => {
+test('parseGoogleSheetCsv accepts only local /products/ image paths and ignores external hotlinks or blanks', () => {
   const csv = [
     'SL No,Category,Product Name,Unit,Status,Image URL',
-    '01,"Locks, Latches & Security",Albion Door Cylinder Lock,Piece,In Stock,"  https://example.com/albion-01.jpg  "',
-    '02,"Locks, Latches & Security",Albion Lever Set Lock,Piece,In Stock,"http://example.com/lever.png"',
+    '01,"Locks, Latches & Security",Albion Door Cylinder Lock,Piece,In Stock,"  /products/albion-01.jpg  "',
+    '02,"Locks, Latches & Security",Albion Lever Set Lock,Piece,In Stock,"https://example.com/lever.png"',
     '03,"Locks, Latches & Security",Albion Handle Lock,Piece,In Stock,   ',
     '04,"Adhesives, Sealants & Finishes",Araldite (Epoxy Adhesive),Pack,In Stock,ftp://invalid.example.com/araldite.jpg',
   ].join('\n');
 
   const items = parseGoogleSheetCsv(csv, CATALOG_ITEMS);
   assert.equal(items.length, 4);
-  assert.equal(items[0].imageUrl, 'https://example.com/albion-01.jpg');
-  assert.equal(items[1].imageUrl, 'http://example.com/lever.png');
-  assert.equal(items[2].imageUrl, undefined);
-  assert.equal(items[3].imageUrl, undefined);
+  assert.equal(items[0].image, '/products/albion-01.jpg');
+  assert.equal(items[1].image, undefined);
+  assert.equal(items[2].image, undefined);
+  assert.equal(items[3].image, undefined);
 });

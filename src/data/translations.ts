@@ -5,25 +5,23 @@ export type Language = 'en' | 'bn';
 export interface Translations {
   nav: {
     catalog: string;
-    categories: string;
-    trade: string;
     clients: string;
+    trade: string;
     visit: string;
-    retail: string;
-    tradeMode: string;
     quoteList: string;
-    buyerMode: string;
+    callShop: string;
     languageLabel: string;
+    openMenu: string;
+    closeMenu: string;
   };
   hero: {
     locationLine: string;
     stockedBadge: string;
     headlineLine1: string;
     headlineLine2: string;
-    retailSubheadline: string;
-    tradeSubheadline: string;
+    subheadline: string;
     browseCatalogCta: string;
-    bulkListCta: string;
+    tradeEnquiryCta: string;
     suppliedByLabel: string;
   };
   search: {
@@ -40,25 +38,12 @@ export interface Translations {
     eyebrow: string;
     heading: string;
     subtext: string;
-    recordPrefix: string;
-    uploadLogo: string;
-    replaceLogo: string;
-    resetAll: string;
   };
   categories: {
-    eyebrow: string;
-    heading: string;
-    categoryOf: string;
-    sampleItems: string;
-    totalLabel: string;
-    viewAllIn: string;
-    itemSingular: string;
-    itemPlural: string;
     names: Record<CategoryName, string>;
     shortLabels: Record<CategoryName, string>;
   };
   brands: {
-    eyebrow: string;
     heading: string;
     allBrands: string;
     activeFilterPrefix: string;
@@ -67,24 +52,23 @@ export interface Translations {
   catalog: {
     eyebrow: string;
     heading: string;
+    rateNote: string;
     showingPrefix: string;
     ofWord: string;
-    matchingSuffix: string;
-    totalInStockSuffix: string;
-    tradeHint: string;
-    retailHint: string;
+    itemsWord: string;
     clearFilters: string;
     gridView: string;
     tableView: string;
-    allTab: string;
+    allCategoriesOption: string;
     emptyTitle: string;
     emptySubtext: string;
+    emptyWhatsAppCta: string;
     resetAllFilters: string;
     unitLabel: string;
     details: string;
-    addToQuote: string;
-    showFewer: string;
-    viewFullCatalog: string;
+    requestPrice: string;
+    browseMore: string;
+    showLess: string;
     tableCode: string;
     tableProduct: string;
     tableCategory: string;
@@ -95,7 +79,6 @@ export interface Translations {
     syncOffline: string;
     syncing: string;
     refreshStock: string;
-    inquireRestock: string;
     inquireRestockNote: string;
     requestStock: string;
     stockRequestTag: string;
@@ -104,9 +87,7 @@ export interface Translations {
     availabilityOutOfStock: string;
     materialLabel: string;
     colourLabel: string;
-    quoteForRate: string;
     rateOnQuote: string;
-    estSubtotal: string;
     optionsSuffix: string;
     stockStatuses: Record<StockStatus, string>;
   };
@@ -124,7 +105,7 @@ export interface Translations {
     customSpecPlaceholder: string;
     quantity: string;
     unit: string;
-    addToQuoteList: string;
+    requestPriceBtn: string;
     walkInPickupPrefix: string;
   };
   trade: {
@@ -133,30 +114,34 @@ export interface Translations {
     kitsSubtext: string;
     selectedSuffix: string;
     addBundleCta: string;
-    parserEyebrow: string;
-    parserHeading: string;
-    parserSubtext: string;
-    examplesHeading: string;
-    pasteLabel: string;
-    loadSample: string;
-    matchButton: string;
-    clearButton: string;
-    matchedSummarySuffix: string;
-    addSelectedPrefix: string;
-    addSelectedSuffix: string;
-    colPick: string;
-    colInput: string;
-    colMatched: string;
-    colQty: string;
-    colStatus: string;
-    statusMatched: string;
-    statusAskShop: string;
-    noDirectMatch: string;
+    enquiryEyebrow: string;
+    enquiryHeading: string;
+    enquirySubtext: string;
+    enquiryHighlights: string[];
+    nameLabel: string;
+    namePlaceholder: string;
+    companyLabel: string;
+    companyPlaceholder: string;
+    phoneLabel: string;
+    phonePlaceholder: string;
+    locationLabel: string;
+    locationPlaceholder: string;
+    itemsLabel: string;
+    itemsPlaceholder: string;
+    requiredTag: string;
+    optionalTag: string;
+    sendWhatsAppBtn: string;
+    sendEmailBtn: string;
+    boqNote: string;
+    boqWhatsAppBtn: string;
+    errNameRequired: string;
+    errPhoneRequired: string;
+    errItemsRequired: string;
+    enquirySentToast: string;
   };
   drawer: {
     title: string;
-    tradeBadge: string;
-    retailBadge: string;
+    subtitle: string;
     emptyTitle: string;
     emptySubtext: string;
     lineItemSingular: string;
@@ -190,22 +175,33 @@ export interface Translations {
     colSpec: string;
     colQty: string;
     colUnit: string;
-    colUnitRate: string;
-    colTotal: string;
-    subtotalLabel: string;
     preparedByLabel: string;
     footerNote: string;
   };
   footer: {
+    eyebrow: string;
+    heading: string;
     shopSummary: string;
-    visitHeading: string;
+    addressLabel: string;
     phoneLabel: string;
+    emailLabel: string;
     hoursLabel: string;
+    callCta: string;
+    whatsappCta: string;
+    directionsCta: string;
+    mapTitle: string;
     linksHeading: string;
     linkCatalog: string;
-    linkCategories: string;
-    linkTrade: string;
     linkClients: string;
+    linkTrade: string;
+    linkVisit: string;
+  };
+  floating: {
+    callLabel: string;
+    whatsappLabel: string;
+    quoteLabel: string;
+    whatsappGreeting: string;
+    whatsappAria: string;
   };
 }
 
@@ -213,34 +209,31 @@ export const TRANSLATIONS: Record<Language, Translations> = {
   en: {
     nav: {
       catalog: 'Catalogue',
-      categories: 'Categories',
-      trade: 'Bulk & Trade',
       clients: 'Clients',
+      trade: 'Trade Enquiries',
       visit: 'Visit Shop',
-      retail: 'Retail',
-      tradeMode: 'Trade',
       quoteList: 'Quote List',
-      buyerMode: 'Buyer Mode',
+      callShop: 'Call Shop',
       languageLabel: 'Language',
+      openMenu: 'Open navigation menu',
+      closeMenu: 'Close navigation menu',
     },
     hero: {
       locationLine: 'Shop # 71, KBBS Super Market · Karwan Bazar, Dhaka',
-      stockedBadge: 'Large Stock Catalogue',
+      stockedBadge: 'Karwan Bazar Hardware Stockist',
       headlineLine1: 'RIGHT HARDWARE.',
       headlineLine2: 'FIRST TIME.',
-      retailSubheadline:
-        'Janata Hardware Store is a hardware shop at Shop # 71, KBBS Super Market, Karwan Bazar, Dhaka. Browse our vast stock catalogue—locks, door fittings, adhesives, cutting discs, nails, screws, and tools—build your quote list, and send your order enquiry directly via WhatsApp or email.',
-      tradeSubheadline:
-        'Janata Hardware Store is a hardware shop at Shop # 71, KBBS Super Market, Karwan Bazar, Dhaka. Explore our large stock catalogue across locks, fittings, adhesives, cutting discs, fasteners, and site tools, then assemble a trade quote list or paste your project bill of materials to request rates directly via WhatsApp, email, or a printable enquiry sheet.',
+      subheadline:
+        'Browse our Karwan Bazar hardware catalogue—locks, door fittings, adhesives, cutting discs, fasteners, and tools—build your quote list, and request current market rates directly via WhatsApp, email, or a printable enquiry sheet.',
       browseCatalogCta: 'Browse Stock Catalogue',
-      bulkListCta: 'Bulk Material List',
+      tradeEnquiryCta: 'Trade Enquiries',
       suppliedByLabel: 'Supplied Hardware & Materials for Projects By',
     },
     search: {
       title: 'FIND HARDWARE',
-      searchLabel: 'Search Stock Catalogue (EN / Bangla / Banglish)',
-      searchPlaceholder: 'Try Albion, 4", tala, kobja, perek, atha, তালা...',
-      categoryLabel: 'Category Filter',
+      searchLabel: 'Search Catalogue (EN / বাং)',
+      searchPlaceholder: 'Try Albion, SS hinges, tala, kobja, Fevicol, তালা, কাটিং ডিস্ক...',
+      categoryLabel: 'Category',
       allCategories: 'All Categories',
       browseCta: 'Browse Catalogue',
       viewResultsCta: 'View Results',
@@ -250,21 +243,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       eyebrow: 'Verified Supply Record',
       heading: 'Organisations We Have Supplied',
       subtext:
-        'Past institutional and real-estate buyers supplied with locks, architectural fittings, adhesives, and site hardware from our Karwan Bazar shop.',
-      recordPrefix: 'Record',
-      uploadLogo: 'Upload Logo',
-      replaceLogo: 'Replace',
-      resetAll: 'Reset All Logos',
+        'Institutional and real-estate buyers supplied with locks, architectural fittings, adhesives, and site hardware from our Karwan Bazar shop.',
     },
     categories: {
-      eyebrow: 'Vast Stock · Hardware Departments',
-      heading: 'Browse by Category',
-      categoryOf: 'Department',
-      sampleItems: 'Featured Stocked Items',
-      totalLabel: 'Total',
-      viewAllIn: 'View All',
-      itemSingular: 'item',
-      itemPlural: 'items',
       names: {
         'Locks, Latches & Security Hardware': 'Locks, Latches & Security Hardware',
         'Door, Window & Furniture Fittings': 'Door, Window & Furniture Fittings',
@@ -285,7 +266,6 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       },
     },
     brands: {
-      eyebrow: 'Verified Stock Directory',
       heading: 'Brands We Stock',
       allBrands: 'All Brands',
       activeFilterPrefix: 'Filtering by brand:',
@@ -294,24 +274,25 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     catalog: {
       eyebrow: 'Complete Shop Inventory',
       heading: 'Stock Catalogue',
+      rateNote:
+        'Prices depend on quantity and market rate. Send a quote request and we will reply on WhatsApp.',
       showingPrefix: 'Showing',
       ofWord: 'of',
-      matchingSuffix: 'matching items',
-      totalInStockSuffix: 'total in catalogue',
-      tradeHint: 'Trade mode: select Box, Kg, Tin, or Size/Spec for bulk quotes',
-      retailHint: 'Add items to your Quote List to request rates via WhatsApp or email',
+      itemsWord: 'items',
       clearFilters: 'Clear Filters',
       gridView: 'Grid View',
       tableView: 'Table View',
-      allTab: 'All',
-      emptyTitle: 'No matching stock items found',
-      emptySubtext: 'Try a shorter keyword, Banglish term (like tala or kobja), or clear filters.',
+      allCategoriesOption: 'All Categories',
+      emptyTitle: 'No exact match. Send us a quote request with the item name and we will find it',
+      emptySubtext:
+        'Our Karwan Bazar shop stocks additional sizes and fittings beyond the online list. Message us on WhatsApp with the item name or reset your filters.',
+      emptyWhatsAppCta: 'Send Item Name on WhatsApp',
       resetAllFilters: 'Reset All Filters',
       unitLabel: 'Unit',
       details: 'Details',
-      addToQuote: 'Add to Quote',
-      showFewer: 'Show Fewer Items',
-      viewFullCatalog: 'View Full Catalogue',
+      requestPrice: 'Request Price',
+      browseMore: 'Browse More',
+      showLess: 'Show Less',
       tableCode: 'Code',
       tableProduct: 'Product Name',
       tableCategory: 'Category',
@@ -322,19 +303,16 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       syncOffline: 'Showing Offline Catalogue',
       syncing: 'Syncing Live Stock...',
       refreshStock: 'Refresh live stock',
-      inquireRestock: 'Enquire for Restock',
       inquireRestockNote:
         'Currently out of stock (0 available) — click Request Stock to add this item to your Quote List for restock confirmation.',
       requestStock: 'Request Stock',
-      stockRequestTag: 'Stock Request (Currently 0 / Out of Stock)',
+      stockRequestTag: 'Stock Request (Currently Out of Stock)',
       availabilityAll: 'All Items',
       availabilityInStock: 'In Stock Only',
       availabilityOutOfStock: 'Out of Stock',
       materialLabel: 'Material / Spec:',
       colourLabel: 'Colour:',
-      quoteForRate: 'Quote for Rate',
-      rateOnQuote: 'Rate on Quote',
-      estSubtotal: 'Est. Subtotal',
+      rateOnQuote: 'Confirm via Quote / WhatsApp',
       optionsSuffix: 'options',
       stockStatuses: {
         'In Stock': 'In Stock',
@@ -348,8 +326,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       category: 'Category',
       brandType: 'Brand / Type',
       standardUnit: 'Standard Unit',
-      pricingAvailability: 'Pricing & Availability',
-      pricingValue: 'Confirm via Quote or In-Shop',
+      pricingAvailability: 'Availability & Rate',
+      pricingValue: 'Confirm via Quote / WhatsApp',
       application: 'Application:',
       sizeSpecLabel: 'Size / Spec',
       sizeSpecOptional: 'Optional',
@@ -357,44 +335,53 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       customSpecPlaceholder: 'e.g. 50mm brass, 2kg tin, heavy duty...',
       quantity: 'Quantity',
       unit: 'Unit',
-      addToQuoteList: 'Add to Quote List',
+      requestPriceBtn: 'Request Price',
       walkInPickupPrefix: 'Stocked at',
     },
     trade: {
       kitsEyebrow: 'Trade & Contractor Kits',
       kitsHeading: 'Common Project Bundles',
       kitsSubtext:
-        'Practical hardware combinations assembled directly from our vast stock catalogue. Untick any item you do not need and add the bundle to your Quote List in one click.',
+        'Practical hardware combinations assembled directly from our stock catalogue. Untick any item you do not need and add the bundle to your Quote List in one click.',
       selectedSuffix: 'selected',
       addBundleCta: 'Add Bundle to Quote',
-      parserEyebrow: 'Contractor & Procurement Tool',
-      parserHeading: 'Bulk Material List Parser',
-      parserSubtext:
-        'Paste a raw material list from a site engineer or contractor—one item per line with optional quantities. Supports English and Banglish terms against our large Karwan Bazar stock catalogue.',
-      examplesHeading: 'Supported Line Examples',
-      pasteLabel: 'Paste Material List (One Item Per Line)',
-      loadSample: 'Load Sample List',
-      matchButton: 'Match Against Stock',
-      clearButton: 'Clear',
-      matchedSummarySuffix: 'matched in catalogue',
-      addSelectedPrefix: 'Add Selected Matches',
-      addSelectedSuffix: 'to Quote',
-      colPick: 'Pick',
-      colInput: 'Input Line',
-      colMatched: 'Matched Stock Item',
-      colQty: 'Qty',
-      colStatus: 'Status',
-      statusMatched: 'Matched',
-      statusAskShop: 'Ask at Shop',
-      noDirectMatch: 'No direct match in online catalogue',
+      enquiryEyebrow: 'Contractors, Engineers & Developers',
+      enquiryHeading: 'Trade Enquiries',
+      enquirySubtext:
+        'Sending a site requirement or bulk hardware schedule? Fill in your project details and item quantities below—we will respond quickly on WhatsApp or email with current market rates and ready-stock confirmation.',
+      enquiryHighlights: [
+        'Fast counter-rate quotation for project sites & corporate procurement',
+        'Full locksets, door fittings, adhesives, cutting discs, and site consumables',
+        'Karwan Bazar dispatch or direct walk-in collection at Shop # 71',
+      ],
+      nameLabel: 'Name',
+      namePlaceholder: 'Your full name',
+      companyLabel: 'Company',
+      companyPlaceholder: 'Company / developer / contractor name',
+      phoneLabel: 'Phone',
+      phonePlaceholder: 'e.g. +880 17XX-XXXXXX',
+      locationLabel: 'Project or Site Location',
+      locationPlaceholder: 'e.g. Gulshan, Dhanmondi, Uttara, Banani...',
+      itemsLabel: 'Items & Quantities',
+      itemsPlaceholder:
+        'Example:\n- Albion Door Cylinder Lock x 20 pcs\n- 4" SS Hinges (4mm) x 40 pairs\n- Fevicol-SH 5kg x 6 tins\n- Tata 4" Cutting Disc x 100 pcs',
+      requiredTag: 'Required',
+      optionalTag: 'Optional',
+      sendWhatsAppBtn: 'Send Enquiry on WhatsApp',
+      sendEmailBtn: 'Send via Email',
+      boqNote: 'Have a BOQ or item list photo? Send it on WhatsApp after this message.',
+      boqWhatsAppBtn: 'Send BOQ Photo on WhatsApp',
+      errNameRequired: 'Please enter your name.',
+      errPhoneRequired: 'Please enter a valid phone number.',
+      errItemsRequired: 'Please list the items and quantities you need.',
+      enquirySentToast: 'Opening WhatsApp with your Trade Enquiry...',
     },
     drawer: {
       title: 'Quote List',
-      tradeBadge: 'Trade Mode',
-      retailBadge: 'Retail Mode',
+      subtitle: 'Enquiry & Rate Request',
       emptyTitle: 'Your Quote List is empty',
       emptySubtext:
-        'Add products from our large Stock Catalogue, Common Project Bundles, or the Bulk Material List Parser to request current counter rates.',
+        'Add products from our Stock Catalogue or Common Project Bundles to request current market rates via WhatsApp, email, or a printable enquiry sheet.',
       lineItemSingular: 'line item',
       lineItemPlural: 'line items',
       selectedWord: 'selected',
@@ -426,56 +413,66 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       colSpec: 'Size / Spec',
       colQty: 'Qty',
       colUnit: 'Unit',
-      colUnitRate: 'Unit Rate (BDT)',
-      colTotal: 'Total (BDT)',
-      subtotalLabel: 'Subtotal / Grand Total (BDT)',
       preparedByLabel: 'Prepared / Quoted By (Janata Hardware Store)',
-      footerNote: 'Rates subject to market availability at counter confirmation.',
+      footerNote:
+        'Prices depend on quantity and current market rate. Rates and stock availability are confirmed at our Karwan Bazar counter or via WhatsApp.',
     },
     footer: {
+      eyebrow: 'Karwan Bazar · Dhaka',
+      heading: 'Visit Shop',
       shopSummary:
-        'Hardware shop at Shop # 71, KBBS Super Market, 3/D Karwan Bazar, Dhaka. Browse our stock catalogue online, send your quote or order request via WhatsApp or email, or visit us at the shop.',
-      visitHeading: 'Visit the Shop Counter',
-      phoneLabel: 'Phone / WhatsApp',
+        'Hardware shop at Shop # 71, KBBS Super Market, Karwan Bazar, Dhaka. Browse our catalogue online, send your quote request on WhatsApp or email, or visit the counter directly.',
+      addressLabel: 'Shop Address',
+      phoneLabel: 'Call / WhatsApp',
+      emailLabel: 'Email',
       hoursLabel: 'Opening Hours',
-      linksHeading: 'Catalogue & Links',
-      linkCatalog: 'Full Stock Catalogue',
-      linkCategories: 'Browse by Category',
-      linkTrade: 'Project Bundles & Bulk List',
-      linkClients: 'Organisations We Have Supplied',
+      callCta: 'Call Now',
+      whatsappCta: 'WhatsApp',
+      directionsCta: 'Get Directions',
+      mapTitle: 'Janata Hardware Store Location on Google Maps',
+      linksHeading: 'Quick Links',
+      linkCatalog: 'Catalogue',
+      linkClients: 'Clients',
+      linkTrade: 'Trade Enquiries',
+      linkVisit: 'Visit Shop',
+    },
+    floating: {
+      callLabel: 'Call',
+      whatsappLabel: 'WhatsApp',
+      quoteLabel: 'Quote',
+      whatsappGreeting:
+        'Assalamu Alaikum, Janata Hardware Store. I would like to enquire about hardware items and current rates.',
+      whatsappAria: 'Chat with Janata Hardware Store on WhatsApp',
     },
   },
   bn: {
     nav: {
       catalog: 'স্টক তালিকা',
-      categories: 'ক্যাটাগরি',
-      trade: 'পাইকারি ও ট্রেড',
       clients: 'ক্লায়েন্ট',
+      trade: 'ট্রেড এনকোয়ারি',
       visit: 'দোকানে আসুন',
-      retail: 'খুচরা',
-      tradeMode: 'ট্রেড',
       quoteList: 'কোটেশন লিস্ট',
-      buyerMode: 'ক্রেতার ধরন',
+      callShop: 'কল করুন',
       languageLabel: 'ভাষা',
+      openMenu: 'মেনু খুলুন',
+      closeMenu: 'মেনু বন্ধ করুন',
     },
     hero: {
       locationLine: 'দোকান নং ৭১, কেবিবিএস সুপার মার্কেট · কারওয়ান বাজার, ঢাকা',
-      stockedBadge: 'বৃহৎ স্টক ক্যাটালগ',
+      stockedBadge: 'কারওয়ান বাজার হার্ডওয়্যার স্টকিস্ট',
       headlineLine1: 'সঠিক হার্ডওয়্যার।',
       headlineLine2: 'প্রথমবারেই।',
-      retailSubheadline:
-        'জনতা হার্ডওয়্যার স্টোর কারওয়ান বাজারের কেবিবিএস সুপার মার্কেটের ৭১ নং দোকানে অবস্থিত একটি হার্ডওয়্যার দোকান। আমাদের বিশাল স্টক ক্যাটালগ দেখুন—তালা, দরজার ফিটিংস, আঠা, কাটিং ডিস্ক, পেরেক, স্ক্রু ও টুলস—এবং হোয়াটসঅ্যাপ বা ইমেইলে সরাসরি কোটেশন ও অর্ডারের অনুরোধ পাঠান।',
-      tradeSubheadline:
-        'কন্ট্রাক্টর, ইঞ্জিনিয়ার ও প্রজেক্ট প্রকিউরমেন্টের জন্য কারওয়ান বাজারের ৭১ নং দোকানে অবস্থিত হার্ডওয়্যার দোকান। আমাদের বৃহৎ স্টক ক্যাটালগ দেখুন, সাইজ বা স্পেসিফিকেশন যুক্ত করুন এবং হোয়াটসঅ্যাপ বা ইমেইলে সরাসরি কোটেশন পাঠান।',
+      subheadline:
+        'কারওয়ান বাজারের আমাদের হার্ডওয়্যার ক্যাটালগ দেখুন—তালা, দরজার ফিটিংস, আঠা, কাটিং ডিস্ক, স্ক্রু-পেরেক ও টুলস—কোটেশন লিস্ট তৈরি করুন এবং হোয়াটসঅ্যাপ, ইমেইল বা প্রিন্টযোগ্য শিটের মাধ্যমে বর্তমান দর জানুন।',
       browseCatalogCta: 'স্টক ক্যাটালগ দেখুন',
-      bulkListCta: 'বাল্ক মেটেরিয়াল তালিকা',
+      tradeEnquiryCta: 'ট্রেড এনকোয়ারি',
       suppliedByLabel: 'যাদের প্রজেক্টে আমরা হার্ডওয়্যার ও মালামাল সরবরাহ করেছি',
     },
     search: {
       title: 'হার্ডওয়্যার খুঁজুন',
-      searchLabel: 'স্টক ক্যাটালগে খুঁজুন (বাংলা / Banglish / English)',
-      searchPlaceholder: 'খুঁজুন: তালা, কব্জা, পেরেক, আঠা, Albion, Fevicol...',
-      categoryLabel: 'ক্যাটাগরি ফিল্টার',
+      searchLabel: 'ক্যাটালগে খুঁজুন (বাংলা / EN)',
+      searchPlaceholder: 'খুঁজুন: তালা, কব্জা, হাতল, আঠা, স্ক্রু, কাটিং ডিস্ক, Albion, Fevicol...',
+      categoryLabel: 'ক্যাটাগরি',
       allCategories: 'সব ক্যাটাগরি',
       browseCta: 'ক্যাটালগ দেখুন',
       viewResultsCta: 'ফলাফল দেখুন',
@@ -486,20 +483,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       heading: 'আমরা যাদের সরবরাহ করেছি',
       subtext:
         'কারওয়ান বাজারের আমাদের দোকান থেকে ঢাকার বিভিন্ন রিয়েল এস্টেট ও প্রাতিষ্ঠানিক প্রজেক্টে তালা, ফিটিংস, আঠা এবং সাইট হার্ডওয়্যার সরবরাহ করা হয়েছে।',
-      recordPrefix: 'তালিকা',
-      uploadLogo: 'লোগো যুক্ত করুন',
-      replaceLogo: 'পরিবর্তন',
-      resetAll: 'সব লোগো রিসেট করুন',
     },
     categories: {
-      eyebrow: 'বিশাল স্টক · হার্ডওয়্যার বিভাগ',
-      heading: 'ক্যাটাগরি অনুযায়ী দেখুন',
-      categoryOf: 'বিভাগ',
-      sampleItems: 'নমুনা স্টক পণ্য',
-      totalLabel: 'মোট',
-      viewAllIn: 'সব দেখুন',
-      itemSingular: 'টি পণ্য',
-      itemPlural: 'টি পণ্য',
       names: {
         'Locks, Latches & Security Hardware': 'তালা, ল্যাচ ও সিকিউরিটি হার্ডওয়্যার',
         'Door, Window & Furniture Fittings': 'দরজা, জানালা ও ফার্নিচার ফিটিংস',
@@ -520,7 +505,6 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       },
     },
     brands: {
-      eyebrow: 'স্টক ব্র্যান্ড ডিরেক্টরি',
       heading: 'আমাদের স্টকের ব্র্যান্ডসমূহ',
       allBrands: 'সব ব্র্যান্ড',
       activeFilterPrefix: 'নির্বাচিত ব্র্যান্ড:',
@@ -529,24 +513,25 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     catalog: {
       eyebrow: 'সম্পূর্ণ ইন-শপ ইনভেন্টরি',
       heading: 'স্টক ক্যাটালগ',
+      rateNote:
+        'পরিমাণ ও বাজারদরের ওপর দাম নির্ভর করে। কোটেশন অনুরোধ পাঠান—আমরা হোয়াটসঅ্যাপে উত্তর দেব।',
       showingPrefix: 'দেখানো হচ্ছে',
       ofWord: 'এর মধ্যে',
-      matchingSuffix: 'টি পণ্য',
-      totalInStockSuffix: 'টি মোট স্টক',
-      tradeHint: 'ট্রেড মোড: পাইকারি কোটেশনের জন্য বক্স, কেজি বা সাইজ নির্বাচন করুন',
-      retailHint: 'বর্তমান দর ও অর্ডারের জন্য পণ্যগুলো কোটেশন লিস্টে যোগ করে হোয়াটসঅ্যাপ বা ইমেইলে পাঠান',
+      itemsWord: 'টি পণ্য',
       clearFilters: 'সব ফিল্টার মুছুন',
       gridView: 'গ্রিড ভিউ',
       tableView: 'টেবিল ভিউ',
-      allTab: 'সব',
-      emptyTitle: 'কোনো মিল থাকা পণ্য পাওয়া যায়নি',
-      emptySubtext: 'অন্য শব্দ দিয়ে খুঁজুন (যেমন: তালা, কব্জা, পেরেক) অথবা ফিল্টার রিসেট করুন।',
+      allCategoriesOption: 'সব ক্যাটাগরি',
+      emptyTitle: 'সরাসরি মিল পাওয়া যায়নি। পণ্যের নাম লিখে আমাদের কোটেশন অনুরোধ পাঠান—আমরা খুঁজে দেব',
+      emptySubtext:
+        'অনলাইন তালিকার বাইরেও আমাদের কারওয়ান বাজারের দোকানে আরও অনেক সাইজ ও ফিটিংস স্টকে থাকে। পণ্যের নাম লিখে হোয়াটসঅ্যাপ করুন অথবা ফিল্টার রিসেট করুন।',
+      emptyWhatsAppCta: 'হোয়াটসঅ্যাপে পণ্যের নাম পাঠান',
       resetAllFilters: 'সব ফিল্টার রিসেট করুন',
       unitLabel: 'একক',
       details: 'বিস্তারিত',
-      addToQuote: 'কোটেশনে যোগ করুন',
-      showFewer: 'কম দেখুন',
-      viewFullCatalog: 'সম্পূর্ণ ক্যাটালগ দেখুন',
+      requestPrice: 'দর জানতে চান',
+      browseMore: 'আরও দেখুন',
+      showLess: 'কম দেখুন',
       tableCode: 'কোড',
       tableProduct: 'পণ্যের নাম',
       tableCategory: 'ক্যাটাগরি',
@@ -557,7 +542,6 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       syncOffline: 'অফলাইন ক্যাটালগ দেখানো হচ্ছে',
       syncing: 'লাইভ স্টক সিঙ্ক হচ্ছে...',
       refreshStock: 'লাইভ স্টক রিফ্রেশ করুন',
-      inquireRestock: 'রিস্টকের জন্য জিজ্ঞাসা',
       inquireRestockNote:
         'বর্তমানে স্টকে নেই (০ স্টক) — স্টকের অনুরোধ করতে কোটেশন লিস্টে যোগ করুন।',
       requestStock: 'স্টকের অনুরোধ করুন',
@@ -567,9 +551,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       availabilityOutOfStock: 'স্টকে নেই',
       materialLabel: 'উপাদান / স্পেক:',
       colourLabel: 'রং:',
-      quoteForRate: 'দর জানতে কোটেশন নিন',
-      rateOnQuote: 'কোটেশনে দর',
-      estSubtotal: 'আনুমানিক মোট',
+      rateOnQuote: 'কোটেশন বা হোয়াটসঅ্যাপে দর জানুন',
       optionsSuffix: 'টি অপশন',
       stockStatuses: {
         'In Stock': 'স্টকে আছে',
@@ -583,8 +565,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       category: 'ক্যাটাগরি',
       brandType: 'ব্র্যান্ড / ধরন',
       standardUnit: 'সাধারণ একক',
-      pricingAvailability: 'দর ও প্রাপ্যতা',
-      pricingValue: 'কোটেশন বা দোকানে নিশ্চিত করুন',
+      pricingAvailability: 'প্রাপ্যতা ও দর',
+      pricingValue: 'কোটেশন বা হোয়াটসঅ্যাপে নিশ্চিত করুন',
       application: 'ব্যবহার:',
       sizeSpecLabel: 'সাইজ / স্পেসিফিকেশন',
       sizeSpecOptional: 'ঐচ্ছিক',
@@ -592,44 +574,53 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       customSpecPlaceholder: 'যেমন: 50mm, 1kg, হেভি ডিউটি...',
       quantity: 'পরিমাণ',
       unit: 'একক',
-      addToQuoteList: 'কোটেশন লিস্টে যোগ করুন',
+      requestPriceBtn: 'দর জানতে চান',
       walkInPickupPrefix: 'দোকানের ঠিকানা:',
     },
     trade: {
       kitsEyebrow: 'ট্রেড ও কন্ট্রাক্টর কিট',
       kitsHeading: 'প্রচলিত প্রজেক্ট বান্ডেল',
       kitsSubtext:
-        'আমাদের বিশাল স্টক ক্যাটালগ থেকে সাজানো কার্যকরী হার্ডওয়্যার বান্ডেল। অপ্রয়োজনীয় পণ্য আনচেক করে এক ক্লিকে কোটেশন লিস্টে যোগ করুন।',
+        'আমাদের স্টক ক্যাটালগ থেকে সাজানো কার্যকরী হার্ডওয়্যার বান্ডেল। অপ্রয়োজনীয় পণ্য আনচেক করে এক ক্লিকে কোটেশন লিস্টে যোগ করুন।',
       selectedSuffix: 'টি নির্বাচিত',
       addBundleCta: 'বান্ডেল কোটেশনে যোগ করুন',
-      parserEyebrow: 'কন্ট্রাক্টর ও প্রকিউরমেন্ট টুল',
-      parserHeading: 'বাল্ক মেটেরিয়াল লিস্ট পার্সার',
-      parserSubtext:
-        'সাইট ইঞ্জিনিয়ার বা কন্ট্রাক্টরের পণ্যের তালিকা প্রতি লাইনে একটি করে পেস্ট করুন। ইংরেজি ও বাংলিশ শব্দ স্বয়ংক্রিয়ভাবে আমাদের বৃহৎ স্টক ক্যাটালগের সাথে মিলিয়ে নেওয়া হবে।',
-      examplesHeading: 'উদাহরণ ফরম্যাট',
-      pasteLabel: 'মালামালের তালিকা পেস্ট করুন (প্রতি লাইনে একটি)',
-      loadSample: 'নমুনা তালিকা লোড করুন',
-      matchButton: 'স্টকের সাথে মিলান',
-      clearButton: 'মুছুন',
-      matchedSummarySuffix: 'টি লাইন স্টকের সাথে মিলেছে',
-      addSelectedPrefix: 'নির্বাচিত পণ্য',
-      addSelectedSuffix: 'কোটেশনে যোগ করুন',
-      colPick: 'নির্বাচন',
-      colInput: 'আপনার লাইন',
-      colMatched: 'মিলে যাওয়া স্টক পণ্য',
-      colQty: 'পরিমাণ',
-      colStatus: 'অবস্থা',
-      statusMatched: 'মিলেছে',
-      statusAskShop: 'দোকানে জিজ্ঞাসা করুন',
-      noDirectMatch: 'অনলাইন ক্যাটালগে সরাসরি মিল পাওয়া যায়নি',
+      enquiryEyebrow: 'কন্ট্রাক্টর, ইঞ্জিনিয়ার ও ডেভেলপার',
+      enquiryHeading: 'ট্রেড এনকোয়ারি',
+      enquirySubtext:
+        'প্রজেক্ট সাইট বা পাইকারি হার্ডওয়্যার তালিকার জন্য নিচের ফর্মটি পূরণ করুন—আমরা দ্রুত হোয়াটসঅ্যাপ বা ইমেইলে বর্তমান বাজারদর ও স্টকের তথ্য জানাব।',
+      enquiryHighlights: [
+        'প্রজেক্ট সাইট ও কর্পোরেট প্রকিউরমেন্টের জন্য দ্রুত কোটেশন',
+        'তালা, দরজার ফিটিংস, আঠা, কাটিং ডিস্ক ও সাইট মালামালের সম্পূর্ণ স্টক',
+        'কারওয়ান বাজার দোকান নং ৭১ থেকে সরাসরি সংগ্রহ বা ডিসপ্যাচ সুবিধা',
+      ],
+      nameLabel: 'নাম',
+      namePlaceholder: 'আপনার পূর্ণ নাম',
+      companyLabel: 'প্রতিষ্ঠানের নাম',
+      companyPlaceholder: 'কোম্পানি / ডেভেলপার / কন্ট্রাক্টর',
+      phoneLabel: 'ফোন নম্বর',
+      phonePlaceholder: 'যেমন: +880 17XX-XXXXXX',
+      locationLabel: 'প্রজেক্ট বা সাইটের অবস্থান',
+      locationPlaceholder: 'যেমন: গুলশান, ধানমন্ডি, উত্তরা, বনানী...',
+      itemsLabel: 'পণ্যের তালিকা ও পরিমাণ',
+      itemsPlaceholder:
+        'উদাহরণ:\n- Albion Door Cylinder Lock × ২০ পিস\n- ৪" এসএস কব্জা (৪ মিমি) × ৪০ জোড়া\n- Fevicol-SH ৫ কেজি × ৬ টিন\n- Tata ৪" কাটিং ডিস্ক × ১০০ পিস',
+      requiredTag: 'আবশ্যক',
+      optionalTag: 'ঐচ্ছিক',
+      sendWhatsAppBtn: 'হোয়াটসঅ্যাপে এনকোয়ারি পাঠান',
+      sendEmailBtn: 'ইমেইলে পাঠান',
+      boqNote: 'আপনার কাছে BOQ বা পণ্যের তালিকার ছবি আছে? এই মেসেজের পরে হোয়াটসঅ্যাপে পাঠিয়ে দিন।',
+      boqWhatsAppBtn: 'হোয়াটসঅ্যাপে BOQ ছবি পাঠান',
+      errNameRequired: 'অনুগ্রহ করে আপনার নাম লিখুন।',
+      errPhoneRequired: 'অনুগ্রহ করে একটি সঠিক ফোন নম্বর লিখুন।',
+      errItemsRequired: 'অনুগ্রহ করে প্রয়োজনীয় পণ্য ও পরিমাণ লিখুন।',
+      enquirySentToast: 'আপনার ট্রেড এনকোয়ারি নিয়ে হোয়াটসঅ্যাপ খোলা হচ্ছে...',
     },
     drawer: {
       title: 'কোটেশন লিস্ট',
-      tradeBadge: 'ট্রেড মোড',
-      retailBadge: 'খুচরা মোড',
+      subtitle: 'এনকোয়ারি ও দর অনুরোধ',
       emptyTitle: 'আপনার কোটেশন লিস্ট খালি',
       emptySubtext:
-        'বর্তমান বাজারদর ও স্টক জানতে ক্যাটালগ, প্রজেক্ট বান্ডেল অথবা বাল্ক লিস্ট থেকে পণ্য যোগ করুন।',
+        'বর্তমান বাজারদর ও স্টক জানতে ক্যাটালগ অথবা প্রজেক্ট বান্ডেল থেকে পণ্য যোগ করুন।',
       lineItemSingular: 'টি আইটেম',
       lineItemPlural: 'টি আইটেম',
       selectedWord: 'নির্বাচিত',
@@ -647,7 +638,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       printInquirySheet: 'কোটেশন শিট প্রিন্ট / PDF',
     },
     inquirySheet: {
-      previewTitle: 'অফিশিয়াল কর্পোরেট ইনকোয়ারি শিট',
+      previewTitle: 'অফিশিয়াল কর্পোরেট এনকোয়ারি শিট',
       printOrPdfBtn: 'প্রিন্ট / PDF সংরক্ষণ করুন',
       closeBtn: 'বন্ধ করুন',
       docTitle: 'CUSTOMER MATERIAL ENQUIRY / QUOTATION SHEET',
@@ -661,23 +652,36 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       colSpec: 'Size / Spec',
       colQty: 'Qty',
       colUnit: 'Unit',
-      colUnitRate: 'Unit Rate (BDT)',
-      colTotal: 'Total (BDT)',
-      subtotalLabel: 'Subtotal / Grand Total (BDT)',
       preparedByLabel: 'Prepared / Quoted By (Janata Hardware Store)',
-      footerNote: 'Rates subject to market availability at counter confirmation.',
+      footerNote:
+        'পরিমাণ ও বাজারদরের ওপর দাম নির্ভর করে। চূড়ান্ত দর ও স্টক কাউন্টারে বা হোয়াটসঅ্যাপে নিশ্চিত করা হবে।',
     },
     footer: {
+      eyebrow: 'কারওয়ান বাজার · ঢাকা',
+      heading: 'দোকানে আসুন',
       shopSummary:
-        '৩/ডি, কারওয়ান বাজারের কেবিবিএস সুপার মার্কেটের ৭১ নং দোকানে অবস্থিত হার্ডওয়্যার দোকান। অনলাইনে আমাদের স্টক ক্যাটালগ দেখুন, হোয়াটসঅ্যাপ বা ইমেইলে কোটেশন ও অর্ডারের অনুরোধ পাঠান, অথবা সরাসরি দোকানে যোগাযোগ করুন।',
-      visitHeading: 'দোকানের ঠিকানা ও যোগাযোগ',
-      phoneLabel: 'ফোন / হোয়াটসঅ্যাপ',
+        'দোকান নং ৭১, কেবিবিএস সুপার মার্কেট, কারওয়ান বাজার, ঢাকা। অনলাইনে আমাদের স্টক ক্যাটালগ দেখুন, হোয়াটসঅ্যাপ বা ইমেইলে কোটেশন অনুরোধ পাঠান অথবা সরাসরি দোকানে আসুন।',
+      addressLabel: 'দোকানের ঠিকানা',
+      phoneLabel: 'কল / হোয়াটসঅ্যাপ',
+      emailLabel: 'ইমেইল',
       hoursLabel: 'দোকান খোলার সময়',
-      linksHeading: 'ক্যাটালগ ও লিংক',
-      linkCatalog: 'সম্পূর্ণ স্টক ক্যাটালগ',
-      linkCategories: 'ক্যাটাগরি অনুযায়ী দেখুন',
-      linkTrade: 'প্রজেক্ট বান্ডেল ও বাল্ক লিস্ট',
-      linkClients: 'আমরা যাদের সরবরাহ করেছি',
+      callCta: 'কল করুন',
+      whatsappCta: 'হোয়াটসঅ্যাপ',
+      directionsCta: 'দিকনির্দেশনা দেখুন',
+      mapTitle: 'গুগল ম্যাপে জনতা হার্ডওয়্যার স্টোরের অবস্থান',
+      linksHeading: 'দ্রুত লিংক',
+      linkCatalog: 'স্টক তালিকা',
+      linkClients: 'ক্লায়েন্ট',
+      linkTrade: 'ট্রেড এনকোয়ারি',
+      linkVisit: 'দোকানে আসুন',
+    },
+    floating: {
+      callLabel: 'কল',
+      whatsappLabel: 'হোয়াটসঅ্যাপ',
+      quoteLabel: 'কোটেশন',
+      whatsappGreeting:
+        'আসসালামু আলাইকুম, জনতা হার্ডওয়্যার স্টোর। আমি হার্ডওয়্যার পণ্য ও বর্তমান দর সম্পর্কে জানতে চাই।',
+      whatsappAria: 'জনতা হার্ডওয়্যার স্টোরের সাথে হোয়াটসঅ্যাপে যোগাযোগ করুন',
     },
   },
 };

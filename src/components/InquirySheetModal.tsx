@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
 import { Printer, X } from 'lucide-react';
-import { CATALOG_BY_ID, STORE_INFO, type CatalogItem } from '../data/catalog';
+import { CATALOG_BY_ID, type CatalogItem } from '../data/catalog';
+import { SHOP_INFO } from '../data/shopInfo';
 import type { Translations } from '../data/translations';
 import {
   displaySizeSpec,
-  formatBdtAmount,
   formatInquiryDate,
   formatQuoteVariantLabel,
   type QuoteEntry,
@@ -32,22 +32,6 @@ function InquirySheetDocument({
   notes,
 }: Omit<InquirySheetModalProps, 'isOpen' | 'onClose'>) {
   const dateLabel = formatInquiryDate();
-
-  let estimatedSubtotal = 0;
-  let pricedLineCount = 0;
-  for (const entry of entries) {
-    const item = catalogById[entry.itemId] ?? CATALOG_BY_ID[entry.itemId];
-    const unitPrice =
-      typeof entry.unitPrice === 'number' && entry.unitPrice > 0
-        ? entry.unitPrice
-        : typeof item?.price === 'number' && item.price > 0
-          ? item.price
-          : null;
-    if (unitPrice !== null) {
-      estimatedSubtotal += unitPrice * entry.qty;
-      pricedLineCount += 1;
-    }
-  }
 
   return (
     <div className="bg-white text-[#161917] p-6 sm:p-10 text-xs">
@@ -80,33 +64,29 @@ function InquirySheetDocument({
         </div>
 
         <div className="sm:text-right text-[11px] leading-relaxed text-[#161917]/85">
-          <div className="font-semibold text-[#161917]">{STORE_INFO.address}</div>
+          <div className="font-semibold text-[#161917]">{SHOP_INFO.fullAddress}</div>
           <div>
             Email:{' '}
             <a
-              href={`mailto:${STORE_INFO.email}`}
+              href={`mailto:${SHOP_INFO.email}`}
               className="font-medium hover:underline cursor-pointer"
             >
-              {STORE_INFO.email}
+              {SHOP_INFO.email}
             </a>
           </div>
           <div>
             Phone / WhatsApp:{' '}
-            {STORE_INFO.whatsAppDirectUrl ? (
-              <a
-                href={STORE_INFO.whatsAppDirectUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-medium tabular-nums hover:underline cursor-pointer"
-              >
-                {STORE_INFO.phoneDisplay}
-              </a>
-            ) : (
-              <span className="font-medium">{STORE_INFO.phoneDisplay}</span>
-            )}
+            <a
+              href={SHOP_INFO.whatsappBaseUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium tabular-nums hover:underline cursor-pointer"
+            >
+              {SHOP_INFO.callNumber}
+            </a>
           </div>
           <div>
-            Shop Hours: <span className="font-medium">{STORE_INFO.hoursLetterheadEn}</span>
+            Shop Hours: <span className="font-medium">{SHOP_INFO.openingHoursEn}</span>
           </div>
         </div>
       </div>
@@ -157,23 +137,17 @@ function InquirySheetDocument({
         )}
       </div>
 
-      {/* 3. Clean 8-Column Itemized Table */}
+      {/* 3. Clean 6-Column Itemized Enquiry Table (no fixed prices) */}
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[660px] border-collapse text-[11px]">
+        <table className="w-full min-w-[540px] border-collapse text-[11px]">
           <thead>
             <tr className="bg-[#1B4332] text-white text-left">
-              <th className="py-2.5 px-2.5 font-semibold w-11">{t.inquirySheet.colSl}</th>
+              <th className="py-2.5 px-2.5 font-semibold w-14">{t.inquirySheet.colSl}</th>
               <th className="py-2.5 px-2.5 font-semibold">{t.inquirySheet.colProduct}</th>
               <th className="py-2.5 px-2.5 font-semibold">{t.inquirySheet.colBrand}</th>
               <th className="py-2.5 px-2.5 font-semibold">{t.inquirySheet.colSpec}</th>
-              <th className="py-2.5 px-2.5 font-semibold text-right w-14">{t.inquirySheet.colQty}</th>
-              <th className="py-2.5 px-2.5 font-semibold w-16">{t.inquirySheet.colUnit}</th>
-              <th className="py-2.5 px-2.5 font-semibold text-right w-28">
-                {t.inquirySheet.colUnitRate}
-              </th>
-              <th className="py-2.5 px-2.5 font-semibold text-right w-28">
-                {t.inquirySheet.colTotal}
-              </th>
+              <th className="py-2.5 px-2.5 font-semibold text-right w-16">{t.inquirySheet.colQty}</th>
+              <th className="py-2.5 px-2.5 font-semibold w-20">{t.inquirySheet.colUnit}</th>
             </tr>
           </thead>
           <tbody>
@@ -185,12 +159,6 @@ function InquirySheetDocument({
               );
               const slCode = entry.slNo || item.itemCode;
               const variantLabel = formatQuoteVariantLabel(entry);
-              const unitPrice =
-                typeof entry.unitPrice === 'number' && entry.unitPrice > 0
-                  ? entry.unitPrice
-                  : typeof item.price === 'number' && item.price > 0
-                    ? item.price
-                    : null;
 
               return (
                 <tr
@@ -224,24 +192,6 @@ function InquirySheetDocument({
                     {entry.qty}
                   </td>
                   <td className="py-2.5 px-2.5 text-[#161917]/80">{entry.unit}</td>
-                  <td className="py-2.5 px-2.5 text-right tabular-nums">
-                    {unitPrice !== null ? (
-                      <span className="font-semibold text-[#161917]">
-                        {formatBdtAmount(unitPrice)}
-                      </span>
-                    ) : (
-                      <span className="text-[10px] text-[#161917]/55">Rate on Quote</span>
-                    )}
-                  </td>
-                  <td className="py-2.5 px-2.5 text-right tabular-nums">
-                    {unitPrice !== null ? (
-                      <span className="font-semibold text-[#1B4332]">
-                        {formatBdtAmount(unitPrice * entry.qty)}
-                      </span>
-                    ) : (
-                      <div className="border-b border-[#161917]/25 h-4 w-full" />
-                    )}
-                  </td>
                 </tr>
               );
             })}
@@ -250,33 +200,17 @@ function InquirySheetDocument({
       </div>
 
       {/* 4. Footer Sign-Off */}
-      <div className="mt-8 grid grid-cols-1 sm:grid-cols-12 gap-6 items-end">
-        <div className="sm:col-span-7 space-y-5">
+      <div className="mt-8 pt-4 border-t border-[#DDD7C8] flex flex-col sm:flex-row sm:items-end justify-between gap-6">
+        <div className="space-y-4">
           <div className="pt-8">
             <div className="w-64 border-b border-[#161917]/50" />
             <div className="text-[11px] font-medium text-[#161917]/75 mt-1.5">
               {t.inquirySheet.preparedByLabel}
             </div>
           </div>
-          <p className="text-[11px] italic text-[#161917]/65">
+          <p className="text-[11px] italic text-[#161917]/65 max-w-lg">
             {t.inquirySheet.footerNote}
           </p>
-        </div>
-
-        <div className="sm:col-span-5">
-          <div className="border border-[#1B4332]/40 rounded-md p-3.5 bg-[#F7F4EC]/50 space-y-2.5">
-            <div className="flex items-center justify-between text-[11px] font-semibold text-[#161917]">
-              <span>{t.inquirySheet.subtotalLabel}</span>
-            </div>
-            <div className="h-7 border-b border-[#161917]/40 bg-white/80 rounded-sm px-2 flex items-center justify-end tabular-nums">
-              {pricedLineCount > 0 ? (
-                <span className="font-slab font-bold text-sm text-[#1B4332]">
-                  {formatBdtAmount(estimatedSubtotal)}
-                  {pricedLineCount < entries.length ? ' + Quoted Items' : ''}
-                </span>
-              ) : null}
-            </div>
-          </div>
         </div>
       </div>
     </div>
@@ -349,7 +283,7 @@ export function InquirySheetModal({
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="h-9 bg-[#C1292E] hover:bg-[#9E1E22] text-white font-semibold text-xs sm:text-sm px-4 rounded-md transition-colors inline-flex items-center gap-2 whitespace-nowrap"
+                  className="h-10 bg-[#C1292E] hover:bg-[#9E1E22] text-white font-semibold text-xs sm:text-sm px-4 rounded-md transition-colors inline-flex items-center gap-2 whitespace-nowrap"
                 >
                   <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{t.inquirySheet.printOrPdfBtn}</span>

@@ -7,7 +7,7 @@ import {
   type StockStatus,
   type UnitOption,
 } from '../data/catalog';
-import { normalizeImageUrl } from '../data/productImages';
+import { normalizeLocalProductImage } from '../data/productImages';
 
 export type CatalogSyncStatus = 'syncing' | 'live' | 'offline';
 
@@ -637,7 +637,7 @@ export function parseGoogleSheetCsv(
     const note = cleanCustomerNote(rawNote) ?? matchedSeed?.note;
 
     const rawImageUrl = cols.imageUrlIdx >= 0 ? row[cols.imageUrlIdx] : undefined;
-    const imageUrl = normalizeImageUrl(rawImageUrl);
+    const image = normalizeLocalProductImage(rawImageUrl) ?? matchedSeed?.image;
 
     const parentProduct =
       cols.parentProductIdx >= 0 ? (row[cols.parentProductIdx] ?? '').trim() || undefined : undefined;
@@ -672,7 +672,8 @@ export function parseGoogleSheetCsv(
       price,
       ...(ledgerPage ? { ledgerPage } : {}),
       ...(note ? { note } : {}),
-      ...(imageUrl ? { imageUrl } : {}),
+      ...(image ? { image, imageUrl: image } : {}),
+      ...(matchedSeed?.keywords ? { keywords: matchedSeed.keywords } : {}),
       ...(parentProduct ? { parentProduct } : {}),
       ...(material ? { material } : {}),
       ...(colour ? { colour } : {}),

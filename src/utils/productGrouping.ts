@@ -7,8 +7,8 @@ import type {
 } from '../data/catalog';
 import { normalizeSlKey } from '../data/productImages';
 import {
-  SEARCH_ALIAS_RULES,
   matchesBrandFilter,
+  matchesForgivingSearch,
   type StockAvailabilityFilter,
 } from './catalogLogic';
 
@@ -246,7 +246,9 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
             currentStock: item.currentStock ?? null,
             stockStatus: item.stockStatus,
             isOutOfStock: Boolean(item.isOutOfStock || item.stockStatus === 'Out of Stock'),
-            imageUrl: item.imageUrl,
+            image: item.image ?? item.imageUrl,
+            imageUrl: item.image ?? item.imageUrl,
+            keywords: item.keywords,
             note: item.note,
           },
         };
@@ -274,7 +276,9 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
         currentStock: item.currentStock ?? null,
         stockStatus: item.stockStatus,
         isOutOfStock: Boolean(item.isOutOfStock || item.stockStatus === 'Out of Stock'),
-        imageUrl: item.imageUrl,
+        image: item.image ?? item.imageUrl,
+        imageUrl: item.image ?? item.imageUrl,
+        keywords: item.keywords,
         note: item.note,
       };
       pushToGroup(
@@ -307,7 +311,9 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
           currentStock: item.currentStock ?? null,
           stockStatus: item.stockStatus,
           isOutOfStock: Boolean(item.isOutOfStock || item.stockStatus === 'Out of Stock'),
-          imageUrl: item.imageUrl,
+          image: item.image ?? item.imageUrl,
+          imageUrl: item.image ?? item.imageUrl,
+          keywords: item.keywords,
           note: item.note,
         },
       }));
@@ -329,7 +335,9 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
       currentStock: item.currentStock ?? null,
       stockStatus: item.stockStatus,
       isOutOfStock: Boolean(item.isOutOfStock || item.stockStatus === 'Out of Stock'),
-      imageUrl: item.imageUrl,
+      image: item.image ?? item.imageUrl,
+      imageUrl: item.image ?? item.imageUrl,
+      keywords: item.keywords,
       note: item.note,
     };
 
@@ -351,11 +359,16 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
       : g.entries;
 
     const rawVariants = sortedEntries.map((e) => e.variant);
-    const parentImageUrl = rawVariants.find((v) => Boolean(v.imageUrl))?.imageUrl;
+    const parentImage = rawVariants.find((v) => Boolean(v.image ?? v.imageUrl));
+    const parentImageUrl = parentImage?.image ?? parentImage?.imageUrl;
+    const combinedKeywords = Array.from(
+      new Set(rawVariants.flatMap((v) => v.keywords ?? [])),
+    );
 
-    // Ensure every variant falls back to parentImageUrl if it has no separate sheet Image URL
+    // Ensure every variant falls back to parentImageUrl if it has no separate local photo
     const variants: ProductVariant[] = rawVariants.map((v) => ({
       ...v,
+      image: v.image ?? parentImageUrl,
       imageUrl: v.imageUrl ?? parentImageUrl,
     }));
 
@@ -382,7 +395,8 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
       category: g.category,
       defaultUnit: variants[0]?.defaultUnit ?? g.defaultUnit,
       ...(g.note ? { note: g.note } : {}),
-      ...(parentImageUrl ? { imageUrl: parentImageUrl } : {}),
+      ...(parentImageUrl ? { image: parentImageUrl, imageUrl: parentImageUrl } : {}),
+      ...(combinedKeywords.length > 0 ? { keywords: combinedKeywords } : {}),
       variants,
       hasMultipleMaterials: distinctMaterials.size > 1,
       hasMultipleColours: distinctColours.size > 1,
@@ -442,19 +456,6 @@ export function selectVariantByColour(
   return group.variants.find((v) => v.colour === colour) ?? group.variants[0];
 }
 
-function tokenMatchesText(token: string, fullHaystack: string, productText: string): boolean {
-  if (fullHaystack.includes(token)) return true;
-  for (const rule of SEARCH_ALIAS_RULES) {
-    const aliasMatched = rule.aliases.some(
-      (alias) => alias === token || (token.length >= 3 && alias.startsWith(token)),
-    );
-    if (aliasMatched && rule.matchKeywords.some((kw) => productText.includes(kw))) {
-      return true;
-    }
-  }
-  return false;
-}
-
 export function filterGroupedProducts(
   groups: GroupedCatalogProduct[],
   options: {
@@ -464,8 +465,6 @@ export function filterGroupedProducts(
     availability?: StockAvailabilityFilter;
   },
 ): GroupedCatalogProduct[] {
-  const q = options.searchQuery.trim().toLowerCase();
-  const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
   const brand = options.brand ?? 'All Brands';
   const availability = options.availability ?? 'all';
 
@@ -501,15 +500,18 @@ export function filterGroupedProducts(
       if (!hasOutOfStock) return false;
     }
 
-    if (tokens.length === 0) return true;
+    if (!options.searchQuery.trim()) return true;
 
     const variantText = group.variants
       .map((v) => `${v.name} ${v.brand} ${v.slNo} ${v.material ?? ''} ${v.colour ?? ''} ${v.note ?? ''}`)
       .join(' ');
-    const productText = `${group.name} ${group.brand} ${group.note ?? ''} ${variantText}`.toLowerCase();
-    const fullHaystack = `${productText} ${group.category}`.toLowerCase();
+    const productText = `${group.name} ${group.brand} ${group.note ?? ''} ${variantText}`;
 
-    return tokens.every((token) => tokenMatchesText(token, fullHaystack, productText));
+    return matchesForgivingSearch(options.searchQuery, {
+      productText,
+      category: group.category,
+      keywords: group.keywords,
+    });
   });
 }
 

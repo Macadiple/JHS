@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BellPlus, MapPin, Minus, Plus, X } from 'lucide-react';
 import {
   STANDARD_UNITS,
@@ -10,7 +10,6 @@ import {
   type UnitOption,
 } from '../data/catalog';
 import type { Language, Translations } from '../data/translations';
-import { formatBdtPrice } from '../utils/productGrouping';
 import { ProductImage } from './ProductImage';
 import { StockStatusBadge } from './StockStatusBadge';
 import { VariantSelector } from './VariantSelector';
@@ -44,16 +43,6 @@ export function ProductModal({
   const [selectedPreset, setSelectedPreset] = useState<string>('');
   const [isCustomSpec, setIsCustomSpec] = useState(false);
   const [customSpec, setCustomSpec] = useState('');
-  const [pricePulse, setPricePulse] = useState(false);
-  const pricePulseTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (pricePulseTimerRef.current !== null) {
-        window.clearTimeout(pricePulseTimerRef.current);
-      }
-    };
-  }, []);
 
   const activeVariant = useMemo(() => {
     if (!group) return null;
@@ -76,10 +65,10 @@ export function ProductModal({
       stockStatus: activeVariant.stockStatus,
       isOutOfStock: activeVariant.isOutOfStock,
       note: activeVariant.note ?? group.note,
+      image: activeVariant.image ?? group.image,
       imageUrl: activeVariant.imageUrl ?? group.imageUrl,
       material: activeVariant.material,
       colour: activeVariant.colour,
-      price: activeVariant.price,
       currentStock: activeVariant.currentStock,
     };
   }, [group, activeVariant]);
@@ -99,7 +88,6 @@ export function ProductModal({
       setSelectedPreset('');
       setIsCustomSpec(false);
       setCustomSpec('');
-      setPricePulse(false);
     }
   }, [group, initialVariantId]);
 
@@ -120,10 +108,8 @@ export function ProductModal({
     activeVariant.isOutOfStock || activeVariant.stockStatus === 'Out of Stock',
   );
   const resolvedSpec = isCustomSpec ? customSpec.trim() : selectedPreset;
-  const formattedPrice = formatBdtPrice(activeVariant.price);
 
   const handleVariantChange = (nextVariant: ProductVariant) => {
-    const priceChanged = nextVariant.price !== activeVariant.price;
     setSelectedVariantId(nextVariant.id);
     setUnit(nextVariant.defaultUnit);
     if (selectedPreset) {
@@ -140,16 +126,6 @@ export function ProductModal({
       if (!nextPresets.includes(selectedPreset)) {
         setSelectedPreset('');
       }
-    }
-    if (priceChanged && nextVariant.price !== null) {
-      if (pricePulseTimerRef.current !== null) {
-        window.clearTimeout(pricePulseTimerRef.current);
-      }
-      setPricePulse(true);
-      pricePulseTimerRef.current = window.setTimeout(() => {
-        setPricePulse(false);
-        pricePulseTimerRef.current = null;
-      }, 380);
     }
   };
 
@@ -202,14 +178,14 @@ export function ProductModal({
             type="button"
             onClick={onClose}
             aria-label="Close product specification modal"
-            className="p-1.5 rounded-md text-[#F7F4EC]/80 hover:text-white hover:bg-[#122D21] transition-colors shrink-0"
+            className="p-2 min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-md text-[#F7F4EC]/80 hover:text-white hover:bg-[#122D21] transition-colors shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-6 space-y-5 overflow-y-auto">
+        <div className="p-5 sm:p-6 space-y-5 overflow-y-auto">
           <ProductImage item={activeCatalogItem} variant="modal" />
 
           {/* Interactive Material / Colour Variant Selector */}
@@ -249,31 +225,15 @@ export function ProductModal({
               <dd className="font-medium text-[#161917] mt-1">{activeVariant.defaultUnit}</dd>
             </div>
 
-            <div
-              className={`bg-white border rounded-lg p-3.5 transition-colors duration-200 ${
-                pricePulse ? 'border-[#1B4332] bg-[#1B4332]/5' : 'border-[#DDD7C8]'
-              }`}
-            >
+            <div className="bg-white border border-[#DDD7C8] rounded-lg p-3.5">
               <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#161917]/55">
                 {t.modal.pricingAvailability}
               </dt>
               <dd className="mt-1.5 flex flex-wrap items-center gap-2">
                 <StockStatusBadge status={activeVariant.stockStatus} t={t} compact />
-                {formattedPrice ? (
-                  <span
-                    data-testid="modal-variant-price"
-                    className="text-sm font-bold text-[#1B4332] tabular-nums"
-                  >
-                    {formattedPrice} / {activeVariant.defaultUnit}
-                  </span>
-                ) : (
-                  <span
-                    data-testid="modal-variant-price"
-                    className="text-xs font-medium text-[#161917]/75"
-                  >
-                    {t.catalog.quoteForRate}
-                  </span>
-                )}
+                <span className="text-xs font-medium text-[#161917]/75">
+                  {t.modal.pricingValue}
+                </span>
               </dd>
             </div>
           </dl>
@@ -293,7 +253,7 @@ export function ProductModal({
             </div>
           )}
 
-          {/* Add to Quote Form with Size / Spec Selector */}
+          {/* Request Price Form with Size / Spec Selector */}
           <form
             onSubmit={handleSubmit}
             className="bg-white border border-[#DDD7C8] rounded-lg p-4 space-y-4"
@@ -325,7 +285,7 @@ export function ProductModal({
                         setSelectedPreset((prev) => (prev === preset ? '' : preset));
                       }}
                       aria-pressed={active}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
+                      className={`px-3 min-h-[36px] py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
                         active
                           ? 'bg-[#1B4332] text-[#F7F4EC] border-[#1B4332]'
                           : 'bg-[#F7F4EC] text-[#161917] border-[#DDD7C8] hover:border-[#1B4332]'
@@ -343,7 +303,7 @@ export function ProductModal({
                     setSelectedPreset('');
                   }}
                   aria-pressed={isCustomSpec}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
+                  className={`px-3 min-h-[36px] py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
                     isCustomSpec
                       ? 'bg-[#161917] text-[#F7F4EC] border-[#161917]'
                       : 'bg-white text-[#161917]/80 border-dashed border-[#161917]/35 hover:border-[#161917]'
@@ -360,7 +320,7 @@ export function ProductModal({
                   onChange={(e) => setCustomSpec(e.target.value)}
                   aria-label="Custom size or specification"
                   placeholder={t.modal.customSpecPlaceholder}
-                  className="mt-2.5 w-full h-9 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-3 text-xs text-[#161917] placeholder:text-[#161917]/45 focus:outline-none focus:border-[#1B4332]"
+                  className="mt-2.5 w-full h-10 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-3 text-xs text-[#161917] placeholder:text-[#161917]/45 focus:outline-none focus:border-[#1B4332]"
                 />
               )}
             </div>
@@ -374,12 +334,12 @@ export function ProductModal({
                 >
                   {t.modal.quantity}
                 </label>
-                <div className="flex items-center border border-[#DDD7C8] rounded-md bg-[#F7F4EC]/70 overflow-hidden h-10">
+                <div className="flex items-center border border-[#DDD7C8] rounded-md bg-[#F7F4EC]/70 overflow-hidden h-11">
                   <button
                     type="button"
                     onClick={() => setQty((prev) => Math.max(1, prev - 1))}
                     aria-label="Decrease quantity"
-                    className="px-2.5 h-full hover:bg-[#EFECE2] text-[#161917] transition-colors"
+                    className="px-3 h-full hover:bg-[#EFECE2] text-[#161917] transition-colors"
                   >
                     <Minus className="w-3.5 h-3.5" />
                   </button>
@@ -398,7 +358,7 @@ export function ProductModal({
                     type="button"
                     onClick={() => setQty((prev) => prev + 1)}
                     aria-label="Increase quantity"
-                    className="px-2.5 h-full hover:bg-[#EFECE2] text-[#161917] transition-colors"
+                    className="px-3 h-full hover:bg-[#EFECE2] text-[#161917] transition-colors"
                   >
                     <Plus className="w-3.5 h-3.5" />
                   </button>
@@ -416,7 +376,7 @@ export function ProductModal({
                   id="modal-unit-select"
                   value={unit}
                   onChange={(e) => setUnit(e.target.value as UnitOption)}
-                  className="w-full h-10 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-3 text-sm font-medium text-[#161917] focus:outline-none focus:border-[#1B4332]"
+                  className="w-full h-11 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-3 text-sm font-medium text-[#161917] focus:outline-none focus:border-[#1B4332]"
                 >
                   {STANDARD_UNITS.map((u) => (
                     <option key={u} value={u}>
@@ -430,14 +390,14 @@ export function ProductModal({
             <button
               type="submit"
               data-testid={isOutOfStock ? 'modal-request-stock-btn' : 'modal-add-to-quote-btn'}
-              className={`cursor-hammer w-full h-11 text-white font-semibold text-sm rounded-md transition-colors inline-flex items-center justify-center gap-2 ${
+              className={`cursor-hammer w-full min-h-[44px] h-11 text-white font-semibold text-sm rounded-md transition-colors inline-flex items-center justify-center gap-2 ${
                 isOutOfStock
                   ? 'bg-[#1B4332] hover:bg-[#122D21]'
                   : 'bg-[#C1292E] hover:bg-[#9E1E22]'
               }`}
             >
               {isOutOfStock && <BellPlus className="w-4 h-4 shrink-0" aria-hidden="true" />}
-              <span>{isOutOfStock ? t.catalog.requestStock : t.modal.addToQuoteList}</span>
+              <span>{isOutOfStock ? t.catalog.requestStock : t.modal.requestPriceBtn}</span>
             </button>
           </form>
 

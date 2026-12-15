@@ -14,7 +14,6 @@ import {
   generateInquiryRef,
   getCategoryCounts,
   upsertQuoteEntry,
-  type CustomerMode,
   type QuoteEntry,
   type StockAvailabilityFilter,
 } from './utils/catalogLogic';
@@ -23,13 +22,14 @@ import { fetchLiveCatalog, type CatalogSyncStatus } from './utils/sheetSync';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { SearchFilterBar } from './components/SearchFilterBar';
-import { ClientPlaques } from './components/ClientPlaques';
 import { CatalogSection } from './components/CatalogSection';
-import { ProductModal } from './components/ProductModal';
+import { ClientPlaques } from './components/ClientPlaques';
 import { TradeSection } from './components/TradeSection';
+import { Footer } from './components/Footer';
+import { FloatingActions } from './components/FloatingActions';
+import { ProductModal } from './components/ProductModal';
 import { QuoteDrawer } from './components/QuoteDrawer';
 import { InquirySheetModal } from './components/InquirySheetModal';
-import { Footer } from './components/Footer';
 
 const QUOTE_STORAGE_KEY = 'janata_hardware_quote_list_v2';
 const LANG_STORAGE_KEY = 'janata_hardware_lang_v1';
@@ -72,7 +72,6 @@ export default function App() {
   const [catalogItems, setCatalogItems] = useState<CatalogItem[]>(CATALOG_ITEMS);
   const [syncStatus, setSyncStatus] = useState<CatalogSyncStatus>('syncing');
   const [language, setLanguage] = useState<Language>(() => loadSavedLanguage());
-  const [customerMode, setCustomerMode] = useState<CustomerMode>('retail');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<CategoryName | 'All'>('All');
   const [selectedBrand, setSelectedBrand] = useState<BrandFilter>('All Brands');
@@ -133,22 +132,6 @@ export default function App() {
     [],
   );
 
-  const handleOpenItemDetails = useCallback(
-    (item: CatalogItem) => {
-      const parentGroup = groupedCatalog.find((g) =>
-        g.variants.some((v) => v.itemId === item.id),
-      );
-      if (parentGroup) {
-        const matchedVariant = parentGroup.variants.find((v) => v.itemId === item.id);
-        setActiveModalState({
-          group: parentGroup,
-          initialVariantId: matchedVariant?.id,
-        });
-      }
-    },
-    [groupedCatalog],
-  );
-
   const showToast = useCallback((text: string) => {
     const id = Date.now() + Math.floor(Math.random() * 1000);
     setToasts((prev) => [...prev.slice(-2), { id, text }]);
@@ -166,12 +149,16 @@ export default function App() {
       if (notifyOnComplete) {
         showToast(
           result.source === 'live'
-            ? 'Live stock catalogue refreshed'
-            : 'Live sheet unreachable — showing offline catalogue',
+            ? language === 'bn'
+              ? 'লাইভ স্টক ক্যাটালগ রিফ্রেশ হয়েছে'
+              : 'Live stock catalogue refreshed'
+            : language === 'bn'
+              ? 'লাইভ শিট পাওয়া যায়নি — অফলাইন ক্যাটালগ দেখানো হচ্ছে'
+              : 'Live sheet unreachable — showing offline catalogue',
         );
       }
     },
-    [showToast],
+    [showToast, language],
   );
 
   useEffect(() => {
@@ -202,8 +189,6 @@ export default function App() {
     }
     document.documentElement.lang = language;
   }, [language]);
-
-
 
   const copyToClipboard = useCallback(
     (text: string, successMessage: string) => {
@@ -246,19 +231,6 @@ export default function App() {
     showToast(lang === 'bn' ? 'বাংলা ভাষায় পরিবর্তিত হয়েছে' : 'Switched interface to English');
   };
 
-  const handleModeChange = (mode: CustomerMode) => {
-    setCustomerMode(mode);
-    showToast(
-      mode === 'trade'
-        ? language === 'bn'
-          ? 'ট্রেড / কন্ট্রাক্টর মোড চালু হয়েছে'
-          : 'Switched to Trade / Contractor mode'
-        : language === 'bn'
-          ? 'খুচরা ক্রেতা মোড চালু হয়েছে'
-          : 'Switched to Retail mode',
-    );
-  };
-
   const handleAddToQuote = (
     item: CatalogItem,
     qty: number,
@@ -272,14 +244,12 @@ export default function App() {
     const resolvedMaterial = variant?.material ?? item.material;
     const resolvedColour = variant?.colour ?? item.colour;
     const resolvedSlNo = variant?.slNo ?? item.itemCode;
-    const resolvedPrice = variant ? variant.price : (item.price ?? null);
 
     setQuoteEntries((prev) =>
       upsertQuoteEntry(prev, item.id, qty, unit, sizeSpec, isOutOfStock, {
         material: resolvedMaterial,
         colour: resolvedColour,
         slNo: resolvedSlNo,
-        unitPrice: resolvedPrice,
       }),
     );
 
@@ -298,7 +268,11 @@ export default function App() {
       setQuoteDrawerOpen(true);
       return;
     }
-    showToast(`Added ${item.name}${variantTag}${specTag} (${qty} ${unit}) to Quote List`);
+    showToast(
+      language === 'bn'
+        ? `${item.name}${variantTag}${specTag} (${qty} ${unit}) কোটেশন লিস্টে যুক্ত হয়েছে`
+        : `Added ${item.name}${variantTag}${specTag} (${qty} ${unit}) to Quote List`,
+    );
   };
 
   const handleAddMultipleToQuote = (
@@ -319,13 +293,16 @@ export default function App() {
               material: entry.item.material,
               colour: entry.item.colour,
               slNo: entry.item.itemCode,
-              unitPrice: entry.item.price ?? null,
             },
           ),
         prev,
       ),
     );
-    showToast(`Added ${label} to Quote List`);
+    showToast(
+      language === 'bn'
+        ? `${label} কোটেশন লিস্টে যুক্ত হয়েছে`
+        : `Added ${label} to Quote List`,
+    );
     setQuoteDrawerOpen(true);
   };
 
@@ -380,29 +357,28 @@ export default function App() {
         language={language}
         onLanguageChange={handleLanguageChange}
         t={t}
-        customerMode={customerMode}
-        onModeChange={handleModeChange}
         quoteCount={quoteEntries.length}
         onOpenQuote={() => setQuoteDrawerOpen(true)}
       />
 
       <main className="flex-1 no-print">
-        <Hero t={t} customerMode={customerMode} />
+        {/* 1. Deep Forest Green Hero with FIND HARDWARE Search Bar completely inside */}
+        <Hero t={t}>
+          <SearchFilterBar
+            t={t}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            selectedCategory={selectedCategory}
+            onCategoryChange={setSelectedCategory}
+            categories={categoriesWithCounts}
+            onShowResults={scrollToCatalog}
+          />
+        </Hero>
 
-        <SearchFilterBar
-          t={t}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          selectedCategory={selectedCategory}
-          onCategoryChange={setSelectedCategory}
-          categories={categoriesWithCounts}
-          onShowResults={scrollToCatalog}
-        />
-
-        <ClientPlaques t={t} />
-
+        {/* 2. Warm Cream Stock Catalogue (integrated Brands We Stock + 6/9 Browse More) */}
         <CatalogSection
           t={t}
+          language={language}
           allItems={catalogItems}
           categories={categoriesWithCounts}
           filteredGroups={filteredGroups}
@@ -414,23 +390,34 @@ export default function App() {
           onSelectAvailability={setAvailabilityFilter}
           searchQuery={searchQuery}
           onClearFilters={handleClearFilters}
-          customerMode={customerMode}
           syncStatus={syncStatus}
           onRefreshCatalog={() => syncLiveCatalog(true)}
           onOpenDetails={handleOpenGroupDetails}
-          onOpenItemDetails={handleOpenItemDetails}
           onAddToQuote={handleAddToQuote}
         />
 
+        {/* 3. Warm Cream Organisations We Have Supplied (below Catalogue, above Trade) */}
+        <ClientPlaques t={t} />
+
+        {/* 4. Dark Obsidian Trade & Contractor Section (Bundles + Trade Enquiries) */}
         <TradeSection
           t={t}
+          language={language}
           catalogItems={catalogItems}
           onAddMultipleToQuote={handleAddMultipleToQuote}
           onNotify={showToast}
         />
       </main>
 
+      {/* 5. Deep Forest Green Visit Shop & Footer with Map */}
       <Footer t={t} language={language} />
+
+      {/* 6. Responsive Floating WhatsApp (Desktop) / Sticky Bottom Bar (Mobile) */}
+      <FloatingActions
+        t={t}
+        quoteCount={quoteEntries.length}
+        onOpenQuote={() => setQuoteDrawerOpen(true)}
+      />
 
       <ProductModal
         t={t}
@@ -448,7 +435,6 @@ export default function App() {
         onClose={() => setQuoteDrawerOpen(false)}
         entries={quoteEntries}
         referenceNumber={referenceNumber}
-        customerMode={customerMode}
         customerName={customerName}
         onCustomerNameChange={setCustomerName}
         projectRef={projectRef}
@@ -480,10 +466,10 @@ export default function App() {
         notes={quoteNotes}
       />
 
-      {/* Toast Notifications (strict z-[60], bottom-left so right-side Quote Drawer actions are never covered) */}
+      {/* Toast Notifications (clears mobile sticky bar cleanly, bottom-left on desktop) */}
       <div
         aria-live="polite"
-        className="no-print fixed bottom-5 left-4 right-4 sm:right-auto sm:left-5 z-[60] pointer-events-none flex flex-col gap-2 sm:max-w-sm"
+        className="no-print fixed bottom-20 md:bottom-6 left-4 right-4 sm:right-auto sm:left-5 z-[60] pointer-events-none flex flex-col gap-2 sm:max-w-sm"
       >
         {toasts.slice(-2).map((toast) => (
           <div

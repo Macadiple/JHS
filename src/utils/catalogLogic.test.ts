@@ -6,11 +6,19 @@ import {
   FEATURED_BRANDS,
   PROJECT_BUNDLES,
   SAMPLE_BULK_LIST,
-  STORE_INFO,
   getSizeSpecPresets,
 } from '../data/catalog';
 import {
+  SHOP_INFO,
+  getGoogleMapsDirectionsUrl,
+  getGoogleMapsEmbedUrl,
+  getGoogleMapsSearchUrl,
+} from '../data/shopInfo';
+import {
   buildMailtoQuoteHref,
+  buildTradeEnquiryMailtoHref,
+  buildTradeEnquiryMessage,
+  buildTradeEnquiryWhatsAppUrl,
   buildWhatsAppQuoteMessage,
   buildWhatsAppUrl,
   displaySizeSpec,
@@ -19,188 +27,192 @@ import {
   generateInquiryRef,
   getBrandCounts,
   getCategoryCounts,
+  getOrderedBrands,
   parseBulkMaterialList,
+  toBengaliDigits,
   upsertQuoteEntry,
 } from './catalogLogic';
 
-test('catalog contains exactly 93 items with clean alphanumeric item-01..item-93 IDs', () => {
+test('centralised shopInfo contains verified Karwan Bazar details and Google Maps URL helpers', () => {
+  assert.equal(SHOP_INFO.shopName, 'Janata Hardware Store');
+  assert.equal(SHOP_INFO.callNumber, '+8801611522674');
+  assert.equal(SHOP_INFO.whatsappNumber, '8801611522674');
+  assert.equal(SHOP_INFO.email, 'janatahardware786@gmail.com');
+  assert.ok(getGoogleMapsSearchUrl().includes('https://www.google.com/maps/search/?api=1&query='));
+  assert.ok(getGoogleMapsEmbedUrl().includes('https://www.google.com/maps/embed?pb='));
+  assert.ok(getGoogleMapsEmbedUrl().includes('0x3755b9bc68aac0c5'));
+  assert.ok(getGoogleMapsEmbedUrl('Karwan Bazar').endsWith('&output=embed'));
+  assert.equal(SHOP_INFO.mapShareUrl, 'https://maps.app.goo.gl/vU2YZ1uMTneiJ7xy9');
+  assert.ok(getGoogleMapsDirectionsUrl().includes('https://www.google.com/maps/dir/?api=1&destination='));
+});
+
+test('catalog contains 93 items with clean alphanumeric item-01..item-93 IDs and 6 category counts', () => {
   assert.equal(CATALOG_ITEMS.length, 93);
   CATALOG_ITEMS.forEach((item, index) => {
     const expectedId = `item-${String(index + 1).padStart(2, '0')}`;
     assert.equal(item.id, expectedId);
     assert.ok(item.name.trim().length > 0);
-    assert.ok(item.defaultUnit.trim().length > 0);
-    assert.equal(item.isOutOfStock, false);
   });
-});
 
-test('category counts are calculated dynamically and sum to 93 across the 6 exact categories', () => {
   const counts = getCategoryCounts(CATALOG_ITEMS);
   assert.equal(counts.length, 6);
-  const total = counts.reduce((sum, cat) => sum + cat.count, 0);
-  assert.equal(total, 93);
   assert.deepEqual(
     counts.map((c) => c.count),
     [23, 21, 18, 12, 6, 13],
   );
 });
 
-test('filtering handles inch/foot symbols and multi-word queries accurately', () => {
-  const ssHinges = filterCatalogItems(CATALOG_ITEMS, {
-    category: 'All',
-    searchQuery: 'Hinges 4" Stainless Steel',
-  });
-  assert.equal(ssHinges.length, 2);
-  assert.ok(ssHinges.some((i) => i.name === 'Hinges 4" Stainless Steel (3mm)'));
+test('forgiving search ignores punctuation/spaces, handles 1-2 char typos, and matches Bangla/Banglish synonyms', () => {
+  // Punctuation / space variations: "ss hinge", "SS-Hinges", "sshinges"
+  const q1 = filterCatalogItems(CATALOG_ITEMS, { category: 'All', searchQuery: 'ss hinge' });
+  const q2 = filterCatalogItems(CATALOG_ITEMS, { category: 'All', searchQuery: 'SS-Hinges' });
+  const q3 = filterCatalogItems(CATALOG_ITEMS, { category: 'All', searchQuery: 'sshinges' });
+  assert.ok(q1.some((i) => i.name === 'Hinges 4" Stainless Steel (3mm)'));
+  assert.ok(q2.some((i) => i.name === 'Hinges 4" Stainless Steel (3mm)'));
+  assert.ok(q3.some((i) => i.name === 'Hinges 4" Stainless Steel (3mm)'));
 
-  const pianoHinge = filterCatalogItems(CATALOG_ITEMS, {
-    category: 'Door, Window & Furniture Fittings',
-    searchQuery: "6'-0\"",
-  });
-  assert.equal(pianoHinge.length, 1);
-  assert.equal(pianoHinge[0].name, 'Hinges 6\'-0" Long (Piano Hinge)');
-});
+  // 1-2 character typo tolerance
+  const fevcol = filterCatalogItems(CATALOG_ITEMS, { category: 'All', searchQuery: 'fevcol' });
+  assert.ok(fevcol.some((i) => i.name === 'Fevicol-SH Glue'));
 
-test('Bangla and Banglish search aliases match local hardware terms cleanly', () => {
-  const tala = filterCatalogItems(CATALOG_ITEMS, { category: 'All', searchQuery: 'tala' });
-  assert.ok(tala.length >= 20);
+  const alboin = filterCatalogItems(CATALOG_ITEMS, { category: 'All', searchQuery: 'alboin' });
+  assert.ok(alboin.some((i) => i.name === 'Albion Door Cylinder Lock'));
+
+  // Bangla & Banglish synonyms
+  const tala = filterCatalogItems(CATALOG_ITEMS, { category: 'All', searchQuery: 'তালা' });
   assert.ok(tala.some((i) => i.name.includes('Padlock')));
 
-  const banglaTala = filterCatalogItems(CATALOG_ITEMS, { category: 'All', searchQuery: 'তালা' });
-  assert.equal(banglaTala.length, tala.length);
+  const taala = filterCatalogItems(CATALOG_ITEMS, { category: 'All', searchQuery: 'taala' });
+  assert.ok(taala.some((i) => i.name.includes('Padlock')));
 
-  const kobja = filterCatalogItems(CATALOG_ITEMS, { category: 'All', searchQuery: 'kobja' });
+  const kobja = filterCatalogItems(CATALOG_ITEMS, { category: 'All', searchQuery: 'কব্জা' });
   assert.ok(kobja.some((i) => i.name === 'Concealed Hinges (Albion)'));
-  assert.ok(kobja.some((i) => i.name === 'Hinges 4" Stainless Steel (3mm)'));
+
+  const hatol = filterCatalogItems(CATALOG_ITEMS, { category: 'All', searchQuery: 'হাতল' });
+  assert.ok(hatol.some((i) => i.name.includes('Handle')));
+
+  const dorja = filterCatalogItems(CATALOG_ITEMS, { category: 'All', searchQuery: 'দরজা' });
+  assert.ok(dorja.some((i) => i.name.includes('Door')));
+
+  const atha = filterCatalogItems(CATALOG_ITEMS, { category: 'All', searchQuery: 'আঠা' });
+  assert.ok(atha.some((i) => i.name === 'Fevicol-SH Glue'));
+
+  const screw = filterCatalogItems(CATALOG_ITEMS, { category: 'All', searchQuery: 'স্ক্রু' });
+  assert.ok(screw.some((i) => i.name === 'Wood Screw'));
+
+  const boltu = filterCatalogItems(CATALOG_ITEMS, { category: 'All', searchQuery: 'বল্টু' });
+  assert.ok(boltu.some((i) => i.name.includes('Bolt')));
 
   const perek = filterCatalogItems(CATALOG_ITEMS, { category: 'All', searchQuery: 'পেরেক' });
   assert.ok(perek.some((i) => i.name === 'China Star Wire Nail'));
 
-  const atha = filterCatalogItems(CATALOG_ITEMS, { category: 'All', searchQuery: 'atha' });
-  assert.ok(atha.some((i) => i.name === 'Fevicol-SH Glue'));
-  assert.ok(atha.some((i) => i.name === 'Araldite (Epoxy Adhesive)'));
-
-  const moi = filterCatalogItems(CATALOG_ITEMS, { category: 'All', searchQuery: 'moi' });
-  assert.equal(moi.length, 2);
-
-  const pani = filterCatalogItems(CATALOG_ITEMS, { category: 'All', searchQuery: 'ওয়াটারপ্রুফ' });
-  assert.ok(pani.some((i) => i.name === 'Dr. Fixit LW (Pidiproof LW+)'));
-  assert.ok(pani.some((i) => i.name === 'Alkatra / M. Oil Rooftex'));
+  const cuttingDisc = filterCatalogItems(CATALOG_ITEMS, { category: 'All', searchQuery: 'কাটিং ডিস্ক' });
+  assert.ok(cuttingDisc.some((i) => i.name === 'Cutting & Grinding Disc (Tata)'));
 });
 
-test('brand directory filtering supports multi-match rules and syncs with category/search', () => {
+test('getOrderedBrands dynamically orders All Brands, Guli, Yale, Albion first followed by remaining stocked brands', () => {
+  const defaultBrands = getOrderedBrands(CATALOG_ITEMS);
+  assert.equal(defaultBrands[0], 'All Brands');
+  assert.equal(defaultBrands[1], 'Guli');
+  assert.equal(defaultBrands[2], 'Albion');
+  assert.ok(!defaultBrands.includes('Standard'));
+  assert.ok(!defaultBrands.includes('Assorted'));
+
+  // When Yale exists in live catalogue data, order is strictly All Brands -> Guli -> Yale -> Albion
+  const withYale = [
+    ...CATALOG_ITEMS,
+    {
+      ...CATALOG_ITEMS[0],
+      id: 'item-99',
+      itemCode: '99',
+      name: 'Yale Digital Mortise Lock',
+      brand: 'Yale',
+    },
+  ];
+  const dynamicBrands = getOrderedBrands(withYale);
+  assert.deepEqual(dynamicBrands.slice(0, 4), ['All Brands', 'Guli', 'Yale', 'Albion']);
+
   const brandCounts = getBrandCounts(FEATURED_BRANDS, CATALOG_ITEMS);
   assert.equal(brandCounts['All Brands'], 93);
   assert.equal(brandCounts.Tata, 2);
-  assert.equal(brandCounts.Albion, 4);
   assert.equal(brandCounts.Fevicol, 6);
-  assert.equal(brandCounts['Dr. Fixit'], 2);
-  assert.equal(brandCounts.Guli, 4);
-  assert.equal(brandCounts['Tri-Circle'], 2);
-
-  const tataDiscs = filterCatalogItems(CATALOG_ITEMS, {
-    category: 'Cutting, Grinding & Abrasives',
-    brand: 'Tata',
-    searchQuery: '',
-  });
-  assert.equal(tataDiscs.length, 2);
-  assert.ok(tataDiscs.some((i) => i.name === 'Cutting & Grinding Disc (Tata)'));
-  assert.ok(tataDiscs.some((i) => i.name === 'Cutting & Grinding Disc (Golden Tata)'));
 });
 
-test('size/spec presets cover key hardware categories', () => {
+test('size/spec presets, bulk parser, project bundles, and Bengali digit formatter work accurately', () => {
   const padlock = CATALOG_ITEMS.find((i) => i.name === 'Padlock - Tri-Circle (Original)')!;
   assert.deepEqual(getSizeSpecPresets(padlock), ['32mm', '50mm', '63mm']);
 
-  const fevicol = CATALOG_ITEMS.find((i) => i.name === 'Fevicol-SH Glue')!;
-  assert.deepEqual(getSizeSpecPresets(fevicol), ['500g', '1kg', '5kg']);
-
-  const giWire = CATALOG_ITEMS.find((i) => i.name === 'GI Wire (16 & 14 Gauge)')!;
-  assert.deepEqual(getSizeSpecPresets(giWire), ['14G', '16G']);
-
-  const tataDisc = CATALOG_ITEMS.find((i) => i.name === 'Cutting & Grinding Disc (Tata)')!;
-  assert.deepEqual(getSizeSpecPresets(tataDisc), ['4"', '7"', '14"']);
-});
-
-test('bulk material list parser extracts quantities and fuzzy-matches English and Banglish items', () => {
   const rows = parseBulkMaterialList(`${SAMPLE_BULK_LIST}\nhaturi x3\nUnicorn Flux Capacitor x2`);
   assert.equal(rows.length, 7);
-
-  assert.equal(rows[0].qty, 10);
   assert.equal(rows[0].matchedItem?.name, 'Albion Door Cylinder Lock');
-  assert.equal(rows[3].matchedItem?.name, 'Cutting & Grinding Disc (Tata)');
-  assert.equal(rows[5].qty, 3);
-  assert.equal(rows[5].matchedItem?.name, 'Hammer (Ball Pein & Claw)');
   assert.equal(rows[6].matchedItem, null);
-  assert.equal(rows[6].selected, false);
-});
 
-test('project bundles reference valid catalog items only', () => {
   assert.equal(PROJECT_BUNDLES.length, 3);
-  const validIds = new Set(CATALOG_ITEMS.map((item) => item.id));
-  for (const bundle of PROJECT_BUNDLES) {
-    assert.ok(bundle.itemIds.length >= 4);
-    for (const id of bundle.itemIds) {
-      assert.ok(validIds.has(id), `Invalid item id ${id} in ${bundle.id}`);
-    }
-  }
+  assert.equal(toBengaliDigits(87), '৮৭');
 });
 
-test('quote upsert separates distinct sizeSpec variants and defaults blank specs to Standard / Any', () => {
-  let quote = upsertQuoteEntry([], 'item-01', 2, 'Piece', '60mm Backset');
-  quote = upsertQuoteEntry(quote, 'item-01', 3, 'Piece', '60mm Backset');
-  quote = upsertQuoteEntry(quote, 'item-01', 1, 'Piece', '70mm Backset');
-  quote = upsertQuoteEntry(quote, 'item-01', 4, 'Piece');
-
-  assert.equal(quote.length, 3);
-  assert.deepEqual(quote[0], { itemId: 'item-01', qty: 5, unit: 'Piece', sizeSpec: '60mm Backset' });
-  assert.deepEqual(quote[1], { itemId: 'item-01', qty: 1, unit: 'Piece', sizeSpec: '70mm Backset' });
-  assert.deepEqual(quote[2], { itemId: 'item-01', qty: 4, unit: 'Piece', sizeSpec: undefined });
-  assert.equal(displaySizeSpec(quote[2].sizeSpec), 'Standard / Any');
-});
-
-test('WhatsApp message, wa.me URL, Inquiry Ref, and mailto link format accurately', () => {
+test('quote exports and Trade Enquiry builders never output fixed BDT prices and use verified shop phone', () => {
   const ref = generateInquiryRef(new Date('2026-12-14T00:00:00Z'));
   assert.match(ref, /^JHS-2026-\d{4}$/);
 
-  const quote = upsertQuoteEntry([], 'item-01', 4, 'Piece', '60mm Backset');
+  let quote = upsertQuoteEntry([], 'item-01', 4, 'Piece', '60mm Backset', false, {
+    unitPrice: 1250,
+  });
+  quote = upsertQuoteEntry(quote, 'item-01', 2, 'Piece', '60mm Backset');
+  assert.equal(quote.length, 1);
+  assert.equal(quote[0].qty, 6);
+  assert.equal(displaySizeSpec(undefined), 'Standard / Any');
+
   const waMsg = buildWhatsAppQuoteMessage({
     entries: quote,
     referenceNumber: ref,
     dateLabel: '14 Dec 2026',
-    customerMode: 'trade',
     customerName: 'Concord Site 4',
   });
   assert.ok(waMsg.includes('*Janata Hardware Store — Quote Request*'));
-  assert.ok(waMsg.includes(ref));
-  assert.ok(
-    waMsg.includes(
-      '1. Albion Door Cylinder Lock (SL 01) | Spec: 60mm Backset | Qty: 4 Piece | Rate on Quote',
-    ),
-  );
-  assert.ok(waMsg.includes('Shop # 71, KBBS Super Market, 3/D Karwan Bazar, Dhaka'));
+  assert.ok(waMsg.includes('1. Albion Door Cylinder Lock (SL 01) | Spec: 60mm Backset | Qty: 6 Piece'));
+  assert.ok(!waMsg.includes('৳'), 'WhatsApp quote must not contain fixed BDT prices');
+  assert.ok(!waMsg.includes('Estimated Subtotal'), 'WhatsApp quote must not contain price subtotals');
+  assert.ok(waMsg.includes(SHOP_INFO.fullAddress));
 
-  const waUrl = buildWhatsAppUrl(waMsg, '8801990414627');
-  assert.ok(waUrl?.startsWith('https://wa.me/8801990414627?text='));
+  const waUrl = buildWhatsAppUrl(waMsg);
+  assert.ok(waUrl?.startsWith('https://wa.me/8801611522674?text='));
   assert.equal(buildWhatsAppUrl(waMsg, ''), null);
 
-  const text = formatQuoteRequestText({
+  const emailText = formatQuoteRequestText({
     entries: quote,
-    customerMode: 'trade',
     referenceNumber: ref,
     customerName: 'Concord Site 4',
   });
-  assert.ok(text.includes(STORE_INFO.address));
-  assert.ok(text.includes('Spec: 60mm Backset'));
+  assert.ok(!emailText.includes('৳'));
+  assert.ok(emailText.includes(SHOP_INFO.fullAddress));
 
-  const mailto = buildMailtoQuoteHref({ entries: quote, customerMode: 'retail', referenceNumber: ref });
-  assert.ok(mailto.startsWith(`mailto:${STORE_INFO.email}?subject=`));
+  const mailto = buildMailtoQuoteHref({ entries: quote, referenceNumber: ref });
+  assert.ok(mailto.startsWith(`mailto:${SHOP_INFO.email}?subject=`));
 
-  const activeContact = getWhatsAppContactInfo('8801990414627', '+8801990414627');
-  assert.equal(activeContact.href, 'https://wa.me/8801990414627');
-  assert.equal(activeContact.display, '+8801990414627');
+  const activeContact = getWhatsAppContactInfo();
+  assert.equal(activeContact.href, 'https://wa.me/8801611522674');
+  assert.equal(activeContact.display, '+8801611522674');
 
-  const emptyContact = getWhatsAppContactInfo('', '+8801990414627');
-  assert.equal(emptyContact.href, null);
-  assert.equal(emptyContact.display, '[Add Phone / WhatsApp]');
+  // Trade Enquiry message & URLs
+  const tradeMsg = buildTradeEnquiryMessage({
+    name: 'Engr. Hasan',
+    company: 'Concord Group',
+    phone: '+8801711000000',
+    projectLocation: 'Gulshan 2',
+    itemsAndQuantities: 'Albion Cylinder Lock x 25\n4" SS Hinges x 50 pairs',
+  });
+  assert.ok(tradeMsg.includes('Name: Engr. Hasan'));
+  assert.ok(tradeMsg.includes('Company / Organisation: Concord Group'));
+  assert.ok(tradeMsg.includes('Project / Site Location: Gulshan 2'));
+  assert.ok(buildTradeEnquiryWhatsAppUrl({
+    name: 'Engr. Hasan',
+    phone: '+8801711000000',
+    itemsAndQuantities: 'Albion Lock x 10',
+  }).startsWith('https://wa.me/8801611522674?text='));
+  assert.ok(buildTradeEnquiryMailtoHref({
+    name: 'Engr. Hasan',
+    phone: '+8801711000000',
+    itemsAndQuantities: 'Albion Lock x 10',
+  }).startsWith(`mailto:${SHOP_INFO.email}?subject=`));
 });

@@ -47,11 +47,16 @@ export interface CatalogItem {
   stockStatus: StockStatus;
   isOutOfStock: boolean;
   note?: string;
+  /** Optional local static product image path under /products/ (public/products/) */
+  image?: string;
   imageUrl?: string;
+  /** Optional search keywords (English, Bangla, Banglish, abbreviations) */
+  keywords?: string[];
   parentProduct?: string;
   material?: string;
   colour?: string;
   colourOptions?: string[];
+  /** Internal reference only — never render fixed prices in customer-facing UI */
   price?: number | null;
   currentStock?: number | null;
   reorderLevel?: number | null;
@@ -73,7 +78,9 @@ export interface ProductVariant {
   currentStock: number | null;
   stockStatus: StockStatus;
   isOutOfStock: boolean;
+  image?: string;
   imageUrl?: string;
+  keywords?: string[];
   note?: string;
 }
 
@@ -84,7 +91,9 @@ export interface GroupedCatalogProduct {
   category: CategoryName;
   defaultUnit: UnitOption;
   note?: string;
+  image?: string;
   imageUrl?: string;
+  keywords?: string[];
   variants: ProductVariant[];
   hasMultipleMaterials: boolean;
   hasMultipleColours: boolean;
@@ -95,6 +104,7 @@ export interface CategoryDefinition {
   shortLabel: string;
   code: string;
   description: string;
+  keywords: string[];
 }
 
 export interface ProjectBundle {
@@ -118,13 +128,16 @@ export interface VerifiedClient {
 
 export { STORE_INFO };
 
+export const PRIORITY_BRANDS = ['Guli', 'Yale', 'Albion'] as const;
+
 export const FEATURED_BRANDS = [
   'All Brands',
+  'Guli',
+  'Yale',
   'Albion',
   'Fevicol',
   'Dr. Fixit',
   'Tata',
-  'Guli',
   'Tri-Circle',
   'Araldite',
   'WD-40',
@@ -132,7 +145,7 @@ export const FEATURED_BRANDS = [
   'Rasa',
 ] as const;
 
-export type BrandFilter = (typeof FEATURED_BRANDS)[number];
+export type BrandFilter = string;
 
 export const VERIFIED_CLIENTS: VerifiedClient[] = [
   {
@@ -180,6 +193,7 @@ export const CATEGORIES: CategoryDefinition[] = [
     code: '01',
     description:
       'Cylinder locks, lever sets, handle locks, dead bolts, rim night locks, glass locks, and padlocks from Albion, Guli, Sigma, Rasa, and Tri-Circle.',
+    keywords: ['tala', 'taala', 'তালা', 'lock', 'padlock', 'dorja', 'দরজা', 'hatol', 'হাতল', 'bolt', 'বল্টু', 'latch', 'security'],
   },
   {
     name: 'Door, Window & Furniture Fittings',
@@ -187,6 +201,7 @@ export const CATEGORIES: CategoryDefinition[] = [
     code: '02',
     description:
       'Stainless steel and brass hinges, Albion & Uberarch concealed hinges, door closers, tower bolts, magnetic holders, drawer slides, and crystal handles.',
+    keywords: ['kobja', 'kabja', 'কব্জা', 'hinge', 'ss hinge', 'ss hinges', 'hatol', 'হাতল', 'handle', 'dorja', 'দরজা', 'chitkini', 'ছিটকিনি', 'boltu', 'বল্টু', 'tower bolt', 'channel', 'drawer'],
   },
   {
     name: 'Adhesives, Sealants, Waterproofing & Finishes',
@@ -194,6 +209,7 @@ export const CATEGORIES: CategoryDefinition[] = [
     code: '03',
     description:
       'Fevicol wood and synthetic adhesives, Dr. Fixit waterproofing compounds, Araldite epoxy, PU foam, silicone sealants, furniture polishes, and WD-40.',
+    keywords: ['atha', 'আঠা', 'glue', 'gum', 'adhesive', 'fevicol', 'dr fixit', 'waterproof', 'ওয়াটারপ্রুফ', 'sealant', 'silicone', 'putty', 'polish', 'wd40'],
   },
   {
     name: 'Cutting, Grinding & Abrasives',
@@ -201,6 +217,7 @@ export const CATEGORIES: CategoryDefinition[] = [
     code: '04',
     description:
       'Tata, Golden Tata, Gold Elephant, Star, and Crocodile cutting & grinding discs, 4" flap and foam discs, wire brushes, sharpening stones, and sandpaper.',
+    keywords: ['cutting disc', 'কাটিং ডিস্ক', 'ডিস্ক', 'disc', 'disk', 'grinding', 'flap', 'sandpaper', 'brush', 'abrasive', 'chaka'],
   },
   {
     name: 'Nails, Screws & Wire',
@@ -208,6 +225,7 @@ export const CATEGORIES: CategoryDefinition[] = [
     code: '05',
     description:
       'China Star wire nails, concrete wire nails, roofing nails and screws, wood screws, and 16 & 14 gauge GI binding wire.',
+    keywords: ['perek', 'পেরেক', 'nail', 'screw', 'স্ক্রু', 'tar', 'তার', 'gi wire', 'binding wire', 'boltu', 'বল্টু'],
   },
   {
     name: 'Hand Tools, Welding, Ladders & Plumbing/Misc',
@@ -215,6 +233,7 @@ export const CATEGORIES: CategoryDefinition[] = [
     code: '06',
     description:
       'Wire & bolt cutters, clamp vices, hammers, aluminium & stainless steel ladders, measuring tapes, welding holders, shovels, and adjustable wrenches.',
+    keywords: ['haturi', 'হাতুড়ি', 'hammer', 'moi', 'মই', 'ladder', 'wrench', 'clamp', 'welding', 'tape', 'shovel', 'cutter'],
   },
 ];
 
@@ -222,7 +241,7 @@ export const QUICK_SEARCH_CHIPS = [
   { label: 'Albion Locks', query: 'Albion' },
   { label: 'Fevicol', query: 'Fevicol' },
   { label: 'Tata Discs', query: 'Tata' },
-  { label: 'SS Hinges', query: 'Stainless Steel' },
+  { label: 'SS Hinges', query: 'SS Hinges' },
   { label: 'Dr. Fixit', query: 'Dr. Fixit' },
 ] as const;
 

@@ -1,5 +1,5 @@
 import { Clock, Mail, MapPin, Phone } from 'lucide-react';
-import { getWhatsAppContactInfo, SHOP_WHATSAPP_NUMBER, STORE_INFO } from '../config/store';
+import { SHOP_INFO, getGoogleMapsEmbedUrl } from '../data/shopInfo';
 import type { Language, Translations } from '../data/translations';
 import { JHLogo } from './JHLogo';
 
@@ -9,137 +9,138 @@ interface FooterProps {
 }
 
 export function Footer({ t, language }: FooterProps) {
-  const whatsAppContact = getWhatsAppContactInfo(SHOP_WHATSAPP_NUMBER);
-  const openDaysText = language === 'bn' ? STORE_INFO.openDaysBn : STORE_INFO.openDaysEn;
-  const hoursText = language === 'bn' ? STORE_INFO.hoursBn : STORE_INFO.hoursEn;
-  const closedDayText = language === 'bn' ? STORE_INFO.closedDayBn : STORE_INFO.closedDayEn;
-  const closedLabelText =
-    language === 'bn' ? STORE_INFO.closedLabelBn : STORE_INFO.closedLabelEn;
-  const addressText = language === 'bn' ? STORE_INFO.addressBn : STORE_INFO.address;
+  const shopName = language === 'bn' ? SHOP_INFO.shopNameBn : SHOP_INFO.shopName;
+  const fullAddress = language === 'bn' ? SHOP_INFO.fullAddressBn : SHOP_INFO.fullAddress;
+  const openDaysText = language === 'bn' ? SHOP_INFO.openDaysBn : SHOP_INFO.openDaysEn;
+  const hoursText = language === 'bn' ? SHOP_INFO.hoursBn : SHOP_INFO.hoursEn;
+  const closedDayText = language === 'bn' ? SHOP_INFO.closedDayBn : SHOP_INFO.closedDayEn;
+  const closedLabelText = language === 'bn' ? SHOP_INFO.closedLabelBn : SHOP_INFO.closedLabelEn;
+  const mapEmbedUrl = getGoogleMapsEmbedUrl();
 
   return (
     <footer
       id="visit"
-      className="no-print bg-[#1B4332] text-[#F7F4EC] border-t border-white/12"
+      data-testid="visit-shop-footer"
+      className="no-print bg-[#1B4332] text-[#F7F4EC] border-t border-white/12 scroll-mt-16"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
-          {/* Brand Summary */}
-          <div className="md:col-span-4 space-y-4">
-            <JHLogo size="md" />
-            <p className="text-sm text-[#F7F4EC]/78 leading-relaxed">
-              {t.footer.shopSummary}
-            </p>
-          </div>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-24 sm:pt-12 md:pb-12 lg:py-14">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-stretch">
+          {/* Left Column (5 cols on desktop): Brand + Unified Hairline-Divided Contact Panel */}
+          <div className="lg:col-span-5 flex flex-col justify-between gap-5">
+            <div className="space-y-3">
+              <JHLogo size="sm" />
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#E35D61]">
+                  {t.footer.eyebrow}
+                </p>
+                <h2 className="font-slab font-bold text-2xl sm:text-[28px] text-white mt-0.5 tracking-tight leading-tight">
+                  {t.footer.heading}
+                </h2>
+              </div>
+            </div>
 
-          {/* Verified Shop Visit Details */}
-          <div className="md:col-span-5 space-y-4">
-            <h2 className="font-slab font-bold text-lg text-white">
-              {t.footer.visitHeading}
-            </h2>
-
-            <div className="space-y-3 text-sm">
-              <div className="flex items-start gap-2.5">
-                <MapPin
-                  className="w-4 h-4 text-[#E35D61] shrink-0 mt-0.5"
-                  aria-hidden="true"
-                />
-                <div className="font-medium text-white">{addressText}</div>
+            {/* Unified Contact Panel: Opening Hours -> Phone & Email -> Shop Address */}
+            <div className="bg-[#122D21]/90 border border-white/12 rounded-xl divide-y divide-white/10 text-sm">
+              {/* Row 1: Opening Hours */}
+              <div className="p-4">
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#F7F4EC]/60">
+                  <Clock className="w-3.5 h-3.5 text-[#E35D61] shrink-0" aria-hidden="true" />
+                  <span>{t.footer.hoursLabel}</span>
+                </div>
+                <dl className="mt-2 space-y-1.5 text-[13px]">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <dt className="text-[#F7F4EC]/80 shrink-0">{openDaysText}</dt>
+                    <dd className="font-semibold text-white tabular-nums text-right">
+                      {hoursText}
+                    </dd>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <dt className="text-[#F7F4EC]/60 shrink-0">{closedDayText}</dt>
+                    <dd className="font-semibold text-[#E35D61] text-right">
+                      {closedLabelText}
+                    </dd>
+                  </div>
+                </dl>
               </div>
 
-              <div className="flex items-center gap-2.5">
-                <Mail className="w-4 h-4 text-[#E35D61] shrink-0" aria-hidden="true" />
-                <a
-                  href={`mailto:${STORE_INFO.email}`}
-                  className="font-medium text-[#F7F4EC] underline underline-offset-4 hover:text-white cursor-pointer break-all"
-                >
-                  {STORE_INFO.email}
-                </a>
-              </div>
-
-              {/* Verified Phone / WhatsApp & Opening Hours */}
-              <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 gap-2.5">
-                <div className="min-w-0 px-3.5 py-2.5 rounded-md bg-[#122D21] border border-white/15">
-                  <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F7F4EC]/60">
-                    <Phone className="w-3 h-3 text-[#E35D61] shrink-0" aria-hidden="true" />
+              {/* Row 2: Phone & Email */}
+              <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-3.5">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#F7F4EC]/60">
+                    <Phone className="w-3.5 h-3.5 text-[#E35D61] shrink-0" aria-hidden="true" />
                     <span>{t.footer.phoneLabel}</span>
                   </div>
-                  {whatsAppContact.href ? (
-                    <div className="mt-1.5 min-w-0">
-                      <a
-                        href={whatsAppContact.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-block max-w-full text-sm font-semibold text-white tabular-nums hover:underline cursor-pointer truncate"
-                      >
-                        {whatsAppContact.display}
-                      </a>
-                    </div>
-                  ) : (
-                    <div className="mt-1.5 text-xs font-medium text-[#F7F4EC]/80">
-                      {whatsAppContact.display}
-                    </div>
-                  )}
+                  <a
+                    href={SHOP_INFO.callHref}
+                    className="inline-flex items-center min-h-[32px] mt-1 text-[13px] font-semibold text-white tabular-nums hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F7F4EC] rounded-sm"
+                  >
+                    {SHOP_INFO.callNumber}
+                  </a>
                 </div>
 
-                <div className="min-w-0 px-3.5 py-2.5 rounded-md bg-[#122D21] border border-white/15">
-                  <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F7F4EC]/60">
-                    <Clock className="w-3 h-3 text-[#E35D61] shrink-0" aria-hidden="true" />
-                    <span>{t.footer.hoursLabel}</span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#F7F4EC]/60">
+                    <Mail className="w-3.5 h-3.5 text-[#E35D61] shrink-0" aria-hidden="true" />
+                    <span>{t.footer.emailLabel}</span>
                   </div>
-                  <dl className="mt-1.5 space-y-1 text-xs">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <dt className="text-[#F7F4EC]/75 font-medium shrink-0">{openDaysText}</dt>
-                      <dd className="font-semibold text-white tabular-nums text-right">
-                        {hoursText}
-                      </dd>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <dt className="text-[#F7F4EC]/60 shrink-0">{closedDayText}</dt>
-                      <dd className="font-medium text-[#E35D61] text-right">
-                        {closedLabelText}
-                      </dd>
-                    </div>
-                  </dl>
+                  <a
+                    href={`mailto:${SHOP_INFO.email}`}
+                    className="inline-flex items-center min-h-[32px] mt-1 text-[13px] font-medium text-[#F7F4EC]/90 hover:text-white underline decoration-white/35 hover:decoration-white underline-offset-4 break-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F7F4EC] rounded-sm"
+                  >
+                    {SHOP_INFO.email}
+                  </a>
                 </div>
+              </div>
+
+              {/* Row 3: Shop Address (below Opening Hours & Phone/Email, directly above Map) */}
+              <div className="p-4">
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#F7F4EC]/60">
+                  <MapPin className="w-3.5 h-3.5 text-[#E35D61] shrink-0" aria-hidden="true" />
+                  <span>{t.footer.addressLabel}</span>
+                </div>
+                <p className="mt-1.5 text-[13px] sm:text-sm font-medium text-white leading-snug">
+                  {fullAddress}
+                </p>
               </div>
             </div>
           </div>
 
-          {/* Section Links */}
-          <div className="md:col-span-3 space-y-3">
-            <h2 className="font-slab font-bold text-lg text-white">
-              {t.footer.linksHeading}
-            </h2>
-            <ul className="space-y-2.5 text-sm text-[#F7F4EC]/80">
-              <li>
-                <a href="#catalog" className="hover:text-white hover:underline">
-                  {t.footer.linkCatalog}
-                </a>
-              </li>
-              <li>
-                <a href="#categories" className="hover:text-white hover:underline">
-                  {t.footer.linkCategories}
-                </a>
-              </li>
-              <li>
-                <a href="#trade" className="hover:text-white hover:underline">
-                  {t.footer.linkTrade}
-                </a>
-              </li>
-              <li>
-                <a href="#clients" className="hover:text-white hover:underline">
-                  {t.footer.linkClients}
-                </a>
-              </li>
-            </ul>
+          {/* Right Column (7 cols on desktop): Embedded Google Map pinned to Kabbokash Super Market */}
+          <div className="lg:col-span-7 flex flex-col">
+            <div className="flex-1 min-h-[260px] sm:min-h-[300px] lg:min-h-[330px] rounded-xl overflow-hidden border border-white/15 bg-[#122D21]">
+              <iframe
+                title={t.footer.mapTitle}
+                src={mapEmbedUrl}
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                data-testid="visit-shop-map"
+                className="w-full h-full min-h-[260px] sm:min-h-[300px] lg:min-h-[330px] border-0"
+                allowFullScreen
+              />
+            </div>
           </div>
         </div>
 
-        <div className="mt-12 pt-6 border-t border-white/12 flex flex-wrap items-center justify-between gap-2 text-xs text-[#F7F4EC]/60">
+        {/* Bottom Quiet Navigation & Copyright Strip */}
+        <div className="mt-8 sm:mt-10 pt-5 border-t border-white/12 flex flex-col sm:flex-row sm:items-center justify-between gap-3 md:pr-36 text-xs text-[#F7F4EC]/68">
           <span>
-            {language === 'bn' ? STORE_INFO.nameBn : STORE_INFO.name} · {addressText}
+            {shopName} · {t.footer.eyebrow}
           </span>
+
+          <nav aria-label="Footer quick links" className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+            <a href="#catalog" className="py-1 hover:text-white hover:underline underline-offset-4 whitespace-nowrap">
+              {t.footer.linkCatalog}
+            </a>
+            <a href="#clients" className="py-1 hover:text-white hover:underline underline-offset-4 whitespace-nowrap">
+              {t.footer.linkClients}
+            </a>
+            <a href="#trade-enquiries" className="py-1 hover:text-white hover:underline underline-offset-4 whitespace-nowrap">
+              {t.footer.linkTrade}
+            </a>
+            <a href="#visit" className="py-1 hover:text-white hover:underline underline-offset-4 whitespace-nowrap">
+              {t.footer.linkVisit}
+            </a>
+          </nav>
         </div>
       </div>
     </footer>

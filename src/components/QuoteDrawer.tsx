@@ -12,20 +12,17 @@ import {
 import {
   CATALOG_BY_ID,
   STANDARD_UNITS,
-  STORE_INFO,
   getSizeSpecPresets,
   type CatalogItem,
   type UnitOption,
 } from '../data/catalog';
-import { SHOP_WHATSAPP_NUMBER } from '../config/store';
+import { SHOP_INFO } from '../data/shopInfo';
 import type { Translations } from '../data/translations';
 import {
   buildMailtoQuoteHref,
   buildWhatsAppQuoteMessage,
   buildWhatsAppUrl,
-  formatBdtAmount,
   formatQuoteVariantLabel,
-  type CustomerMode,
   type QuoteEntry,
 } from '../utils/catalogLogic';
 
@@ -36,7 +33,6 @@ interface QuoteDrawerProps {
   onClose: () => void;
   entries: QuoteEntry[];
   referenceNumber: string;
-  customerMode: CustomerMode;
   customerName: string;
   onCustomerNameChange: (val: string) => void;
   projectRef: string;
@@ -62,7 +58,6 @@ export function QuoteDrawer({
   onClose,
   entries,
   referenceNumber,
-  customerMode,
   customerName,
   onCustomerNameChange,
   projectRef,
@@ -112,18 +107,16 @@ export function QuoteDrawer({
   const whatsAppMessage = buildWhatsAppQuoteMessage({
     entries,
     referenceNumber,
-    customerMode,
     customerName,
     projectRef,
     notes,
     catalogById,
   });
 
-  const whatsAppUrl = buildWhatsAppUrl(whatsAppMessage, SHOP_WHATSAPP_NUMBER);
+  const whatsAppUrl = buildWhatsAppUrl(whatsAppMessage, SHOP_INFO.whatsappNumber);
 
   const mailtoHref = buildMailtoQuoteHref({
     entries,
-    customerMode,
     referenceNumber,
     customerName,
     projectRef,
@@ -146,7 +139,7 @@ export function QuoteDrawer({
     }
     onCopyText(
       whatsAppMessage,
-      'WhatsApp number not added yet — formatted quote copied to clipboard!',
+      'Formatted quote copied to clipboard!',
     );
   };
 
@@ -181,15 +174,14 @@ export function QuoteDrawer({
               {t.drawer.title}
             </h2>
             <p className="text-[11px] uppercase tracking-[0.12em] text-[#F7F4EC]/75 mt-0.5 tabular-nums">
-              {referenceNumber} ·{' '}
-              {customerMode === 'trade' ? t.drawer.tradeBadge : t.drawer.retailBadge}
+              {referenceNumber} · {t.drawer.subtitle}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close Quote List drawer"
-            className="p-2 rounded-md text-[#F7F4EC]/80 hover:text-white hover:bg-[#122D21] transition-colors"
+            className="p-2 min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-md text-[#F7F4EC]/80 hover:text-white hover:bg-[#122D21] transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -242,12 +234,6 @@ export function QuoteDrawer({
                 );
                 const slCode = entry.slNo || item.itemCode;
                 const variantLabel = formatQuoteVariantLabel(entry);
-                const unitPrice =
-                  typeof entry.unitPrice === 'number' && entry.unitPrice > 0
-                    ? entry.unitPrice
-                    : typeof item.price === 'number' && item.price > 0
-                      ? item.price
-                      : null;
 
                 return (
                   <div
@@ -283,18 +269,8 @@ export function QuoteDrawer({
                             )}
                           </div>
                         )}
-                        <div className="text-[11px] mt-1 tabular-nums">
-                          {unitPrice !== null ? (
-                            <span className="font-semibold text-[#1B4332]">
-                              {formatBdtAmount(unitPrice)} / {entry.unit}
-                              <span className="text-[#161917]/60 font-medium">
-                                {' '}
-                                · {t.catalog.estSubtotal}: {formatBdtAmount(unitPrice * entry.qty)}
-                              </span>
-                            </span>
-                          ) : (
-                            <span className="text-[#161917]/55">{t.catalog.rateOnQuote}</span>
-                          )}
+                        <div className="text-[11px] mt-1 text-[#161917]/55">
+                          {t.catalog.rateOnQuote}
                         </div>
                         {isRestock && (
                           <span
@@ -312,7 +288,7 @@ export function QuoteDrawer({
                           onRemoveItem(idx);
                         }}
                         aria-label={`Remove ${item.name} from Quote List`}
-                        className="p-1.5 text-[#161917]/45 hover:text-[#C1292E] transition-colors shrink-0"
+                        className="p-2 text-[#161917]/45 hover:text-[#C1292E] transition-colors shrink-0"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -343,7 +319,7 @@ export function QuoteDrawer({
                               onUpdateSizeSpec(idx, val);
                             }
                           }}
-                          className="h-8 max-w-[205px] bg-[#F7F4EC]/80 border border-[#DDD7C8] rounded-md px-2 text-xs font-medium text-[#161917] focus:outline-none focus:border-[#1B4332]"
+                          className="h-9 max-w-[205px] bg-[#F7F4EC]/80 border border-[#DDD7C8] rounded-md px-2 text-xs font-medium text-[#161917] focus:outline-none focus:border-[#1B4332]"
                         >
                           <option value="">{t.drawer.standardAny}</option>
                           {presets.map((p) => (
@@ -362,7 +338,7 @@ export function QuoteDrawer({
                           onChange={(e) => onUpdateSizeSpec(idx, e.target.value)}
                           aria-label={`Custom size or spec for ${item.name}`}
                           placeholder={t.drawer.customSpecPlaceholder}
-                          className="w-full h-8 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-2.5 text-xs text-[#161917] placeholder:text-[#161917]/45 focus:outline-none focus:border-[#1B4332]"
+                          className="w-full h-9 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-2.5 text-xs text-[#161917] placeholder:text-[#161917]/45 focus:outline-none focus:border-[#1B4332]"
                         />
                       )}
                     </div>
@@ -379,7 +355,7 @@ export function QuoteDrawer({
                             onUpdateQty(idx, -1);
                           }}
                           aria-label={`Decrease quantity for ${item.name}`}
-                          className="w-8 h-8 inline-flex items-center justify-center hover:text-[#C1292E] transition-colors"
+                          className="w-9 h-9 inline-flex items-center justify-center hover:text-[#C1292E] transition-colors"
                         >
                           <Minus className="w-3.5 h-3.5" />
                         </button>
@@ -390,7 +366,7 @@ export function QuoteDrawer({
                           type="button"
                           onClick={() => onUpdateQty(idx, 1)}
                           aria-label={`Increase quantity for ${item.name}`}
-                          className="w-8 h-8 inline-flex items-center justify-center hover:text-[#1B4332] transition-colors"
+                          className="w-9 h-9 inline-flex items-center justify-center hover:text-[#1B4332] transition-colors"
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>
@@ -400,7 +376,7 @@ export function QuoteDrawer({
                         aria-label={`Change unit for ${item.name}`}
                         value={entry.unit}
                         onChange={(e) => onUpdateUnit(idx, e.target.value as UnitOption)}
-                        className="h-8 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-2 text-xs font-medium text-[#161917] focus:outline-none focus:border-[#1B4332]"
+                        className="h-9 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-2.5 text-xs font-medium text-[#161917] focus:outline-none focus:border-[#1B4332]"
                       >
                         {STANDARD_UNITS.map((u) => (
                           <option key={u} value={u}>
@@ -418,39 +394,6 @@ export function QuoteDrawer({
 
         {/* Footer Controls & Export Actions */}
         <div className="bg-white border-t border-[#DDD7C8] p-5 space-y-3 shrink-0">
-          {(() => {
-            let pricedSubtotal = 0;
-            let pricedCount = 0;
-            for (const entry of entries) {
-              const item = catalogById[entry.itemId] ?? CATALOG_BY_ID[entry.itemId];
-              const unitPrice =
-                typeof entry.unitPrice === 'number' && entry.unitPrice > 0
-                  ? entry.unitPrice
-                  : typeof item?.price === 'number' && item.price > 0
-                    ? item.price
-                    : null;
-              if (unitPrice !== null) {
-                pricedSubtotal += unitPrice * entry.qty;
-                pricedCount += 1;
-              }
-            }
-            if (pricedCount === 0) return null;
-            return (
-              <div
-                data-testid="drawer-estimated-subtotal"
-                className="flex items-center justify-between gap-2 px-3 py-2 rounded-md bg-[#F7F4EC] border border-[#DDD7C8] text-xs"
-              >
-                <span className="font-medium text-[#161917]/75">
-                  {t.catalog.estSubtotal}
-                  {pricedCount < entries.length ? ` (${pricedCount}/${entries.length})` : ''}
-                </span>
-                <span className="font-slab font-bold text-sm text-[#1B4332] tabular-nums">
-                  {formatBdtAmount(pricedSubtotal)}
-                </span>
-              </div>
-            );
-          })()}
-
           <div className="grid grid-cols-1 gap-2">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input
@@ -459,7 +402,7 @@ export function QuoteDrawer({
                 onChange={(e) => onCustomerNameChange(e.target.value)}
                 aria-label="Client or company name"
                 placeholder={t.drawer.companyPlaceholder}
-                className="w-full h-9 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-3 text-xs text-[#161917] placeholder:text-[#161917]/45 focus:outline-none focus:border-[#1B4332]"
+                className="w-full h-10 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-3 text-xs text-[#161917] placeholder:text-[#161917]/45 focus:outline-none focus:border-[#1B4332]"
               />
               <input
                 type="text"
@@ -467,7 +410,7 @@ export function QuoteDrawer({
                 onChange={(e) => onProjectRefChange(e.target.value)}
                 aria-label="Project or site reference"
                 placeholder={t.drawer.projectRefPlaceholder}
-                className="w-full h-9 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-3 text-xs text-[#161917] placeholder:text-[#161917]/45 focus:outline-none focus:border-[#1B4332]"
+                className="w-full h-10 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-3 text-xs text-[#161917] placeholder:text-[#161917]/45 focus:outline-none focus:border-[#1B4332]"
               />
             </div>
             <input
@@ -476,7 +419,7 @@ export function QuoteDrawer({
               onChange={(e) => onNotesChange(e.target.value)}
               aria-label="Additional quote notes"
               placeholder={t.drawer.notesPlaceholder}
-              className="w-full h-9 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-3 text-xs text-[#161917] placeholder:text-[#161917]/45 focus:outline-none focus:border-[#1B4332]"
+              className="w-full h-10 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-3 text-xs text-[#161917] placeholder:text-[#161917]/45 focus:outline-none focus:border-[#1B4332]"
             />
           </div>
 
@@ -490,7 +433,7 @@ export function QuoteDrawer({
                   rel="noopener noreferrer"
                   data-testid="whatsapp-direct-send-link"
                   onClick={() => onNotify('Opening WhatsApp with your formatted quote...')}
-                  className="flex-1 h-11 bg-[#1B4332] hover:bg-[#122D21] text-white font-semibold text-xs sm:text-sm px-4 rounded-md transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                  className="flex-1 min-h-[44px] h-11 bg-[#1B4332] hover:bg-[#122D21] text-white font-semibold text-xs sm:text-sm px-4 rounded-md transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
                 >
                   <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{t.drawer.sendWhatsApp}</span>
@@ -500,7 +443,7 @@ export function QuoteDrawer({
                   type="button"
                   disabled={entries.length === 0}
                   onClick={handleWhatsAppFallbackClick}
-                  className="flex-1 h-11 bg-[#1B4332] hover:bg-[#122D21] disabled:opacity-45 disabled:cursor-not-allowed text-white font-semibold text-xs sm:text-sm px-4 rounded-md transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                  className="flex-1 min-h-[44px] h-11 bg-[#1B4332] hover:bg-[#122D21] disabled:opacity-45 disabled:cursor-not-allowed text-white font-semibold text-xs sm:text-sm px-4 rounded-md transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
                 >
                   <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{t.drawer.sendWhatsApp}</span>
@@ -512,7 +455,7 @@ export function QuoteDrawer({
                 onClick={handleCopyMessage}
                 aria-label={t.drawer.copyMessage}
                 title={t.drawer.copyMessage}
-                className="h-11 px-3 bg-[#EFECE2] hover:bg-[#DDD7C8] text-[#161917] border border-[#DDD7C8] rounded-md transition-colors inline-flex items-center justify-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0"
+                className="min-h-[44px] h-11 px-3 bg-[#EFECE2] hover:bg-[#DDD7C8] text-[#161917] border border-[#DDD7C8] rounded-md transition-colors inline-flex items-center justify-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0"
               >
                 <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span className="hidden sm:inline">{t.drawer.copyMessage}</span>
@@ -524,8 +467,8 @@ export function QuoteDrawer({
               {entries.length > 0 ? (
                 <a
                   href={mailtoHref}
-                  onClick={() => onNotify(`Opening email draft to ${STORE_INFO.email}`)}
-                  className="h-10 bg-[#C1292E] hover:bg-[#9E1E22] text-white font-semibold text-xs px-3 rounded-md transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  onClick={() => onNotify(`Opening email draft to ${SHOP_INFO.email}`)}
+                  className="min-h-[44px] h-11 bg-[#C1292E] hover:bg-[#9E1E22] text-white font-semibold text-xs px-3 rounded-md transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
                   <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>{t.drawer.emailQuote}</span>
@@ -534,7 +477,7 @@ export function QuoteDrawer({
                 <button
                   type="button"
                   disabled
-                  className="h-10 bg-[#C1292E]/45 text-white font-semibold text-xs px-3 rounded-md cursor-not-allowed inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  className="min-h-[44px] h-11 bg-[#C1292E]/45 text-white font-semibold text-xs px-3 rounded-md cursor-not-allowed inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
                   <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>{t.drawer.emailQuote}</span>
@@ -544,7 +487,7 @@ export function QuoteDrawer({
               <button
                 type="button"
                 onClick={handlePrintPreview}
-                className="h-10 bg-[#EFECE2] hover:bg-[#DDD7C8] text-[#161917] font-semibold text-xs px-3 rounded-md border border-[#DDD7C8] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                className="min-h-[44px] h-11 bg-[#EFECE2] hover:bg-[#DDD7C8] text-[#161917] font-semibold text-xs px-3 rounded-md border border-[#DDD7C8] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
               >
                 <Printer className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{t.drawer.printInquirySheet}</span>

@@ -12,7 +12,8 @@ export function ClientPlaques({ t }: ClientPlaquesProps) {
   return (
     <section
       id="clients"
-      className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 sm:pt-18 pb-12"
+      data-testid="clients-section"
+      className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16 border-t border-[#DDD7C8]"
     >
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
         <div>

@@ -4,12 +4,14 @@ interface JHLogoProps {
 }
 
 export function JHLogo({ size = 'md', subtitleColor = 'cream' }: JHLogoProps) {
-  const markSize = size === 'sm' ? 'w-10 h-9' : 'w-12 h-11';
-  const titleSize = size === 'sm' ? 'text-lg' : 'text-[21px]';
-  const subSize = size === 'sm' ? 'text-[8.5px]' : 'text-[9.5px]';
+  const markSize = size === 'sm' ? 'w-8 h-7 sm:w-10 sm:h-9' : 'w-12 h-11';
+  const titleSize = size === 'sm' ? 'text-[15px] sm:text-lg' : 'text-[21px]';
+  const subSize = size === 'sm' ? 'text-[7px] sm:text-[8.5px]' : 'text-[9.5px]';
+  const subTracking =
+    size === 'sm' ? 'tracking-[0.16em] sm:tracking-[0.23em]' : 'tracking-[0.23em]';
 
   return (
-    <div className="inline-flex items-center gap-3 shrink-0 select-none">
+    <div className={`inline-flex items-center ${size === 'sm' ? 'gap-2 sm:gap-3' : 'gap-3'} shrink-0 select-none`}>
       {/* Shared-stem JH monogram with diagonal split: Crisp White J to Crimson Red H */}
       <svg
         className={`${markSize} shrink-0`}
@@ -37,7 +39,7 @@ export function JHLogo({ size = 'md', subtitleColor = 'cream' }: JHLogoProps) {
           JANATA
         </div>
         <div
-          className={`font-sans font-semibold ${subSize} tracking-[0.23em] uppercase mt-1 whitespace-nowrap ${
+          className={`font-sans font-semibold ${subSize} ${subTracking} uppercase mt-1 whitespace-nowrap ${
             subtitleColor === 'crimson' ? 'text-[#E35D61]' : 'text-[#F7F4EC]/80'
           }`}
         >
