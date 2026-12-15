@@ -684,6 +684,33 @@ export function parseGoogleSheetCsv(
   return parsedItems;
 }
 
+export const SHEET_CACHE_TTL_MS = 5 * 60 * 1000;
+
+interface SheetCacheEntry {
+  result: LiveCatalogResult;
+  cachedAt: number;
+}
+
+const liveCatalogCache = new Map<string, SheetCacheEntry>();
+const inFlightRevalidations = new Map<string, Promise<LiveCatalogResult>>();
+
+export function clearLiveCatalogCache(): void {
+  liveCatalogCache.clear();
+  inFlightRevalidations.clear();
+}
+
+export function getCachedLiveCatalog(
+  url: string = GOOGLE_SHEET_CSV_URL,
+  now: number = Date.now(),
+): { result: LiveCatalogResult; isStale: boolean } | null {
+  const entry = liveCatalogCache.get(url);
+  if (!entry) return null;
+  return {
+    result: entry.result,
+    isStale: now - entry.cachedAt >= SHEET_CACHE_TTL_MS,
+  };
+}
+
 export function buildCacheBustedSheetUrl(
   baseUrl: string = GOOGLE_SHEET_CSV_URL,
   timestamp: number = Date.now(),
@@ -692,18 +719,14 @@ export function buildCacheBustedSheetUrl(
   return `${baseUrl}${separator}t=${timestamp}`;
 }
 
-export async function fetchLiveCatalog(options?: {
-  url?: string;
-  fetchImpl?: typeof fetch;
-  timeoutMs?: number;
+async function performLiveFetch(options: {
+  baseUrl: string;
+  fetchFn: typeof fetch;
+  timeoutMs: number;
+  nowFn: () => number;
+  useCache: boolean;
 }): Promise<LiveCatalogResult> {
-  const baseUrl = options?.url ?? GOOGLE_SHEET_CSV_URL;
-  const fetchFn = options?.fetchImpl ?? fetch;
-  const timeoutMs = options?.timeoutMs ?? 8000;
-
-  if (!baseUrl.trim()) {
-    return { items: CATALOG_ITEMS, source: 'offline' };
-  }
+  const { baseUrl, fetchFn, timeoutMs, nowFn, useCache } = options;
 
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer =
@@ -712,7 +735,7 @@ export async function fetchLiveCatalog(options?: {
       : null;
 
   try {
-    const requestUrl = buildCacheBustedSheetUrl(baseUrl);
+    const requestUrl = buildCacheBustedSheetUrl(baseUrl, nowFn());
     const response = await fetchFn(requestUrl, {
       method: 'GET',
       cache: 'no-store',
@@ -730,14 +753,83 @@ export async function fetchLiveCatalog(options?: {
       return { items: CATALOG_ITEMS, source: 'offline' };
     }
 
-    return {
+    const fetchedAt = nowFn();
+    const liveResult: LiveCatalogResult = {
       items: parsed,
       source: 'live',
-      syncedAt: new Date(),
+      syncedAt: new Date(fetchedAt),
     };
+
+    if (useCache) {
+      liveCatalogCache.set(baseUrl, { result: liveResult, cachedAt: fetchedAt });
+    }
+
+    return liveResult;
   } catch {
     return { items: CATALOG_ITEMS, source: 'offline' };
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+
+export async function fetchLiveCatalog(options?: {
+  url?: string;
+  fetchImpl?: typeof fetch;
+  timeoutMs?: number;
+  forceRefresh?: boolean;
+  useCache?: boolean;
+  nowFn?: () => number;
+  onBackgroundUpdate?: (result: LiveCatalogResult) => void;
+}): Promise<LiveCatalogResult> {
+  const baseUrl = options?.url ?? GOOGLE_SHEET_CSV_URL;
+  const fetchFn = options?.fetchImpl ?? fetch;
+  const timeoutMs = options?.timeoutMs ?? 8000;
+  const nowFn = options?.nowFn ?? Date.now;
+  // Default to caching in real browser runtime; allow explicit opt-in/out in tests
+  const useCache = options?.useCache ?? !options?.fetchImpl;
+  const forceRefresh = Boolean(options?.forceRefresh);
+
+  if (!baseUrl.trim()) {
+    return { items: CATALOG_ITEMS, source: 'offline' };
+  }
+
+  if (useCache && !forceRefresh) {
+    const cached = getCachedLiveCatalog(baseUrl, nowFn());
+    if (cached) {
+      if (!cached.isStale) {
+        return cached.result;
+      }
+
+      // Stale-while-revalidate: return stale cache immediately and refresh in background
+      if (!inFlightRevalidations.has(baseUrl)) {
+        const bgPromise = performLiveFetch({
+          baseUrl,
+          fetchFn,
+          timeoutMs,
+          nowFn,
+          useCache: true,
+        })
+          .then((fresh) => {
+            if (fresh.source === 'live') {
+              options?.onBackgroundUpdate?.(fresh);
+            }
+            return fresh;
+          })
+          .finally(() => {
+            inFlightRevalidations.delete(baseUrl);
+          });
+        inFlightRevalidations.set(baseUrl, bgPromise);
+      }
+
+      return cached.result;
+    }
+  }
+
+  return performLiveFetch({
+    baseUrl,
+    fetchFn,
+    timeoutMs,
+    nowFn,
+    useCache,
+  });
 }

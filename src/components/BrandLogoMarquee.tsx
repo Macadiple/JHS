@@ -67,7 +67,10 @@ export function BrandLogoMarquee({
             <img
               src={item.logo}
               alt={item.name}
+              width={160}
+              height={72}
               loading="eager"
+              decoding="async"
               draggable={false}
               style={{ transform: `scale(${item.scale ?? 1})` }}
               onError={() =>

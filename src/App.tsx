@@ -72,8 +72,10 @@ function loadSavedLanguage(): Language {
 export default function App() {
   const [catalogItems, setCatalogItems] = useState<CatalogItem[]>(CATALOG_ITEMS);
   const [syncStatus, setSyncStatus] = useState<CatalogSyncStatus>('syncing');
+  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const [language, setLanguage] = useState<Language>(() => loadSavedLanguage());
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<CategoryName | 'All'>('All');
   const [selectedBrand, setSelectedBrand] = useState<BrandFilter>('All Brands');
   const [availabilityFilter, setAvailabilityFilter] = useState<StockAvailabilityFilter>('all');
@@ -107,15 +109,27 @@ export default function App() {
     [catalogItems],
   );
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearchQuery(searchInput);
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
+  const applyImmediateSearch = useCallback((query: string) => {
+    setSearchInput(query);
+    setDebouncedSearchQuery(query);
+  }, []);
+
   const filteredGroups = useMemo(
     () =>
       filterGroupedProducts(groupedCatalog, {
         category: selectedCategory,
         brand: selectedBrand,
-        searchQuery,
+        searchQuery: debouncedSearchQuery,
         availability: availabilityFilter,
       }),
-    [groupedCatalog, selectedCategory, selectedBrand, searchQuery, availabilityFilter],
+    [groupedCatalog, selectedCategory, selectedBrand, debouncedSearchQuery, availabilityFilter],
   );
 
   const activeModalGroup = useMemo(() => {
@@ -144,9 +158,12 @@ export default function App() {
   const syncLiveCatalog = useCallback(
     async (notifyOnComplete = false) => {
       setSyncStatus('syncing');
-      const result = await fetchLiveCatalog();
+      const result = await fetchLiveCatalog({ forceRefresh: true });
       setCatalogItems(result.items);
       setSyncStatus(result.source);
+      if (result.source === 'live' && result.syncedAt) {
+        setLastSyncedAt(result.syncedAt);
+      }
       if (notifyOnComplete) {
         showToast(
           result.source === 'live'
@@ -164,10 +181,22 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    fetchLiveCatalog().then((result) => {
+    fetchLiveCatalog({
+      onBackgroundUpdate: (fresh) => {
+        if (!active) return;
+        setCatalogItems(fresh.items);
+        setSyncStatus(fresh.source);
+        if (fresh.source === 'live' && fresh.syncedAt) {
+          setLastSyncedAt(fresh.syncedAt);
+        }
+      },
+    }).then((result) => {
       if (!active) return;
       setCatalogItems(result.items);
       setSyncStatus(result.source);
+      if (result.source === 'live' && result.syncedAt) {
+        setLastSyncedAt(result.syncedAt);
+      }
     });
     return () => {
       active = false;
@@ -342,7 +371,7 @@ export default function App() {
   };
 
   const handleClearFilters = () => {
-    setSearchQuery('');
+    applyImmediateSearch('');
     setSelectedCategory('All');
     setSelectedBrand('All Brands');
     setAvailabilityFilter('all');
@@ -354,7 +383,7 @@ export default function App() {
 
   const handleSelectBrandFromMarquee = (brand: BrandFilter) => {
     if (brand !== 'All Brands') {
-      setSearchQuery('');
+      applyImmediateSearch('');
       setSelectedCategory('All');
       setAvailabilityFilter('all');
     }
@@ -377,8 +406,9 @@ export default function App() {
         <Hero t={t}>
           <SearchFilterBar
             t={t}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
+            searchQuery={searchInput}
+            onSearchChange={setSearchInput}
+            onImmediateSearch={applyImmediateSearch}
             selectedCategory={selectedCategory}
             onCategoryChange={setSelectedCategory}
             categories={categoriesWithCounts}
@@ -386,14 +416,14 @@ export default function App() {
           />
         </Hero>
 
-        {/* Clickable Left-Sliding Brands We Stock Logo Marquee */}
+        {/* Clickable Left-Sliding Featured Brands Logo Marquee */}
         <BrandLogoMarquee
           t={t}
           selectedBrand={selectedBrand}
           onSelectBrand={handleSelectBrandFromMarquee}
         />
 
-        {/* 2. Warm Cream Stock Catalogue (integrated Brands We Stock + 6/9 Browse More) */}
+        {/* 2. Warm Cream Stock Catalogue */}
         <CatalogSection
           t={t}
           language={language}
@@ -406,9 +436,10 @@ export default function App() {
           onSelectBrand={setSelectedBrand}
           availabilityFilter={availabilityFilter}
           onSelectAvailability={setAvailabilityFilter}
-          searchQuery={searchQuery}
+          searchQuery={debouncedSearchQuery}
           onClearFilters={handleClearFilters}
           syncStatus={syncStatus}
+          lastSyncedAt={lastSyncedAt}
           onRefreshCatalog={() => syncLiveCatalog(true)}
           onOpenDetails={handleOpenGroupDetails}
           onAddToQuote={handleAddToQuote}
@@ -430,12 +461,8 @@ export default function App() {
       {/* 5. Deep Forest Green Visit Shop & Footer with Map */}
       <Footer t={t} language={language} />
 
-      {/* 6. Responsive Floating WhatsApp (Desktop) / Sticky Bottom Bar (Mobile) */}
-      <FloatingActions
-        t={t}
-        quoteCount={quoteEntries.length}
-        onOpenQuote={() => setQuoteDrawerOpen(true)}
-      />
+      {/* 6. Responsive Floating WhatsApp (Compact badge on mobile, pill on desktop, hidden on Trade section) */}
+      <FloatingActions t={t} />
 
       <ProductModal
         t={t}

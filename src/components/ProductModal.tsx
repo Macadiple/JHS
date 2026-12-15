@@ -152,10 +152,10 @@ export function ProductModal({
         <div className="bg-[#1B4332] text-[#F7F4EC] px-6 py-5 flex items-start justify-between gap-4 shrink-0">
           <div>
             <p
-              data-testid="modal-sl-code"
-              className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F7F4EC]/75 tabular-nums"
+              data-sl-no={activeVariant.slNo}
+              className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F7F4EC]/75"
             >
-              {t.modal.stockCatalogPrefix} SL {activeVariant.slNo}
+              {t.modal.stockCatalogPrefix}
             </p>
             <h3
               id="product-modal-title"
@@ -226,7 +226,7 @@ export function ProductModal({
                 {t.modal.pricingAvailability}
               </dt>
               <dd className="mt-1.5 flex flex-wrap items-center gap-2">
-                <StockStatusBadge status={activeVariant.stockStatus} t={t} compact />
+                <StockStatusBadge status={activeVariant.stockStatus} t={t} variant="pill" compact />
                 <span className="text-xs font-medium text-[#161917]/75">
                   {t.modal.pricingValue}
                 </span>

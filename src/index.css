@@ -26,11 +26,20 @@
   h1, h2, h3, .font-heading {
     font-family: var(--font-slab);
   }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #1B4332;
+    outline-offset: 2px;
+  }
 }
 
-.text-stroke-cream {
-  color: transparent;
-  -webkit-text-stroke: 1.5px #F7F4EC;
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 520px;
 }
 
 .text-stroke-obsidian {

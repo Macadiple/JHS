@@ -7,6 +7,7 @@ interface SearchFilterBarProps {
   t: Translations;
   searchQuery: string;
   onSearchChange: (query: string) => void;
+  onImmediateSearch?: (query: string) => void;
   selectedCategory: CategoryName | 'All';
   onCategoryChange: (category: CategoryName | 'All') => void;
   categories: CategoryWithCount[];
@@ -17,6 +18,7 @@ export function SearchFilterBar({
   t,
   searchQuery,
   onSearchChange,
+  onImmediateSearch,
   selectedCategory,
   onCategoryChange,
   categories,
@@ -24,14 +26,23 @@ export function SearchFilterBar({
 }: SearchFilterBarProps) {
   const hasActiveFilter = searchQuery.trim().length > 0 || selectedCategory !== 'All';
 
+  const applyImmediateSearch = (query: string) => {
+    if (onImmediateSearch) {
+      onImmediateSearch(query);
+    } else {
+      onSearchChange(query);
+    }
+  };
+
   const handleChipClick = (query: string) => {
     onCategoryChange('All');
-    onSearchChange(query);
+    applyImmediateSearch(query);
     onShowResults();
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    applyImmediateSearch(searchQuery);
     onShowResults();
   };
 
@@ -39,13 +50,13 @@ export function SearchFilterBar({
     <div
       data-testid="find-hardware-bar"
       aria-label="Find hardware search and filter"
-      className="no-print mt-8 sm:mt-10"
+      className="no-print mt-5 sm:mt-6"
     >
       <form
         onSubmit={handleSubmit}
-        className="bg-white text-[#161917] border border-white/20 rounded-xl shadow-xl shadow-black/15 p-4 sm:p-6"
+        className="bg-white text-[#161917] border border-white/20 rounded-xl shadow-xl shadow-black/15 p-4 sm:p-5"
       >
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-end">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-3.5 items-end">
           {/* Section Label */}
           <div className="lg:col-span-2 flex items-center gap-2.5 lg:pb-1.5">
             <span className="w-9 h-9 rounded-md bg-[#F7F4EC] border border-[#DDD7C8] flex items-center justify-center text-[#1B4332] shrink-0">
@@ -60,7 +71,7 @@ export function SearchFilterBar({
           <div className="lg:col-span-4">
             <label
               htmlFor="find-hardware-search"
-              className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[#161917]/65 mb-1.5"
+              className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[#161917]/70 mb-1.5"
             >
               {t.search.searchLabel}
             </label>
@@ -71,14 +82,14 @@ export function SearchFilterBar({
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder={t.search.searchPlaceholder}
-                className="w-full min-h-[44px] h-11 bg-[#F7F4EC]/75 border border-[#DDD7C8] rounded-md pl-3.5 pr-10 text-sm text-[#161917] placeholder:text-[#161917]/45 focus:outline-none focus:border-[#1B4332] focus:bg-white transition-colors"
+                className="w-full min-h-[44px] h-11 bg-[#F7F4EC]/75 border border-[#DDD7C8] rounded-md pl-3.5 pr-10 text-sm text-[#161917] placeholder:text-[#161917]/50 focus:outline-none focus:border-[#1B4332] focus:bg-white transition-colors"
               />
               {searchQuery && (
                 <button
                   type="button"
-                  onClick={() => onSearchChange('')}
+                  onClick={() => applyImmediateSearch('')}
                   aria-label="Clear search query"
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 inline-flex items-center justify-center text-[#161917]/55 hover:text-[#161917]"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 inline-flex items-center justify-center text-[#161917]/60 hover:text-[#161917] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -90,7 +101,7 @@ export function SearchFilterBar({
           <div className="lg:col-span-4">
             <label
               htmlFor="find-hardware-category"
-              className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[#161917]/65 mb-1.5"
+              className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[#161917]/70 mb-1.5"
             >
               {t.search.categoryLabel}
             </label>
@@ -109,10 +120,11 @@ export function SearchFilterBar({
             </select>
           </div>
 
-          {/* Match CTA */}
+          {/* Single Primary CTA */}
           <div className="lg:col-span-2">
             <button
               type="submit"
+              data-testid="hero-browse-cta"
               className="w-full min-h-[44px] h-11 bg-[#C1292E] hover:bg-[#9E1E22] text-white font-semibold text-sm px-4 rounded-md transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
               <span>
@@ -124,8 +136,8 @@ export function SearchFilterBar({
         </div>
 
         {/* Quick-Search Chips */}
-        <div className="mt-4 pt-3.5 border-t border-[#DDD7C8]/80 flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#161917]/55 mr-1">
+        <div className="mt-3.5 pt-3 border-t border-[#DDD7C8]/80 flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#161917]/65 mr-1">
             {t.search.quickSearchLabel}
           </span>
           {QUICK_SEARCH_CHIPS.map((chip) => {
@@ -136,7 +148,7 @@ export function SearchFilterBar({
                 key={chip.label}
                 type="button"
                 onClick={() => handleChipClick(chip.query)}
-                className={`min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap cursor-pointer ${
+                className={`min-h-[34px] px-3 py-1 text-xs font-medium rounded-md border transition-colors whitespace-nowrap cursor-pointer ${
                   isActive
                     ? 'bg-[#1B4332] text-[#F7F4EC] border-[#1B4332]'
                     : 'bg-[#F7F4EC] text-[#161917] border-[#DDD7C8] hover:border-[#1B4332] hover:text-[#1B4332]'

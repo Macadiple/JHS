@@ -33,7 +33,14 @@ export function ProductImage({ item, variant, className = '' }: ProductImageProp
       ? 'w-10 h-10 rounded-md border border-[#DDD7C8] shrink-0'
       : variant === 'modal'
         ? 'w-full aspect-[16/9] max-h-48 rounded-lg border border-[#DDD7C8]'
-        : 'w-full aspect-[16/10] rounded-lg border border-[#DDD7C8]/90';
+        : 'w-full aspect-[4/3] rounded-lg border border-[#DDD7C8]/90';
+
+  const imgDimensions =
+    variant === 'thumb'
+      ? { width: 40, height: 40 }
+      : variant === 'modal'
+        ? { width: 640, height: 360 }
+        : { width: 400, height: 300 };
 
   const imgPaddingClasses =
     variant === 'thumb' ? 'p-1' : variant === 'modal' ? 'p-3' : 'p-2.5';
@@ -84,6 +91,8 @@ export function ProductImage({ item, variant, className = '' }: ProductImageProp
           key={localSrc}
           src={localSrc}
           alt={item.name}
+          width={imgDimensions.width}
+          height={imgDimensions.height}
           loading={variant === 'modal' ? 'eager' : 'lazy'}
           decoding="async"
           onLoad={() => setLoadedSrc(localSrc)}

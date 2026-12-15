@@ -205,21 +205,21 @@ export function QuoteDrawer({
                 const isRestock = Boolean(
                   entry.restockInquiry || item.isOutOfStock || item.stockStatus === 'Out of Stock',
                 );
-                const slCode = entry.slNo || item.itemCode;
                 const variantLabel = formatQuoteVariantLabel(entry);
 
                 return (
                   <div
                     key={`${entry.itemId}-${entry.material ?? ''}-${entry.colour ?? ''}-${entry.unit}-${idx}`}
                     data-testid="quote-drawer-item"
+                    data-sl-no={entry.slNo || item.itemCode}
                     className={`bg-white border rounded-lg p-3.5 space-y-2.5 ${
                       isRestock ? 'border-[#C1292E]/40' : 'border-[#DDD7C8]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="text-[11px] font-medium text-[#1B4332] tabular-nums">
-                          SL #{slCode} · {item.brand}
+                        <div className="text-[11px] font-medium text-[#1B4332]">
+                          {item.brand}
                         </div>
                         <div className="font-semibold text-sm text-[#161917] mt-0.5 leading-snug">
                           {item.name}

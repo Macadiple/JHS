@@ -157,16 +157,16 @@ function InquirySheetDocument({
               const isRestock = Boolean(
                 entry.restockInquiry || item.isOutOfStock || item.stockStatus === 'Out of Stock',
               );
-              const slCode = entry.slNo || item.itemCode;
               const variantLabel = formatQuoteVariantLabel(entry);
 
               return (
                 <tr
                   key={`${entry.itemId}-${entry.material ?? ''}-${entry.colour ?? ''}-${entry.unit}-${entry.sizeSpec ?? ''}-${idx}`}
+                  data-sl-no={entry.slNo || item.itemCode}
                   className="border-b border-[#DDD7C8]"
                 >
                   <td className="py-2.5 px-2.5 tabular-nums font-medium text-[#161917]/70 whitespace-nowrap">
-                    SL {slCode}
+                    {String(idx + 1).padStart(2, '0')}
                   </td>
                   <td className="py-2.5 px-2.5 font-semibold text-[#161917]">
                     <div>{item.name}</div>

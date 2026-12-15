@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { GOOGLE_SHEET_CSV_URL } from '../config/store';
 import { CATALOG_ITEMS } from '../data/catalog';
 import {
+  SHEET_CACHE_TTL_MS,
   buildCacheBustedSheetUrl,
   cleanCustomerNote,
+  clearLiveCatalogCache,
   fetchLiveCatalog,
   mapSheetCategory,
   mapSheetStockStatus,
@@ -115,11 +117,13 @@ test('parseGoogleSheetCsv skips banner rows, assigns dynamic item-01.. IDs, and 
 });
 
 test('fetchLiveCatalog appends cache-busting query param and falls back silently to bundled 93 items on error', async () => {
+  clearLiveCatalogCache();
   const busted = buildCacheBustedSheetUrl(GOOGLE_SHEET_CSV_URL, 1700000000000);
   assert.ok(busted.includes('&t=1700000000000'));
 
   let requestedUrl = '';
   const liveResult = await fetchLiveCatalog({
+    useCache: false,
     fetchImpl: (async (input: RequestInfo | URL) => {
       requestedUrl = String(input);
       return new Response(
@@ -133,7 +137,9 @@ test('fetchLiveCatalog appends cache-busting query param and falls back silently
   assert.equal(liveResult.items.length, 1);
   assert.match(requestedUrl, /&t=\d+$/);
 
+  clearLiveCatalogCache();
   const failedResult = await fetchLiveCatalog({
+    useCache: false,
     fetchImpl: (async () => {
       throw new Error('Network unreachable');
     }) as typeof fetch,
@@ -141,6 +147,69 @@ test('fetchLiveCatalog appends cache-busting query param and falls back silently
 
   assert.equal(failedResult.source, 'offline');
   assert.equal(failedResult.items.length, 93);
+});
+
+test('fetchLiveCatalog uses 5-minute TTL cache and triggers stale-while-revalidate when expired', async () => {
+  clearLiveCatalogCache();
+  let fetchCalls = 0;
+  let now = 1_700_000_000_000;
+
+  const makeFetch = (productName: string): typeof fetch =>
+    (async () => {
+      fetchCalls += 1;
+      return new Response(
+        `SL No,Category,Product Name,Unit,Status\n01,"Locks, Latches & Security",${productName},Piece,In Stock\n`,
+        { status: 200 },
+      );
+    }) as typeof fetch;
+
+  // 1. Cold fetch populates cache
+  const first = await fetchLiveCatalog({
+    useCache: true,
+    fetchImpl: makeFetch('Albion Lock v1'),
+    nowFn: () => now,
+  });
+  assert.equal(first.source, 'live');
+  assert.equal(first.items[0].name, 'Albion Lock v1');
+  assert.equal(first.syncedAt?.getTime(), now);
+  assert.equal(fetchCalls, 1);
+
+  // 2. Within 5-minute TTL -> served immediately from cache without network call
+  now += SHEET_CACHE_TTL_MS - 1_000;
+  const cached = await fetchLiveCatalog({
+    useCache: true,
+    fetchImpl: makeFetch('Albion Lock v2'),
+    nowFn: () => now,
+  });
+  assert.equal(cached.items[0].name, 'Albion Lock v1');
+  assert.equal(fetchCalls, 1);
+
+  // 3. Past 5-minute TTL -> returns stale immediately & revalidates in background
+  now += 2_000;
+  let backgroundUpdatedName = '';
+  const stale = await fetchLiveCatalog({
+    useCache: true,
+    fetchImpl: makeFetch('Albion Lock v2'),
+    nowFn: () => now,
+    onBackgroundUpdate: (fresh) => {
+      backgroundUpdatedName = fresh.items[0]?.name ?? '';
+    },
+  });
+  assert.equal(stale.items[0].name, 'Albion Lock v1');
+  await new Promise((resolve) => setTimeout(resolve, 15));
+  assert.equal(backgroundUpdatedName, 'Albion Lock v2');
+  assert.equal(fetchCalls, 2);
+
+  // 4. forceRefresh bypasses cache
+  const forced = await fetchLiveCatalog({
+    useCache: true,
+    forceRefresh: true,
+    fetchImpl: makeFetch('Albion Lock v3'),
+    nowFn: () => now,
+  });
+  assert.equal(forced.items[0].name, 'Albion Lock v3');
+  assert.equal(fetchCalls, 3);
+  clearLiveCatalogCache();
 });
 
 test('Stock Qty = 0 triggers Out of Stock and availability filter + WhatsApp/Email exports include [STOCK REQUEST - CURRENTLY OUT OF STOCK]', () => {

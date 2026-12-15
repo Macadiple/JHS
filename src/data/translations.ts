@@ -49,6 +49,8 @@ export interface Translations {
     activeFilterPrefix: string;
     clearFilter: string;
     marqueeHint: string;
+    moreBrands: string;
+    lessBrands: string;
   };
   catalog: {
     eyebrow: string;
@@ -90,6 +92,8 @@ export interface Translations {
     colourLabel: string;
     rateOnQuote: string;
     optionsSuffix: string;
+    perPrefix: string;
+    unitNames: Record<string, string>;
     stockStatuses: Record<StockStatus, string>;
   };
   modal: {
@@ -187,6 +191,12 @@ export interface Translations {
     whatsappCta: string;
     directionsCta: string;
     mapTitle: string;
+    loadMapCta: string;
+    openInMapsCta: string;
+    openNowBadge: string;
+    closedNowBadge: string;
+    todayLabel: string;
+    copyrightText: string;
     linksHeading: string;
     linkCatalog: string;
     linkClients: string;
@@ -268,6 +278,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       activeFilterPrefix: 'Filtering by brand:',
       clearFilter: 'Clear Filter',
       marqueeHint: 'Click any brand to filter the catalogue',
+      moreBrands: 'More brands',
+      lessBrands: 'Less brands',
     },
     catalog: {
       eyebrow: 'Complete Shop Inventory',
@@ -305,13 +317,27 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         'Currently out of stock (0 available) — click Request Stock to add this item to your Quote List for restock confirmation.',
       requestStock: 'Request Stock',
       stockRequestTag: 'Stock Request (Currently Out of Stock)',
-      availabilityAll: 'All Items',
-      availabilityInStock: 'In Stock Only',
+      availabilityAll: 'All',
+      availabilityInStock: 'In Stock',
       availabilityOutOfStock: 'Out of Stock',
       materialLabel: 'Material / Spec:',
       colourLabel: 'Colour:',
       rateOnQuote: 'Confirm via Quote / WhatsApp',
       optionsSuffix: 'options',
+      perPrefix: 'per',
+      unitNames: {
+        Piece: 'piece',
+        Box: 'box',
+        Kg: 'kg',
+        Pack: 'pack',
+        Tin: 'tin',
+        Roll: 'roll',
+        Pair: 'pair',
+        Tube: 'tube',
+        Can: 'can',
+        Bottle: 'bottle',
+        Sheet: 'sheet',
+      },
       stockStatuses: {
         'In Stock': 'In Stock',
         'Low Stock': 'Low Stock',
@@ -320,7 +346,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       },
     },
     modal: {
-      stockCatalogPrefix: 'Stock Catalogue · Item',
+      stockCatalogPrefix: 'Stock Catalogue',
       category: 'Category',
       brandType: 'Brand / Type',
       standardUnit: 'Standard Unit',
@@ -346,26 +372,26 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       enquirySubtext:
         'Sending a site requirement or bulk hardware schedule? Fill in your project details and item quantities below—we will respond quickly on WhatsApp or email with current market rates and ready-stock confirmation.',
       enquiryHighlights: [
-        'Fast counter-rate quotation for project sites & corporate procurement',
-        'Full locksets, door fittings, adhesives, cutting discs, and site consumables',
-        'Karwan Bazar dispatch or direct walk-in collection at Shop # 71',
+        'Fast counter-rate quotes for project sites & corporate buyers',
+        'Full stock of locksets, fittings, adhesives, discs & consumables',
+        'Karwan Bazar dispatch or walk-in pickup at Shop # 71',
       ],
       nameLabel: 'Name',
       namePlaceholder: 'Your full name',
       companyLabel: 'Company',
-      companyPlaceholder: 'Company / developer / contractor name',
+      companyPlaceholder: 'Company / developer / contractor (optional)',
       phoneLabel: 'Phone',
       phonePlaceholder: 'e.g. +880 17XX-XXXXXX',
       locationLabel: 'Project or Site Location',
-      locationPlaceholder: 'e.g. Gulshan, Dhanmondi, Uttara, Banani...',
+      locationPlaceholder: 'e.g. Gulshan, Dhanmondi, Uttara (optional)',
       itemsLabel: 'Items & Quantities',
       itemsPlaceholder:
-        'Example:\n- Albion Door Cylinder Lock x 20 pcs\n- 4" SS Hinges (4mm) x 40 pairs\n- Fevicol-SH 5kg x 6 tins\n- Tata 4" Cutting Disc x 100 pcs',
+        'Example:\n- Albion Door Cylinder Lock x 20 pcs\n- 4" SS Hinges (4mm) x 40 pairs\n- Fevicol-SH 5kg x 6 tins',
       requiredTag: 'Required',
       optionalTag: 'Optional',
       sendWhatsAppBtn: 'Send Enquiry on WhatsApp',
       sendEmailBtn: 'Send via Email',
-      boqNote: 'Have a BOQ or item list photo? Send it on WhatsApp after this message.',
+      boqNote: 'Have a BOQ photo? Send it on WhatsApp after this message.',
       boqWhatsAppBtn: 'Send BOQ Photo on WhatsApp',
       errNameRequired: 'Please enter your name.',
       errPhoneRequired: 'Please enter a valid phone number.',
@@ -424,6 +450,12 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       whatsappCta: 'WhatsApp',
       directionsCta: 'Get Directions',
       mapTitle: 'Janata Hardware Store Location on Google Maps',
+      loadMapCta: 'Load Map',
+      openInMapsCta: 'Open in Google Maps',
+      openNowBadge: 'Open now',
+      closedNowBadge: 'Closed now',
+      todayLabel: 'Today',
+      copyrightText: '© 2026 Janata Hardware Store',
       linksHeading: 'Quick Links',
       linkCatalog: 'Catalogue',
       linkClients: 'Clients',
@@ -504,6 +536,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       activeFilterPrefix: 'নির্বাচিত ব্র্যান্ড:',
       clearFilter: 'ফিল্টার মুছুন',
       marqueeHint: 'ক্যাটালগ ফিল্টার করতে যেকোনো ব্র্যান্ডে ক্লিক করুন',
+      moreBrands: 'আরও ব্র্যান্ড',
+      lessBrands: 'কম দেখুন',
     },
     catalog: {
       eyebrow: 'সম্পূর্ণ ইন-শপ ইনভেন্টরি',
@@ -524,7 +558,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       resetAllFilters: 'সব ফিল্টার রিসেট করুন',
       unitLabel: 'একক',
       details: 'বিস্তারিত',
-      requestPrice: 'দর জানতে চান',
+      requestPrice: 'দর জানুন',
       browseMore: 'আরও দেখুন',
       showLess: 'কম দেখুন',
       tableCode: 'কোড',
@@ -541,13 +575,27 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         'বর্তমানে স্টকে নেই (০ স্টক) — স্টকের অনুরোধ করতে কোটেশন লিস্টে যোগ করুন।',
       requestStock: 'স্টকের অনুরোধ করুন',
       stockRequestTag: 'স্টক অনুরোধ (বর্তমানে স্টকে নেই)',
-      availabilityAll: 'সব পণ্য',
-      availabilityInStock: 'শুধু স্টকে আছে',
+      availabilityAll: 'সব',
+      availabilityInStock: 'স্টকে আছে',
       availabilityOutOfStock: 'স্টকে নেই',
       materialLabel: 'উপাদান / স্পেক:',
       colourLabel: 'রং:',
       rateOnQuote: 'কোটেশন বা হোয়াটসঅ্যাপে দর জানুন',
       optionsSuffix: 'টি অপশন',
+      perPrefix: 'প্রতি',
+      unitNames: {
+        Piece: 'পিস',
+        Box: 'বক্স',
+        Kg: 'কেজি',
+        Pack: 'প্যাক',
+        Tin: 'টিন',
+        Roll: 'রোল',
+        Pair: 'জোড়া',
+        Tube: 'টিউব',
+        Can: 'ক্যান',
+        Bottle: 'বোতল',
+        Sheet: 'শিট',
+      },
       stockStatuses: {
         'In Stock': 'স্টকে আছে',
         'Low Stock': 'স্টক কম',
@@ -556,7 +604,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       },
     },
     modal: {
-      stockCatalogPrefix: 'স্টক ক্যাটালগ · কোড',
+      stockCatalogPrefix: 'স্টক ক্যাটালগ',
       category: 'ক্যাটাগরি',
       brandType: 'ব্র্যান্ড / ধরন',
       standardUnit: 'সাধারণ একক',
@@ -582,26 +630,26 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       enquirySubtext:
         'প্রজেক্ট সাইট বা পাইকারি হার্ডওয়্যার তালিকার জন্য নিচের ফর্মটি পূরণ করুন—আমরা দ্রুত হোয়াটসঅ্যাপ বা ইমেইলে বর্তমান বাজারদর ও স্টকের তথ্য জানাব।',
       enquiryHighlights: [
-        'প্রজেক্ট সাইট ও কর্পোরেট প্রকিউরমেন্টের জন্য দ্রুত কোটেশন',
-        'তালা, দরজার ফিটিংস, আঠা, কাটিং ডিস্ক ও সাইট মালামালের সম্পূর্ণ স্টক',
-        'কারওয়ান বাজার দোকান নং ৭১ থেকে সরাসরি সংগ্রহ বা ডিসপ্যাচ সুবিধা',
+        'প্রজেক্ট সাইট ও কর্পোরেট ক্রেতাদের জন্য দ্রুত কাউন্টার দর',
+        'তালা, ফিটিংস, আঠা, ডিস্ক ও সাইট মালামালের সম্পূর্ণ স্টক',
+        'কারওয়ান বাজার দোকান নং ৭১ থেকে সরাসরি সংগ্রহ বা ডিসপ্যাচ',
       ],
       nameLabel: 'নাম',
       namePlaceholder: 'আপনার পূর্ণ নাম',
       companyLabel: 'প্রতিষ্ঠানের নাম',
-      companyPlaceholder: 'কোম্পানি / ডেভেলপার / কন্ট্রাক্টর',
+      companyPlaceholder: 'কোম্পানি / ডেভেলপার / কন্ট্রাক্টর (ঐচ্ছিক)',
       phoneLabel: 'ফোন নম্বর',
       phonePlaceholder: 'যেমন: +880 17XX-XXXXXX',
       locationLabel: 'প্রজেক্ট বা সাইটের অবস্থান',
-      locationPlaceholder: 'যেমন: গুলশান, ধানমন্ডি, উত্তরা, বনানী...',
+      locationPlaceholder: 'যেমন: গুলশান, ধানমন্ডি, উত্তরা (ঐচ্ছিক)',
       itemsLabel: 'পণ্যের তালিকা ও পরিমাণ',
       itemsPlaceholder:
-        'উদাহরণ:\n- Albion Door Cylinder Lock × ২০ পিস\n- ৪" এসএস কব্জা (৪ মিমি) × ৪০ জোড়া\n- Fevicol-SH ৫ কেজি × ৬ টিন\n- Tata ৪" কাটিং ডিস্ক × ১০০ পিস',
+        'উদাহরণ:\n- Albion Door Cylinder Lock × ২০ পিস\n- ৪" এসএস কব্জা (৪ মিমি) × ৪০ জোড়া\n- Fevicol-SH ৫ কেজি × ৬ টিন',
       requiredTag: 'আবশ্যক',
       optionalTag: 'ঐচ্ছিক',
       sendWhatsAppBtn: 'হোয়াটসঅ্যাপে এনকোয়ারি পাঠান',
       sendEmailBtn: 'ইমেইলে পাঠান',
-      boqNote: 'আপনার কাছে BOQ বা পণ্যের তালিকার ছবি আছে? এই মেসেজের পরে হোয়াটসঅ্যাপে পাঠিয়ে দিন।',
+      boqNote: 'আপনার কাছে BOQ ছবি আছে? এই মেসেজের পরে হোয়াটসঅ্যাপে পাঠিয়ে দিন।',
       boqWhatsAppBtn: 'হোয়াটসঅ্যাপে BOQ ছবি পাঠান',
       errNameRequired: 'অনুগ্রহ করে আপনার নাম লিখুন।',
       errPhoneRequired: 'অনুগ্রহ করে একটি সঠিক ফোন নম্বর লিখুন।',
@@ -660,6 +708,12 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       whatsappCta: 'হোয়াটসঅ্যাপ',
       directionsCta: 'দিকনির্দেশনা দেখুন',
       mapTitle: 'গুগল ম্যাপে জনতা হার্ডওয়্যার স্টোরের অবস্থান',
+      loadMapCta: 'ম্যাপ লোড করুন',
+      openInMapsCta: 'গুগল ম্যাপে দেখুন',
+      openNowBadge: 'এখন খোলা',
+      closedNowBadge: 'এখন বন্ধ',
+      todayLabel: 'আজ',
+      copyrightText: '© ২০২৬ জনতা হার্ডওয়্যার স্টোর',
       linksHeading: 'দ্রুত লিংক',
       linkCatalog: 'স্টক তালিকা',
       linkClients: 'ক্লায়েন্ট',
