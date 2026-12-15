@@ -74,7 +74,7 @@ export function BrandLogoMarquee({
                 [item.logo]: true,
               }))
             }
-            className="max-h-full max-w-full w-auto h-auto object-contain transition-transform duration-200 group-hover:scale-[1.03]"
+            className="max-h-full max-w-full w-auto h-auto object-contain transition-transform duration-200 group-hover:scale-[1.04]"
           />
         )}
       </button>
@@ -85,15 +85,15 @@ export function BrandLogoMarquee({
     <section
       aria-label={t.brands.heading}
       data-testid="brand-logo-marquee"
-      className="no-print bg-[#F7F4EC] border-b border-[#DDD7C8]/80 pt-7 pb-6 sm:pt-8 sm:pb-7"
+      className="no-print bg-[#F7F4EC] border-b border-[#DDD7C8]/80 pt-8 pb-7 sm:pt-10 sm:pb-9"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mb-4">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#1B4332]">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 mb-5">
+          <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
+            <h2 className="font-slab font-bold text-xl sm:text-2xl text-[#161917] tracking-tight">
               {t.brands.heading}
             </h2>
-            <span className="text-xs text-[#161917]/55">
+            <span className="text-xs sm:text-sm text-[#161917]/60">
               {t.brands.marqueeHint}
             </span>
           </div>
@@ -114,7 +114,7 @@ export function BrandLogoMarquee({
         </div>
 
         {/* Seamless Left-Sliding Marquee Viewport with Soft Cream Edge Fades */}
-        <div className="relative overflow-hidden py-1 -my-1">
+        <div className="relative overflow-hidden py-1.5 -my-1.5">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-y-0 left-0 w-8 sm:w-16 z-10 bg-gradient-to-r from-[#F7F4EC] to-transparent"

@@ -30,4 +30,9 @@ export const FEATURED_BRAND_LOGOS: BrandLogoItem[] = [
     filterKey: 'Albion',
     logo: '/brands/albion.jpg',
   },
+  {
+    name: 'Linde',
+    filterKey: 'Linde',
+    logo: '/brands/linde.png',
+  },
 ];
