@@ -22,6 +22,7 @@ import { fetchLiveCatalog, type CatalogSyncStatus } from './utils/sheetSync';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { SearchFilterBar } from './components/SearchFilterBar';
+import { BrandLogoMarquee } from './components/BrandLogoMarquee';
 import { CatalogSection } from './components/CatalogSection';
 import { ClientPlaques } from './components/ClientPlaques';
 import { TradeSection } from './components/TradeSection';
@@ -351,6 +352,16 @@ export default function App() {
     document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const handleSelectBrandFromMarquee = (brand: BrandFilter) => {
+    if (brand !== 'All Brands') {
+      setSearchQuery('');
+      setSelectedCategory('All');
+      setAvailabilityFilter('all');
+    }
+    setSelectedBrand(brand);
+    scrollToCatalog();
+  };
+
   return (
     <div className="min-h-screen bg-[#F7F4EC] text-[#161917] flex flex-col">
       <Navbar
@@ -374,6 +385,13 @@ export default function App() {
             onShowResults={scrollToCatalog}
           />
         </Hero>
+
+        {/* Clickable Left-Sliding Brands We Stock Logo Marquee */}
+        <BrandLogoMarquee
+          t={t}
+          selectedBrand={selectedBrand}
+          onSelectBrand={handleSelectBrandFromMarquee}
+        />
 
         {/* 2. Warm Cream Stock Catalogue (integrated Brands We Stock + 6/9 Browse More) */}
         <CatalogSection

@@ -48,6 +48,7 @@ export interface Translations {
     allBrands: string;
     activeFilterPrefix: string;
     clearFilter: string;
+    marqueeHint: string;
   };
   catalog: {
     eyebrow: string;
@@ -266,10 +267,11 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       },
     },
     brands: {
-      heading: 'Brands We Stock',
+      heading: 'Featured Brands',
       allBrands: 'All Brands',
       activeFilterPrefix: 'Filtering by brand:',
       clearFilter: 'Clear Filter',
+      marqueeHint: 'Click any brand to filter the catalogue',
     },
     catalog: {
       eyebrow: 'Complete Shop Inventory',
@@ -505,10 +507,11 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       },
     },
     brands: {
-      heading: 'আমাদের স্টকের ব্র্যান্ডসমূহ',
+      heading: 'জনপ্রিয় ব্র্যান্ডসমূহ',
       allBrands: 'সব ব্র্যান্ড',
       activeFilterPrefix: 'নির্বাচিত ব্র্যান্ড:',
       clearFilter: 'ফিল্টার মুছুন',
+      marqueeHint: 'ক্যাটালগ ফিল্টার করতে যেকোনো ব্র্যান্ডে ক্লিক করুন',
     },
     catalog: {
       eyebrow: 'সম্পূর্ণ ইন-শপ ইনভেন্টরি',

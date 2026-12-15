@@ -78,6 +78,34 @@
   }
 }
 
+/* Smooth infinite left-sliding brand logo marquee */
+@keyframes brand-marquee-left {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.brand-marquee-track {
+  animation: brand-marquee-left 28s linear infinite;
+  will-change: transform;
+}
+
+.brand-marquee-track:hover,
+.brand-marquee-track:focus-within {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-marquee-track {
+    animation: none;
+    overflow-x: auto;
+    max-width: 100%;
+  }
+}
+
 @media print {
   .no-print {
     display: none !important;

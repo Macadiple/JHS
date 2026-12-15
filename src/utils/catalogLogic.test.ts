@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getWhatsAppContactInfo } from '../config/store';
+import { FEATURED_BRAND_LOGOS } from '../data/brandLogos';
 import {
   CATALOG_ITEMS,
   FEATURED_BRANDS,
@@ -44,6 +45,25 @@ test('centralised shopInfo contains verified Karwan Bazar details and Google Map
   assert.ok(getGoogleMapsEmbedUrl('Karwan Bazar').endsWith('&output=embed'));
   assert.equal(SHOP_INFO.mapShareUrl, 'https://maps.app.goo.gl/vU2YZ1uMTneiJ7xy9');
   assert.ok(getGoogleMapsDirectionsUrl().includes('https://www.google.com/maps/dir/?api=1&destination='));
+});
+
+test('FEATURED_BRAND_LOGOS uses local /brands/ paths and matches exact stocked brand filter keys', () => {
+  assert.deepEqual(
+    FEATURED_BRAND_LOGOS.map((b) => ({ name: b.name, filterKey: b.filterKey, logo: b.logo })),
+    [
+      { name: 'Fevicol', filterKey: 'Fevicol', logo: '/brands/fevicol.jpg' },
+      { name: 'Dr. Fixit', filterKey: 'Dr. Fixit', logo: '/brands/dr-fixit.jpg' },
+      { name: 'Guli', filterKey: 'Guli', logo: '/brands/guli.png' },
+      { name: 'Albion', filterKey: 'Albion', logo: '/brands/albion.jpg' },
+    ],
+  );
+  const catalogBrands = new Set(CATALOG_ITEMS.map((item) => item.brand.toLowerCase()));
+  for (const entry of FEATURED_BRAND_LOGOS) {
+    assert.ok(
+      catalogBrands.has(entry.filterKey.toLowerCase()),
+      `Expected ${entry.filterKey} to exist in CATALOG_ITEMS`,
+    );
+  }
 });
 
 test('catalog contains 93 items with clean alphanumeric item-01..item-93 IDs and 6 category counts', () => {
