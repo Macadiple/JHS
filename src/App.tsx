@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CATALOG_BY_ID,
   CATALOG_ITEMS,
   type BrandFilter,
   type CatalogItem,
@@ -11,8 +10,12 @@ import {
 } from './data/catalog';
 import { TRANSLATIONS, type Language } from './data/translations';
 import {
+  MAX_ITEM_NOTE_LENGTH,
   generateInquiryRef,
   getCategoryCounts,
+  normalizeSearchQuery,
+  parseSavedQuoteEntries,
+  trackAnalyticsEvent,
   upsertQuoteEntry,
   type QuoteEntry,
   type StockAvailabilityFilter,
@@ -42,19 +45,7 @@ interface ToastMessage {
 
 function loadSavedQuote(): QuoteEntry[] {
   try {
-    const raw = localStorage.getItem(QUOTE_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (entry): entry is QuoteEntry =>
-        entry &&
-        typeof entry.itemId === 'string' &&
-        (Boolean(CATALOG_BY_ID[entry.itemId]) || /^item-\d+$/i.test(entry.itemId)) &&
-        typeof entry.qty === 'number' &&
-        entry.qty > 0 &&
-        typeof entry.unit === 'string',
-    );
+    return parseSavedQuoteEntries(localStorage.getItem(QUOTE_STORAGE_KEY));
   } catch {
     return [];
   }
@@ -88,9 +79,11 @@ export default function App() {
   const [quoteEntries, setQuoteEntries] = useState<QuoteEntry[]>(() => loadSavedQuote());
   const [referenceNumber, setReferenceNumber] = useState<string>(() => generateInquiryRef());
   const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
   const [projectRef, setProjectRef] = useState('');
   const [quoteNotes, setQuoteNotes] = useState('');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const lastTrackedEmptySearchRef = useRef<string>('');
 
   const t = TRANSLATIONS[language];
 
@@ -111,14 +104,14 @@ export default function App() {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setDebouncedSearchQuery(searchInput);
+      setDebouncedSearchQuery(normalizeSearchQuery(searchInput));
     }, 200);
     return () => window.clearTimeout(timer);
   }, [searchInput]);
 
   const applyImmediateSearch = useCallback((query: string) => {
     setSearchInput(query);
-    setDebouncedSearchQuery(query);
+    setDebouncedSearchQuery(normalizeSearchQuery(query));
   }, []);
 
   const filteredGroups = useMemo(
@@ -131,6 +124,21 @@ export default function App() {
       }),
     [groupedCatalog, selectedCategory, selectedBrand, debouncedSearchQuery, availabilityFilter],
   );
+
+  useEffect(() => {
+    if (syncStatus === 'syncing') return;
+    if (!debouncedSearchQuery) {
+      lastTrackedEmptySearchRef.current = '';
+      return;
+    }
+    if (
+      filteredGroups.length === 0 &&
+      lastTrackedEmptySearchRef.current !== debouncedSearchQuery
+    ) {
+      lastTrackedEmptySearchRef.current = debouncedSearchQuery;
+      trackAnalyticsEvent('search_no_results');
+    }
+  }, [syncStatus, debouncedSearchQuery, filteredGroups.length]);
 
   const activeModalGroup = useMemo(() => {
     if (!activeModalState) return null;
@@ -283,26 +291,18 @@ export default function App() {
       }),
     );
 
-    const nameLower = item.name.toLowerCase();
-    const variantParts = [resolvedMaterial, resolvedColour]
-      .filter((part): part is string => Boolean(part && !nameLower.includes(part.toLowerCase())))
-      .join(' / ');
-    const variantTag = variantParts ? ` (${variantParts})` : '';
-    const specTag = sizeSpec?.trim() ? ` [${sizeSpec.trim()}]` : '';
+    trackAnalyticsEvent('add_to_quote');
+
     if (isOutOfStock) {
       showToast(
         language === 'bn'
-          ? `${item.name}${variantTag}${specTag} (${qty} ${unit}) — স্টকের অনুরোধ যুক্ত হয়েছে`
-          : `Added ${item.name}${variantTag}${specTag} (${qty} ${unit}) — Stock Request (Currently Out of Stock)`,
+          ? `${t.catalog.addedToast} — ${t.catalog.stockRequestTag}`
+          : `${t.catalog.addedToast} — ${t.catalog.stockRequestTag}`,
       );
       setQuoteDrawerOpen(true);
       return;
     }
-    showToast(
-      language === 'bn'
-        ? `${item.name}${variantTag}${specTag} (${qty} ${unit}) কোটেশন লিস্টে যুক্ত হয়েছে`
-        : `Added ${item.name}${variantTag}${specTag} (${qty} ${unit}) to Quote List`,
-    );
+    showToast(t.catalog.addedToast);
   };
 
   const handleAddMultipleToQuote = (
@@ -328,6 +328,7 @@ export default function App() {
         prev,
       ),
     );
+    trackAnalyticsEvent('add_to_quote');
     showToast(
       language === 'bn'
         ? `${label} কোটেশন লিস্টে যুক্ত হয়েছে`
@@ -338,11 +339,16 @@ export default function App() {
 
   const handleUpdateQuoteQty = (index: number, delta: number) => {
     setQuoteEntries((prev) =>
-      prev
-        .map((entry, idx) =>
-          idx === index ? { ...entry, qty: entry.qty + delta } : entry,
-        )
-        .filter((entry) => entry.qty > 0),
+      prev.map((entry, idx) =>
+        idx === index ? { ...entry, qty: Math.max(1, entry.qty + delta) } : entry,
+      ),
+    );
+  };
+
+  const handleSetQuoteQty = (index: number, nextQty: number) => {
+    const safeQty = Math.max(1, Math.floor(nextQty));
+    setQuoteEntries((prev) =>
+      prev.map((entry, idx) => (idx === index ? { ...entry, qty: safeQty } : entry)),
     );
   };
 
@@ -356,6 +362,15 @@ export default function App() {
     setQuoteEntries((prev) =>
       prev.map((entry, idx) =>
         idx === index ? { ...entry, sizeSpec: sizeSpec || undefined } : entry,
+      ),
+    );
+  };
+
+  const handleUpdateQuoteItemNote = (index: number, itemNote: string) => {
+    const clamped = itemNote.slice(0, MAX_ITEM_NOTE_LENGTH);
+    setQuoteEntries((prev) =>
+      prev.map((entry, idx) =>
+        idx === index ? { ...entry, itemNote: clamped || undefined } : entry,
       ),
     );
   };
@@ -392,7 +407,11 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F4EC] text-[#161917] flex flex-col">
+    <div
+      className={`min-h-screen bg-[#F7F4EC] text-[#161917] flex flex-col print:min-h-0 print:bg-white print:pb-0 ${
+        quoteEntries.length > 0 ? 'pb-16 md:pb-0' : ''
+      }`}
+    >
       <Navbar
         language={language}
         onLanguageChange={handleLanguageChange}
@@ -461,8 +480,13 @@ export default function App() {
       {/* 5. Deep Forest Green Visit Shop & Footer with Map */}
       <Footer t={t} language={language} />
 
-      {/* 6. Responsive Floating WhatsApp (Compact badge on mobile, pill on desktop, hidden on Trade section) */}
-      <FloatingActions t={t} />
+      {/* 6. Floating Back-to-Top, WhatsApp, and Mobile Sticky Quote Bar */}
+      <FloatingActions
+        t={t}
+        language={language}
+        quoteCount={quoteEntries.length}
+        onOpenQuote={() => setQuoteDrawerOpen(true)}
+      />
 
       <ProductModal
         t={t}
@@ -475,6 +499,7 @@ export default function App() {
 
       <QuoteDrawer
         t={t}
+        language={language}
         catalogById={catalogById}
         isOpen={quoteDrawerOpen}
         onClose={() => setQuoteDrawerOpen(false)}
@@ -482,39 +507,49 @@ export default function App() {
         referenceNumber={referenceNumber}
         customerName={customerName}
         onCustomerNameChange={setCustomerName}
+        customerPhone={customerPhone}
+        onCustomerPhoneChange={setCustomerPhone}
         projectRef={projectRef}
         onProjectRefChange={setProjectRef}
         notes={quoteNotes}
         onNotesChange={setQuoteNotes}
         onUpdateQty={handleUpdateQuoteQty}
+        onSetQty={handleSetQuoteQty}
         onUpdateUnit={handleUpdateQuoteUnit}
         onUpdateSizeSpec={handleUpdateQuoteSizeSpec}
+        onUpdateItemNote={handleUpdateQuoteItemNote}
         onRemoveItem={handleRemoveQuoteItem}
         onClearAll={handleClearQuote}
+        onCopyText={copyToClipboard}
         onOpenInquirySheet={() => {
           setQuoteDrawerOpen(false);
           setInquirySheetOpen(true);
         }}
-        onCopyText={copyToClipboard}
         onNotify={showToast}
       />
 
       <InquirySheetModal
         t={t}
+        language={language}
         catalogById={catalogById}
         isOpen={inquirySheetOpen}
         onClose={() => setInquirySheetOpen(false)}
         entries={quoteEntries}
         referenceNumber={referenceNumber}
         customerName={customerName}
+        customerPhone={customerPhone}
         projectRef={projectRef}
         notes={quoteNotes}
+        onNotify={showToast}
       />
 
       {/* Toast Notifications (clears mobile sticky bar cleanly, bottom-left on desktop) */}
       <div
         aria-live="polite"
-        className="no-print fixed bottom-20 md:bottom-6 left-4 right-4 sm:right-auto sm:left-5 z-[60] pointer-events-none flex flex-col gap-2 sm:max-w-sm"
+        data-testid="toast-container"
+        className={`no-print fixed left-4 right-4 sm:right-auto sm:left-5 z-[60] pointer-events-none flex flex-col gap-2 sm:max-w-sm ${
+          quoteEntries.length > 0 ? 'bottom-20 md:bottom-6' : 'bottom-5 md:bottom-6'
+        }`}
       >
         {toasts.slice(-2).map((toast) => (
           <div

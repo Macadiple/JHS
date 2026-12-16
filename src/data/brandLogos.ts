@@ -37,9 +37,9 @@ export const FEATURED_BRAND_LOGOS: BrandLogoItem[] = [
     scale: 1.35,
   },
   {
-    name: 'Linde',
-    filterKey: 'Linde',
-    logo: '/brands/linde.png',
+    name: 'ESAB',
+    filterKey: 'ESAB',
+    logo: '/brands/esab.png',
     scale: 0.94,
   },
   {

@@ -262,7 +262,7 @@ const KNOWN_BRAND_MATCHERS: Array<{ pattern: RegExp; brand: string }> = [
   { pattern: /\bmobaj\b/i, brand: 'Mobaj' },
   { pattern: /\brooftex\b/i, brand: 'Rooftex' },
   { pattern: /\bsprayway\b/i, brand: 'Sprayway' },
-  { pattern: /\blinde\b/i, brand: 'Linde' },
+  { pattern: /\besab\b/i, brand: 'ESAB' },
   { pattern: /\bsalam\b/i, brand: 'Salam' },
   { pattern: /\bcrystal\b/i, brand: 'Crystal' },
   { pattern: /\bchina\s*&\s*korea\b/i, brand: 'China & Korea' },
@@ -420,6 +420,7 @@ interface HeaderColumnMap {
   colourIdx: number;
   priceIdx: number;
   sizeSpecIdx: number;
+  aliasesIdx: number;
 }
 
 function detectHeaderColumns(rows: string[][]): HeaderColumnMap | null {
@@ -532,6 +533,14 @@ function detectHeaderColumns(rows: string[][]): HeaderColumnMap | null {
       const sizeSpecIdx = normalized.findIndex(
         (h) => h === 'size/spec' || h === 'size / spec' || h === 'spec' || h === 'specification',
       );
+      const aliasesIdx = normalized.findIndex(
+        (h) =>
+          h === 'aliases' ||
+          h === 'alias' ||
+          h === 'search aliases' ||
+          h === 'keywords' ||
+          h === 'tags',
+      );
 
       return {
         headerRowIndex: r,
@@ -551,6 +560,7 @@ function detectHeaderColumns(rows: string[][]): HeaderColumnMap | null {
         colourIdx,
         priceIdx,
         sizeSpecIdx,
+        aliasesIdx,
       };
     }
   }
@@ -660,6 +670,15 @@ export function parseGoogleSheetCsv(
     const rawPrice = cols.priceIdx >= 0 ? row[cols.priceIdx] : undefined;
     const price = parseBdtPrice(rawPrice);
 
+    const rawAliases = cols.aliasesIdx >= 0 ? (row[cols.aliasesIdx] ?? '') : '';
+    const sheetAliases = rawAliases
+      .split(/[,،]+/)
+      .map((token) => token.trim().replace(/\s+/g, ' '))
+      .filter(Boolean);
+    const mergedKeywords = Array.from(
+      new Set([...(matchedSeed?.keywords ?? []), ...sheetAliases]),
+    );
+
     parsedItems.push({
       id: `item-${paddedIndex}`,
       itemCode,
@@ -675,7 +694,7 @@ export function parseGoogleSheetCsv(
       ...(ledgerPage ? { ledgerPage } : {}),
       ...(note ? { note } : {}),
       ...(image ? { image, imageUrl: image } : {}),
-      ...(matchedSeed?.keywords ? { keywords: matchedSeed.keywords } : {}),
+      ...(mergedKeywords.length > 0 ? { keywords: mergedKeywords } : {}),
       ...(parentProduct ? { parentProduct } : {}),
       ...(material ? { material } : {}),
       ...(colour ? { colour } : {}),

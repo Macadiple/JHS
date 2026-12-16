@@ -94,3 +94,19 @@ export function formatSyncTimestamp(date: Date, language: 'en' | 'bn'): string {
     return `${h12}:${m} ${suffix}`;
   }
 }
+
+export function formatDhakaDate(date: Date = new Date(), language: 'en' | 'bn' = 'en'): string {
+  try {
+    return new Intl.DateTimeFormat(language === 'bn' ? 'bn-BD' : 'en-GB', {
+      timeZone: 'Asia/Dhaka',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    }).format(date);
+  } catch {
+    const shifted = new Date(date.getTime() + DHAKA_UTC_OFFSET_MS);
+    const day = String(shifted.getUTCDate()).padStart(2, '0');
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return `${day} ${months[shifted.getUTCMonth()]} ${shifted.getUTCFullYear()}`;
+  }
+}

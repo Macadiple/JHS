@@ -1,5 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  ChevronDown,
+  ChevronUp,
   Copy,
   Mail,
   MessageCircle,
@@ -17,17 +19,21 @@ import {
   type UnitOption,
 } from '../data/catalog';
 import { SHOP_INFO } from '../data/shopInfo';
-import type { Translations } from '../data/translations';
+import type { Language, Translations } from '../data/translations';
 import {
+  MAX_ITEM_NOTE_LENGTH,
   buildMailtoQuoteHref,
   buildWhatsAppQuoteMessage,
   buildWhatsAppUrl,
   formatQuoteVariantLabel,
+  toBengaliDigits,
+  trackAnalyticsEvent,
   type QuoteEntry,
 } from '../utils/catalogLogic';
 
 interface QuoteDrawerProps {
   t: Translations;
+  language: Language;
   catalogById: Record<string, CatalogItem>;
   isOpen: boolean;
   onClose: () => void;
@@ -35,22 +41,27 @@ interface QuoteDrawerProps {
   referenceNumber: string;
   customerName: string;
   onCustomerNameChange: (val: string) => void;
+  customerPhone: string;
+  onCustomerPhoneChange: (val: string) => void;
   projectRef: string;
   onProjectRefChange: (val: string) => void;
   notes: string;
   onNotesChange: (val: string) => void;
   onUpdateQty: (index: number, delta: number) => void;
+  onSetQty: (index: number, qty: number) => void;
   onUpdateUnit: (index: number, unit: UnitOption) => void;
   onUpdateSizeSpec: (index: number, sizeSpec: string) => void;
+  onUpdateItemNote: (index: number, itemNote: string) => void;
   onRemoveItem: (index: number) => void;
   onClearAll: () => void;
-  onOpenInquirySheet: () => void;
   onCopyText: (text: string, successMessage: string) => void;
+  onOpenInquirySheet: () => void;
   onNotify: (message: string) => void;
 }
 
 export function QuoteDrawer({
   t,
+  language,
   catalogById,
   isOpen,
   onClose,
@@ -58,22 +69,38 @@ export function QuoteDrawer({
   referenceNumber,
   customerName,
   onCustomerNameChange,
+  customerPhone,
+  onCustomerPhoneChange,
   projectRef,
   onProjectRefChange,
   notes,
   onNotesChange,
   onUpdateQty,
+  onSetQty,
   onUpdateUnit,
   onUpdateSizeSpec,
+  onUpdateItemNote,
   onRemoveItem,
   onClearAll,
-  onOpenInquirySheet,
   onCopyText,
+  onOpenInquirySheet,
   onNotify,
 }: QuoteDrawerProps) {
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [qtyDrafts, setQtyDrafts] = useState<Record<number, string>>({});
+  const clearTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setConfirmClear(false);
+      setQtyDrafts({});
+      if (clearTimerRef.current) {
+        window.clearTimeout(clearTimerRef.current);
+        clearTimerRef.current = null;
+      }
+      return;
+    }
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onClose();
@@ -83,10 +110,19 @@ export function QuoteDrawer({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  useEffect(() => {
+    return () => {
+      if (clearTimerRef.current) {
+        window.clearTimeout(clearTimerRef.current);
+      }
+    };
+  }, []);
+
   const whatsAppMessage = buildWhatsAppQuoteMessage({
     entries,
     referenceNumber,
     customerName,
+    customerPhone,
     projectRef,
     notes,
     catalogById,
@@ -98,6 +134,7 @@ export function QuoteDrawer({
     entries,
     referenceNumber,
     customerName,
+    customerPhone,
     projectRef,
     notes,
     catalogById,
@@ -105,32 +142,78 @@ export function QuoteDrawer({
 
   const handleCopyMessage = () => {
     if (entries.length === 0) {
-      onNotify('Add at least one item before copying your Quote List.');
+      onNotify(t.drawer.emptyActionToast);
       return;
     }
-    onCopyText(whatsAppMessage, 'Formatted quote message copied to clipboard.');
+    onCopyText(whatsAppMessage, t.drawer.copiedToast);
   };
 
   const handleWhatsAppFallbackClick = () => {
     if (entries.length === 0) {
-      onNotify('Add at least one item before sending a quote.');
+      onNotify(t.drawer.emptyActionToast);
       return;
     }
-    onCopyText(
-      whatsAppMessage,
-      'Formatted quote copied to clipboard!',
-    );
+    trackAnalyticsEvent('send_quote_whatsapp');
+    onCopyText(whatsAppMessage, t.drawer.copiedToast);
   };
 
-  const handlePrintPreview = () => {
+  const handlePrintQuote = () => {
     if (entries.length === 0) {
-      onNotify('Add at least one item before opening the Enquiry Sheet.');
+      onNotify(t.drawer.emptyActionToast);
       return;
     }
     onOpenInquirySheet();
   };
 
+  const handleClearClick = () => {
+    if (confirmClear) {
+      if (clearTimerRef.current) {
+        window.clearTimeout(clearTimerRef.current);
+        clearTimerRef.current = null;
+      }
+      setConfirmClear(false);
+      setQtyDrafts({});
+      onClearAll();
+      return;
+    }
+    setConfirmClear(true);
+    clearTimerRef.current = window.setTimeout(() => {
+      setConfirmClear(false);
+      clearTimerRef.current = null;
+    }, 3000);
+  };
+
+  const handleQtyInputChange = (idx: number, raw: string) => {
+    const digitsOnly = raw.replace(/[^\d]/g, '');
+    setQtyDrafts((prev) => ({ ...prev, [idx]: digitsOnly }));
+    if (digitsOnly !== '') {
+      const parsed = parseInt(digitsOnly, 10);
+      if (Number.isFinite(parsed) && parsed >= 1) {
+        onSetQty(idx, parsed);
+      }
+    }
+  };
+
+  const handleQtyInputBlur = (idx: number, currentQty: number) => {
+    const draft = qtyDrafts[idx];
+    if (draft !== undefined) {
+      const parsed = parseInt(draft, 10);
+      if (Number.isFinite(parsed) && parsed >= 1) {
+        onSetQty(idx, parsed);
+      } else {
+        onSetQty(idx, Math.max(1, currentQty));
+      }
+      setQtyDrafts((prev) => {
+        const next = { ...prev };
+        delete next[idx];
+        return next;
+      });
+    }
+  };
+
   if (!isOpen) return null;
+
+  const formattedCount = language === 'bn' ? toBengaliDigits(entries.length) : String(entries.length);
 
   return (
     <div
@@ -159,8 +242,8 @@ export function QuoteDrawer({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close Quote List drawer"
-            className="p-2 min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-md text-[#F7F4EC]/80 hover:text-white hover:bg-[#122D21] transition-colors"
+            aria-label={t.drawer.closeDrawerAria}
+            className="p-2 min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-md text-[#F7F4EC]/80 hover:text-white hover:bg-[#122D21] transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -181,7 +264,7 @@ export function QuoteDrawer({
             <>
               <div className="flex items-center justify-between text-xs pb-1">
                 <span className="font-medium text-[#161917]/70 tabular-nums">
-                  {entries.length}{' '}
+                  {formattedCount}{' '}
                   {entries.length === 1
                     ? t.drawer.lineItemSingular
                     : t.drawer.lineItemPlural}{' '}
@@ -189,10 +272,16 @@ export function QuoteDrawer({
                 </span>
                 <button
                   type="button"
-                  onClick={onClearAll}
-                  className="text-[#C1292E] font-semibold hover:underline"
+                  data-testid="quote-clear-all-btn"
+                  data-confirming={confirmClear ? 'true' : 'false'}
+                  onClick={handleClearClick}
+                  className={`font-semibold transition-colors cursor-pointer rounded px-2 py-1 ${
+                    confirmClear
+                      ? 'bg-[#C1292E] text-white'
+                      : 'text-[#C1292E] hover:underline'
+                  }`}
                 >
-                  {t.drawer.clearAll}
+                  {confirmClear ? t.drawer.clearAllConfirm : t.drawer.clearAll}
                 </button>
               </div>
 
@@ -206,10 +295,11 @@ export function QuoteDrawer({
                   entry.restockInquiry || item.isOutOfStock || item.stockStatus === 'Out of Stock',
                 );
                 const variantLabel = formatQuoteVariantLabel(entry);
+                const displayedQty = qtyDrafts[idx] ?? String(entry.qty);
 
                 return (
                   <div
-                    key={`${entry.itemId}-${entry.material ?? ''}-${entry.colour ?? ''}-${entry.unit}-${idx}`}
+                    key={`${entry.itemId}-${entry.material ?? ''}-${entry.colour ?? ''}-${entry.sizeSpec ?? ''}-${idx}`}
                     data-testid="quote-drawer-item"
                     data-sl-no={entry.slNo || item.itemCode}
                     className={`bg-white border rounded-lg p-3.5 space-y-2.5 ${
@@ -242,9 +332,6 @@ export function QuoteDrawer({
                             )}
                           </div>
                         )}
-                        <div className="text-[11px] mt-1 text-[#161917]/55">
-                          {t.catalog.rateOnQuote}
-                        </div>
                         {isRestock && (
                           <span
                             data-testid="drawer-restock-note"
@@ -256,26 +343,31 @@ export function QuoteDrawer({
                       </div>
                       <button
                         type="button"
-                        onClick={() => onRemoveItem(idx)}
-                        aria-label={`Remove ${item.name} from Quote List`}
-                        className="p-2 text-[#161917]/45 hover:text-[#C1292E] transition-colors shrink-0"
+                        data-testid="quote-remove-item-btn"
+                        onClick={() => {
+                          setQtyDrafts({});
+                          onRemoveItem(idx);
+                        }}
+                        aria-label={`${t.drawer.removeItem} ${item.name}`}
+                        title={t.drawer.removeItem}
+                        className="p-2 text-[#C1292E]/80 hover:text-[#C1292E] hover:bg-[#C1292E]/8 rounded-md transition-colors shrink-0 cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
 
-                    {/* Editable Compact Size / Spec Control */}
-                    {presets.length > 0 && (
+                    {/* Clearly labelled Size control: dropdown if >1 options, plain text if 1 option */}
+                    {presets.length > 1 ? (
                       <div className="flex items-center justify-between gap-2">
                         <label
                           htmlFor={`drawer-spec-select-${idx}`}
-                          className="text-[11px] font-medium text-[#161917]/60 shrink-0"
+                          className="text-[11px] font-semibold text-[#161917]/65 shrink-0"
                         >
-                          {t.drawer.sizeSpecLabel}
+                          {t.drawer.sizeLabel}
                         </label>
                         <select
                           id={`drawer-spec-select-${idx}`}
-                          aria-label={`Size or spec for ${item.name}`}
+                          aria-label={`${t.drawer.sizeLabel} — ${item.name}`}
                           value={selectValue}
                           onChange={(e) => onUpdateSizeSpec(idx, e.target.value)}
                           className="h-9 max-w-[205px] bg-[#F7F4EC]/80 border border-[#DDD7C8] rounded-md px-2 text-xs font-medium text-[#161917] focus:outline-none focus:border-[#1B4332]"
@@ -288,44 +380,104 @@ export function QuoteDrawer({
                           ))}
                         </select>
                       </div>
-                    )}
+                    ) : presets.length === 1 ? (
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="text-[11px] font-semibold text-[#161917]/65">
+                          {t.drawer.sizeLabel}
+                        </span>
+                        <span className="font-medium text-[#161917]">{presets[0]}</span>
+                      </div>
+                    ) : null}
 
-                    {/* Quantity +/- and Unit */}
-                    <div className="flex items-center justify-between gap-3 pt-1">
+                    {/* Quantity (-, editable number input, +, min 1) + clearly labelled Unit */}
+                    <div className="flex items-center justify-between gap-3 pt-0.5">
                       <div className="inline-flex items-center border border-[#DDD7C8] rounded-md bg-[#F7F4EC]/70">
                         <button
                           type="button"
-                          onClick={() => onUpdateQty(idx, -1)}
-                          aria-label={`Decrease quantity for ${item.name}`}
-                          className="w-9 h-9 inline-flex items-center justify-center hover:text-[#C1292E] transition-colors"
+                          disabled={entry.qty <= 1}
+                          onClick={() => {
+                            setQtyDrafts((prev) => {
+                              const next = { ...prev };
+                              delete next[idx];
+                              return next;
+                            });
+                            onUpdateQty(idx, -1);
+                          }}
+                          aria-label={`${t.drawer.decreaseQtyAria} — ${item.name}`}
+                          className="w-9 h-9 inline-flex items-center justify-center hover:text-[#1B4332] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
                         >
                           <Minus className="w-3.5 h-3.5" />
                         </button>
-                        <span className="px-2.5 text-xs font-semibold tabular-nums">
-                          {entry.qty}
-                        </span>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          data-testid="quote-qty-input"
+                          aria-label={`${t.drawer.qtyInputAria} — ${item.name}`}
+                          value={displayedQty}
+                          onChange={(e) => handleQtyInputChange(idx, e.target.value)}
+                          onBlur={() => handleQtyInputBlur(idx, entry.qty)}
+                          className="w-12 h-9 text-center text-xs font-semibold tabular-nums bg-transparent text-[#161917] focus:outline-none focus:bg-white"
+                        />
                         <button
                           type="button"
-                          onClick={() => onUpdateQty(idx, 1)}
-                          aria-label={`Increase quantity for ${item.name}`}
-                          className="w-9 h-9 inline-flex items-center justify-center hover:text-[#1B4332] transition-colors"
+                          onClick={() => {
+                            setQtyDrafts((prev) => {
+                              const next = { ...prev };
+                              delete next[idx];
+                              return next;
+                            });
+                            onUpdateQty(idx, 1);
+                          }}
+                          aria-label={`${t.drawer.increaseQtyAria} — ${item.name}`}
+                          className="w-9 h-9 inline-flex items-center justify-center hover:text-[#1B4332] transition-colors cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>
                       </div>
 
-                      <select
-                        aria-label={`Change unit for ${item.name}`}
-                        value={entry.unit}
-                        onChange={(e) => onUpdateUnit(idx, e.target.value as UnitOption)}
-                        className="h-9 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-2.5 text-xs font-medium text-[#161917] focus:outline-none focus:border-[#1B4332]"
-                      >
-                        {STANDARD_UNITS.map((u) => (
-                          <option key={u} value={u}>
-                            {u}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="flex items-center gap-2">
+                        <label
+                          htmlFor={`drawer-unit-select-${idx}`}
+                          className="text-[11px] font-semibold text-[#161917]/65 shrink-0"
+                        >
+                          {t.drawer.unitLabel}
+                        </label>
+                        {STANDARD_UNITS.length > 1 ? (
+                          <select
+                            id={`drawer-unit-select-${idx}`}
+                            aria-label={`${t.drawer.unitLabel} — ${item.name}`}
+                            value={entry.unit}
+                            onChange={(e) => onUpdateUnit(idx, e.target.value as UnitOption)}
+                            className="h-9 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-2.5 text-xs font-medium text-[#161917] focus:outline-none focus:border-[#1B4332]"
+                          >
+                            {STANDARD_UNITS.map((u) => (
+                              <option key={u} value={u}>
+                                {u}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span className="text-xs font-medium text-[#161917]">{entry.unit}</span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Optional short per-item note (max 100 chars) */}
+                    <div>
+                      <label htmlFor={`drawer-item-note-${idx}`} className="sr-only">
+                        {t.drawer.itemNoteLabel} — {item.name}
+                      </label>
+                      <input
+                        id={`drawer-item-note-${idx}`}
+                        type="text"
+                        maxLength={MAX_ITEM_NOTE_LENGTH}
+                        data-testid="quote-item-note-input"
+                        value={entry.itemNote ?? ''}
+                        onChange={(e) => onUpdateItemNote(idx, e.target.value)}
+                        placeholder={t.drawer.itemNotePlaceholder}
+                        className="w-full h-9 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-2.5 text-xs text-[#161917] placeholder:text-[#161917]/45 focus:outline-none focus:border-[#1B4332]"
+                      />
                     </div>
                   </div>
                 );
@@ -335,91 +487,118 @@ export function QuoteDrawer({
         </div>
 
         {/* Footer Controls & Export Actions */}
-        <div className="bg-white border-t border-[#DDD7C8] p-5 space-y-3 shrink-0">
-          <div className="grid grid-cols-1 gap-2">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input
-                type="text"
-                value={customerName}
-                onChange={(e) => onCustomerNameChange(e.target.value)}
-                aria-label="Client or company name"
-                placeholder={t.drawer.companyPlaceholder}
-                className="w-full h-10 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-3 text-xs text-[#161917] placeholder:text-[#161917]/45 focus:outline-none focus:border-[#1B4332]"
-              />
-              <input
-                type="text"
-                value={projectRef}
-                onChange={(e) => onProjectRefChange(e.target.value)}
-                aria-label="Project or site reference"
-                placeholder={t.drawer.projectRefPlaceholder}
-                className="w-full h-10 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-3 text-xs text-[#161917] placeholder:text-[#161917]/45 focus:outline-none focus:border-[#1B4332]"
-              />
-            </div>
-            <input
-              type="text"
-              value={notes}
-              onChange={(e) => onNotesChange(e.target.value)}
-              aria-label="Additional quote notes"
-              placeholder={t.drawer.notesPlaceholder}
-              className="w-full h-10 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-3 text-xs text-[#161917] placeholder:text-[#161917]/45 focus:outline-none focus:border-[#1B4332]"
-            />
+        <div className="bg-white border-t border-[#DDD7C8] p-4 sm:p-5 space-y-3 shrink-0">
+          {/* Collapsible Optional Details Toggle (closed by default) */}
+          <div className="border border-[#DDD7C8] rounded-lg bg-[#F7F4EC]/55">
+            <button
+              type="button"
+              data-testid="quote-details-toggle"
+              aria-expanded={detailsOpen}
+              onClick={() => setDetailsOpen((prev) => !prev)}
+              className="w-full min-h-[38px] px-3 py-2 flex items-center justify-between gap-2 text-xs font-semibold text-[#161917]/80 hover:text-[#1B4332] transition-colors cursor-pointer"
+            >
+              <span>{t.drawer.addDetailsToggle}</span>
+              {detailsOpen ? (
+                <ChevronUp className="w-4 h-4 shrink-0" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="w-4 h-4 shrink-0" aria-hidden="true" />
+              )}
+            </button>
+
+            {detailsOpen && (
+              <div
+                data-testid="quote-optional-details"
+                className="px-3 pb-3 pt-1 grid grid-cols-1 gap-2 border-t border-[#DDD7C8]/75"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={customerName}
+                    onChange={(e) => onCustomerNameChange(e.target.value)}
+                    aria-label={t.drawer.companyPlaceholder}
+                    placeholder={t.drawer.companyPlaceholder}
+                    className="w-full h-9 bg-white border border-[#DDD7C8] rounded-md px-3 text-xs text-[#161917] placeholder:text-[#161917]/45 focus:outline-none focus:border-[#1B4332]"
+                  />
+                  <input
+                    type="tel"
+                    data-testid="quote-phone-input"
+                    value={customerPhone}
+                    onChange={(e) => onCustomerPhoneChange(e.target.value)}
+                    aria-label={t.drawer.phonePlaceholder}
+                    placeholder={t.drawer.phonePlaceholder}
+                    className="w-full h-9 bg-white border border-[#DDD7C8] rounded-md px-3 text-xs text-[#161917] placeholder:text-[#161917]/45 focus:outline-none focus:border-[#1B4332]"
+                  />
+                </div>
+                <input
+                  type="text"
+                  value={projectRef}
+                  onChange={(e) => onProjectRefChange(e.target.value)}
+                  aria-label={t.drawer.projectRefPlaceholder}
+                  placeholder={t.drawer.projectRefPlaceholder}
+                  className="w-full h-9 bg-white border border-[#DDD7C8] rounded-md px-3 text-xs text-[#161917] placeholder:text-[#161917]/45 focus:outline-none focus:border-[#1B4332]"
+                />
+                <input
+                  type="text"
+                  value={notes}
+                  onChange={(e) => onNotesChange(e.target.value)}
+                  aria-label={t.drawer.notesPlaceholder}
+                  placeholder={t.drawer.notesPlaceholder}
+                  className="w-full h-9 bg-white border border-[#DDD7C8] rounded-md px-3 text-xs text-[#161917] placeholder:text-[#161917]/45 focus:outline-none focus:border-[#1B4332]"
+                />
+              </div>
+            )}
           </div>
 
           <div className="space-y-2">
-            {/* Primary Row: Direct One-Tap WhatsApp Send + Copy Message */}
-            <div className="flex items-stretch gap-2">
-              {entries.length > 0 && whatsAppUrl ? (
-                <a
-                  href={whatsAppUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-testid="whatsapp-direct-send-link"
-                  onClick={() => onNotify('Opening WhatsApp with your formatted quote...')}
-                  className="flex-1 min-h-[44px] h-11 bg-[#1B4332] hover:bg-[#122D21] text-white font-semibold text-xs sm:text-sm px-4 rounded-md transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
-                >
-                  <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{t.drawer.sendWhatsApp}</span>
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  disabled={entries.length === 0}
-                  onClick={handleWhatsAppFallbackClick}
-                  className="flex-1 min-h-[44px] h-11 bg-[#1B4332] hover:bg-[#122D21] disabled:opacity-45 disabled:cursor-not-allowed text-white font-semibold text-xs sm:text-sm px-4 rounded-md transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
-                >
-                  <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{t.drawer.sendWhatsApp}</span>
-                </button>
-              )}
-
+            {/* Only Strong Primary Button: Full-Width Green WhatsApp CTA */}
+            {entries.length > 0 && whatsAppUrl ? (
+              <a
+                href={whatsAppUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="whatsapp-direct-send-link"
+                onClick={() => {
+                  trackAnalyticsEvent('send_quote_whatsapp');
+                  onNotify(t.drawer.openingWhatsAppToast);
+                }}
+                className="w-full min-h-[46px] bg-[#1B4332] hover:bg-[#122D21] text-white font-semibold text-sm px-4 py-2.5 rounded-md transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
+              >
+                <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{t.drawer.sendWhatsApp}</span>
+              </a>
+            ) : (
               <button
                 type="button"
-                onClick={handleCopyMessage}
-                aria-label={t.drawer.copyMessage}
-                title={t.drawer.copyMessage}
-                className="min-h-[44px] h-11 px-3 bg-[#EFECE2] hover:bg-[#DDD7C8] text-[#161917] border border-[#DDD7C8] rounded-md transition-colors inline-flex items-center justify-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0"
+                disabled={entries.length === 0}
+                onClick={handleWhatsAppFallbackClick}
+                className="w-full min-h-[46px] bg-[#1B4332] hover:bg-[#122D21] disabled:opacity-45 disabled:cursor-not-allowed text-white font-semibold text-sm px-4 py-2.5 rounded-md transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
               >
-                <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline">{t.drawer.copyMessage}</span>
+                <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{t.drawer.sendWhatsApp}</span>
               </button>
-            </div>
+            )}
 
-            {/* Secondary Row: Email Quote + Print Corporate Inquiry Sheet */}
-            <div className="grid grid-cols-2 gap-2">
+            {/* Single Row of Three Equal, Smaller Neutral Outline Buttons (No red fill on Email) */}
+            <div className="grid grid-cols-3 gap-2">
               {entries.length > 0 ? (
                 <a
                   href={mailtoHref}
-                  onClick={() => onNotify(`Opening email draft to ${SHOP_INFO.email}`)}
-                  className="min-h-[44px] h-11 bg-[#C1292E] hover:bg-[#9E1E22] text-white font-semibold text-xs px-3 rounded-md transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  data-testid="quote-email-btn"
+                  onClick={() => {
+                    trackAnalyticsEvent('send_quote_email');
+                    onNotify(t.drawer.openingEmailToast);
+                  }}
+                  className="min-h-[42px] bg-white hover:bg-[#EFECE2] text-[#161917] font-medium text-[11px] leading-tight px-2 py-2 rounded-md border border-[#DDD7C8] transition-colors inline-flex flex-col sm:flex-row items-center justify-center gap-1 text-center"
                 >
-                  <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <Mail className="w-3.5 h-3.5 shrink-0 text-[#1B4332]" aria-hidden="true" />
                   <span>{t.drawer.emailQuote}</span>
                 </a>
               ) : (
                 <button
                   type="button"
                   disabled
-                  className="min-h-[44px] h-11 bg-[#C1292E]/45 text-white font-semibold text-xs px-3 rounded-md cursor-not-allowed inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  data-testid="quote-email-btn"
+                  className="min-h-[42px] bg-white text-[#161917]/40 font-medium text-[11px] leading-tight px-2 py-2 rounded-md border border-[#DDD7C8] cursor-not-allowed inline-flex flex-col sm:flex-row items-center justify-center gap-1 text-center"
                 >
                   <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>{t.drawer.emailQuote}</span>
@@ -428,13 +607,31 @@ export function QuoteDrawer({
 
               <button
                 type="button"
-                onClick={handlePrintPreview}
-                className="min-h-[44px] h-11 bg-[#EFECE2] hover:bg-[#DDD7C8] text-[#161917] font-semibold text-xs px-3 rounded-md border border-[#DDD7C8] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                data-testid="quote-copy-btn"
+                disabled={entries.length === 0}
+                onClick={handleCopyMessage}
+                className="min-h-[42px] bg-white hover:bg-[#EFECE2] disabled:opacity-45 disabled:cursor-not-allowed text-[#161917] font-medium text-[11px] leading-tight px-2 py-2 rounded-md border border-[#DDD7C8] transition-colors inline-flex flex-col sm:flex-row items-center justify-center gap-1 text-center cursor-pointer"
               >
-                <Printer className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <Copy className="w-3.5 h-3.5 shrink-0 text-[#1B4332]" aria-hidden="true" />
+                <span>{t.drawer.copyMessage}</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="quote-print-btn"
+                disabled={entries.length === 0}
+                onClick={handlePrintQuote}
+                className="min-h-[42px] bg-white hover:bg-[#EFECE2] disabled:opacity-45 disabled:cursor-not-allowed text-[#161917] font-medium text-[11px] leading-tight px-2 py-2 rounded-md border border-[#DDD7C8] transition-colors inline-flex flex-col sm:flex-row items-center justify-center gap-1 text-center cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5 shrink-0 text-[#1B4332]" aria-hidden="true" />
                 <span>{t.drawer.printInquirySheet}</span>
               </button>
             </div>
+
+            {/* Small muted assurance line under buttons */}
+            <p className="text-[11px] text-center text-[#161917]/60 pt-0.5">
+              {t.drawer.replyRatesNote}
+            </p>
           </div>
         </div>
       </div>

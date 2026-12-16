@@ -66,10 +66,19 @@ export interface Translations {
     emptyTitle: string;
     emptySubtext: string;
     emptyWhatsAppCta: string;
+    noMatchBefore: string;
+    noMatchAfter: string;
+    askOnWhatsApp: string;
+    loadErrorMessage: string;
+    loadErrorEmptyMessage: string;
+    tryAgain: string;
+    loadingCatalogLabel: string;
     resetAllFilters: string;
     unitLabel: string;
     details: string;
     requestPrice: string;
+    addedFeedback: string;
+    addedToast: string;
     browseMore: string;
     showLess: string;
     tableCode: string;
@@ -151,15 +160,32 @@ export interface Translations {
     lineItemPlural: string;
     selectedWord: string;
     clearAll: string;
+    clearAllConfirm: string;
     sizeSpecLabel: string;
+    sizeLabel: string;
+    unitLabel: string;
     standardAny: string;
+    itemNoteLabel: string;
+    itemNotePlaceholder: string;
+    removeItem: string;
+    qtyInputAria: string;
+    decreaseQtyAria: string;
+    increaseQtyAria: string;
+    closeDrawerAria: string;
+    openingWhatsAppToast: string;
+    openingEmailToast: string;
+    copiedToast: string;
+    emptyActionToast: string;
+    addDetailsToggle: string;
     companyPlaceholder: string;
+    phonePlaceholder: string;
     projectRefPlaceholder: string;
     notesPlaceholder: string;
     sendWhatsApp: string;
     copyMessage: string;
     emailQuote: string;
     printInquirySheet: string;
+    replyRatesNote: string;
   };
   inquirySheet: {
     previewTitle: string;
@@ -169,6 +195,7 @@ export interface Translations {
     refLabel: string;
     dateLabel: string;
     clientLabel: string;
+    phoneLabel: string;
     projectLabel: string;
     colSl: string;
     colProduct: string;
@@ -176,8 +203,11 @@ export interface Translations {
     colSpec: string;
     colQty: string;
     colUnit: string;
+    colNote: string;
     preparedByLabel: string;
     footerNote: string;
+    printFooterLine: string;
+    printFallbackDownloadedToast: string;
   };
   footer: {
     eyebrow: string;
@@ -207,6 +237,8 @@ export interface Translations {
     callLabel: string;
     whatsappLabel: string;
     quoteLabel: string;
+    viewQuoteBar: string;
+    backToTopAria: string;
     whatsappGreeting: string;
     whatsappAria: string;
   };
@@ -297,10 +329,21 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       emptySubtext:
         'Our Karwan Bazar shop stocks additional sizes and fittings beyond the online list. Message us on WhatsApp with the item name or reset your filters.',
       emptyWhatsAppCta: 'Send Item Name on WhatsApp',
+      noMatchBefore: "No match for '",
+      noMatchAfter: "'. Can't find it? Ask us on WhatsApp.",
+      askOnWhatsApp: 'Ask us on WhatsApp',
+      loadErrorMessage:
+        "Couldn't load the live stock sheet. Showing our saved catalogue below.",
+      loadErrorEmptyMessage:
+        "Couldn't load the catalogue right now. Please try again or ask us on WhatsApp.",
+      tryAgain: 'Try again',
+      loadingCatalogLabel: 'Loading catalogue items...',
       resetAllFilters: 'Reset All Filters',
       unitLabel: 'Unit',
       details: 'Details',
       requestPrice: 'Request Price',
+      addedFeedback: 'Added',
+      addedToast: 'Added to quote',
       browseMore: 'Browse More',
       showLess: 'Show Less',
       tableCode: 'Code',
@@ -408,34 +451,56 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       lineItemPlural: 'line items',
       selectedWord: 'selected',
       clearAll: 'Clear All',
+      clearAllConfirm: 'Tap again to clear',
       sizeSpecLabel: 'Size / Spec',
+      sizeLabel: 'Size',
+      unitLabel: 'Unit',
       standardAny: 'Standard / Any',
+      itemNoteLabel: 'Note',
+      itemNotePlaceholder: 'size, colour, finish',
+      removeItem: 'Remove',
+      qtyInputAria: 'Quantity',
+      decreaseQtyAria: 'Decrease quantity',
+      increaseQtyAria: 'Increase quantity',
+      closeDrawerAria: 'Close Quote List',
+      openingWhatsAppToast: 'Opening WhatsApp with your quote...',
+      openingEmailToast: 'Opening email draft...',
+      copiedToast: 'Quote copied to clipboard.',
+      emptyActionToast: 'Add at least one item to your Quote List first.',
+      addDetailsToggle: 'Add details (optional)',
       companyPlaceholder: 'Client / Company (optional)',
+      phonePlaceholder: 'Your phone (optional)',
       projectRefPlaceholder: 'Project / Site Ref (optional)',
       notesPlaceholder: 'Notes (e.g. preferred collection time, special gauge)',
       sendWhatsApp: 'Send Quote on WhatsApp',
       copyMessage: 'Copy Message',
       emailQuote: 'Email Quote Request',
-      printInquirySheet: 'Print Quote Sheet',
+      printInquirySheet: 'Print / Save as PDF',
+      replyRatesNote: "We'll reply with current rates on WhatsApp.",
     },
     inquirySheet: {
-      previewTitle: 'Official Corporate Enquiry Sheet',
+      previewTitle: 'Printable Quote Sheet',
       printOrPdfBtn: 'Print / Save as PDF',
       closeBtn: 'Close Preview',
-      docTitle: 'CUSTOMER MATERIAL ENQUIRY / QUOTATION SHEET',
-      refLabel: 'Enquiry Ref #',
+      docTitle: 'QUOTE LIST',
+      refLabel: 'Ref #',
       dateLabel: 'Date',
-      clientLabel: 'Client / Company Name:',
-      projectLabel: 'Project / Site Ref:',
-      colSl: 'SL #',
-      colProduct: 'Product Name',
+      clientLabel: 'Client / Company:',
+      phoneLabel: 'Phone:',
+      projectLabel: 'Project / Site:',
+      colSl: '#',
+      colProduct: 'Item',
       colBrand: 'Brand',
       colSpec: 'Size / Spec',
       colQty: 'Qty',
       colUnit: 'Unit',
+      colNote: 'Note',
       preparedByLabel: 'Prepared / Quoted By (Janata Hardware Store)',
       footerNote:
-        'Prices depend on quantity and current market rate. Rates and stock availability are confirmed at our Karwan Bazar counter or via WhatsApp.',
+        'Prices are confirmed on WhatsApp. +8801611522674',
+      printFooterLine: 'Prices are confirmed on WhatsApp. +8801611522674',
+      printFallbackDownloadedToast:
+        'Downloaded printable quote sheet. Open the file to print or save as PDF.',
     },
     footer: {
       eyebrow: 'Karwan Bazar · Dhaka',
@@ -466,6 +531,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       callLabel: 'Call',
       whatsappLabel: 'WhatsApp',
       quoteLabel: 'Quote',
+      viewQuoteBar: 'View Quote',
+      backToTopAria: 'Back to top',
       whatsappGreeting:
         'Assalamu Alaikum, Janata Hardware Store. I would like to enquire about hardware items and current rates.',
       whatsappAria: 'Chat with Janata Hardware Store on WhatsApp',
@@ -555,10 +622,21 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       emptySubtext:
         'অনলাইন তালিকার বাইরেও আমাদের কারওয়ান বাজারের দোকানে আরও অনেক সাইজ ও ফিটিংস স্টকে থাকে। পণ্যের নাম লিখে হোয়াটসঅ্যাপ করুন অথবা ফিল্টার রিসেট করুন।',
       emptyWhatsAppCta: 'হোয়াটসঅ্যাপে পণ্যের নাম পাঠান',
+      noMatchBefore: "'",
+      noMatchAfter: "'-এর সাথে কোনো মিল পাওয়া যায়নি। খুঁজে পাচ্ছেন না? হোয়াটসঅ্যাপে আমাদের জিজ্ঞাসা করুন।",
+      askOnWhatsApp: 'হোয়াটসঅ্যাপে জিজ্ঞাসা করুন',
+      loadErrorMessage:
+        'লাইভ স্টক শিট লোড করা যায়নি। নিচে সংরক্ষিত ক্যাটালগ দেখানো হচ্ছে।',
+      loadErrorEmptyMessage:
+        'এই মুহূর্তে ক্যাটালগ লোড করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন অথবা হোয়াটসঅ্যাপে জিজ্ঞাসা করুন।',
+      tryAgain: 'আবার চেষ্টা করুন',
+      loadingCatalogLabel: 'ক্যাটালগ লোড হচ্ছে...',
       resetAllFilters: 'সব ফিল্টার রিসেট করুন',
       unitLabel: 'একক',
       details: 'বিস্তারিত',
       requestPrice: 'দর জানুন',
+      addedFeedback: 'যুক্ত হয়েছে',
+      addedToast: 'কোটেশনে যুক্ত হয়েছে',
       browseMore: 'আরও দেখুন',
       showLess: 'কম দেখুন',
       tableCode: 'কোড',
@@ -666,34 +744,56 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       lineItemPlural: 'টি আইটেম',
       selectedWord: 'নির্বাচিত',
       clearAll: 'সব মুছুন',
+      clearAllConfirm: 'মুছতে আবার ট্যাপ করুন',
       sizeSpecLabel: 'সাইজ / স্পেক',
+      sizeLabel: 'সাইজ',
+      unitLabel: 'একক',
       standardAny: 'Standard / Any',
+      itemNoteLabel: 'নোট',
+      itemNotePlaceholder: 'সাইজ, রং, ফিনিশ',
+      removeItem: 'মুছুন',
+      qtyInputAria: 'পরিমাণ',
+      decreaseQtyAria: 'পরিমাণ কমান',
+      increaseQtyAria: 'পরিমাণ বাড়ান',
+      closeDrawerAria: 'কোটেশন লিস্ট বন্ধ করুন',
+      openingWhatsAppToast: 'আপনার কোটেশন নিয়ে হোয়াটসঅ্যাপ খোলা হচ্ছে...',
+      openingEmailToast: 'ইমেইল ড্রাফট খোলা হচ্ছে...',
+      copiedToast: 'কোটেশন ক্লিপবোর্ডে কপি হয়েছে।',
+      emptyActionToast: 'প্রথমে কোটেশন লিস্টে অন্তত একটি পণ্য যোগ করুন।',
+      addDetailsToggle: 'অতিরিক্ত তথ্য যোগ করুন (ঐচ্ছিক)',
       companyPlaceholder: 'আপনার নাম / প্রতিষ্ঠানের নাম (ঐচ্ছিক)',
+      phonePlaceholder: 'আপনার ফোন নম্বর (ঐচ্ছিক)',
       projectRefPlaceholder: 'প্রজেক্ট / সাইট রেফারেন্স (ঐচ্ছিক)',
       notesPlaceholder: 'অতিরিক্ত নোট (যেমন: পিকআপের সময় বা নির্দিষ্ট গেজ)',
       sendWhatsApp: 'হোয়াটসঅ্যাপে কোটেশন পাঠান',
       copyMessage: 'মেসেজ কপি করুন',
       emailQuote: 'ইমেইলে কোটেশন পাঠান',
-      printInquirySheet: 'কোটেশন শিট প্রিন্ট / PDF',
+      printInquirySheet: 'প্রিন্ট / PDF সংরক্ষণ',
+      replyRatesNote: 'আমরা হোয়াটসঅ্যাপে বর্তমান দর জানিয়ে দেব।',
     },
     inquirySheet: {
-      previewTitle: 'অফিশিয়াল কর্পোরেট এনকোয়ারি শিট',
+      previewTitle: 'প্রিন্টযোগ্য কোটেশন শিট',
       printOrPdfBtn: 'প্রিন্ট / PDF সংরক্ষণ করুন',
       closeBtn: 'বন্ধ করুন',
-      docTitle: 'CUSTOMER MATERIAL ENQUIRY / QUOTATION SHEET',
-      refLabel: 'Enquiry Ref #',
-      dateLabel: 'Date',
-      clientLabel: 'Client / Company Name:',
-      projectLabel: 'Project / Site Ref:',
-      colSl: 'SL #',
-      colProduct: 'Product Name',
-      colBrand: 'Brand',
-      colSpec: 'Size / Spec',
-      colQty: 'Qty',
-      colUnit: 'Unit',
-      preparedByLabel: 'Prepared / Quoted By (Janata Hardware Store)',
+      docTitle: 'কোটেশন তালিকা',
+      refLabel: 'রেফারেন্স নং',
+      dateLabel: 'তারিখ',
+      clientLabel: 'গ্রাহক / প্রতিষ্ঠান:',
+      phoneLabel: 'ফোন:',
+      projectLabel: 'প্রজেক্ট / সাইট:',
+      colSl: 'নং',
+      colProduct: 'পণ্য',
+      colBrand: 'ব্র্যান্ড',
+      colSpec: 'সাইজ / স্পেক',
+      colQty: 'পরিমাণ',
+      colUnit: 'একক',
+      colNote: 'নোট',
+      preparedByLabel: 'প্রস্তুতকারক (জনতা হার্ডওয়্যার স্টোর)',
       footerNote:
-        'পরিমাণ ও বাজারদরের ওপর দাম নির্ভর করে। চূড়ান্ত দর ও স্টক কাউন্টারে বা হোয়াটসঅ্যাপে নিশ্চিত করা হবে।',
+        'দর হোয়াটসঅ্যাপে নিশ্চিত করা হয়। +8801611522674',
+      printFooterLine: 'দর হোয়াটসঅ্যাপে নিশ্চিত করা হয়। +8801611522674',
+      printFallbackDownloadedToast:
+        'প্রিন্টযোগ্য কোটেশন শিট ডাউনলোড হয়েছে। প্রিন্ট বা PDF করতে ফাইলটি খুলুন।',
     },
     footer: {
       eyebrow: 'কারওয়ান বাজার · ঢাকা',
@@ -724,6 +824,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       callLabel: 'কল',
       whatsappLabel: 'হোয়াটসঅ্যাপ',
       quoteLabel: 'কোটেশন',
+      viewQuoteBar: 'কোটেশন দেখুন',
+      backToTopAria: 'উপরে ফিরে যান',
       whatsappGreeting:
         'আসসালামু আলাইকুম, জনতা হার্ডওয়্যার স্টোর। আমি হার্ডওয়্যার পণ্য ও বর্তমান দর সম্পর্কে জানতে চাই।',
       whatsappAria: 'জনতা হার্ডওয়্যার স্টোরের সাথে হোয়াটসঅ্যাপে যোগাযোগ করুন',

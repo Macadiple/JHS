@@ -148,11 +148,12 @@ test('quote entries keep different variants separate and include Material, Colou
     dateLabel: '14 Dec 2026',
     catalogById: byId,
   });
-  assert.ok(wa.includes('[Aluminium] (SL 57)'));
-  assert.ok(wa.includes('[Stainless Steel] (SL 58)'));
-  assert.ok(wa.includes('[STOCK REQUEST - CURRENTLY OUT OF STOCK]'));
-  assert.ok(wa.includes('[Red] (SL 71)'));
-  assert.ok(wa.includes('[Black] (SL 71)'));
+  assert.ok(wa.includes('1. Ladder — Aluminium, 2 pcs (note: Aluminium)'));
+  assert.ok(
+    wa.includes('2. Ladder — Stainless Steel, 1 pc (note: Stainless Steel) [STOCK REQUEST - CURRENTLY OUT OF STOCK]'),
+  );
+  assert.ok(wa.includes('3. Spray Paint Colour, 3 cans (note: Red)'));
+  assert.ok(wa.includes('4. Spray Paint Colour, 2 cans (note: Black)'));
   assert.ok(!wa.includes('৳'));
   assert.ok(!wa.includes('Estimated Subtotal'));
 
@@ -161,6 +162,6 @@ test('quote entries keep different variants separate and include Material, Colou
     referenceNumber: 'JHS-2026-4455',
     catalogById: byId,
   });
-  assert.ok(email.includes('[Aluminium] (SL #57)'));
+  assert.ok(email.includes('1. Ladder — Aluminium, 2 pcs (note: Aluminium)'));
   assert.ok(!email.includes('৳'));
 });

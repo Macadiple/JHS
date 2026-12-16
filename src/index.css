@@ -88,14 +88,45 @@
 }
 
 
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #E6E2D6 25%, #F2EFE6 50%, #E6E2D6 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer {
+    animation: none;
+    background: #E6E2D6;
+  }
+}
+
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
 @media print {
   .no-print {
     display: none !important;
   }
 
+  html,
   body {
     background: #FFFFFF !important;
     color: #161917 !important;
+    font-family: "Inter", "Noto Sans Bengali", system-ui, -apple-system, sans-serif !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .print-only-sheet {
@@ -105,5 +136,25 @@
     max-width: 100% !important;
     padding: 0 !important;
     margin: 0 !important;
+    font-family: "Inter", "Noto Sans Bengali", system-ui, -apple-system, sans-serif !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .print-only-sheet table {
+    width: 100% !important;
+    min-width: 0 !important;
+    border-collapse: collapse !important;
+  }
+
+  .print-only-sheet thead {
+    display: table-header-group;
+  }
+
+  .print-only-sheet tr,
+  .print-only-sheet td,
+  .print-only-sheet th {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }

@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
+  Check,
   ChevronDown,
   ChevronUp,
   LayoutGrid,
@@ -20,6 +22,7 @@ import { buildShopWhatsAppUrl } from '../data/shopInfo';
 import type { Language, Translations } from '../data/translations';
 import {
   getOrderedBrands,
+  normalizeSearchQuery,
   toBengaliDigits,
   type CategoryWithCount,
   type StockAvailabilityFilter,
@@ -93,6 +96,36 @@ export function CatalogSection({
   const [visibleCount, setVisibleCount] = useState<number>(getInitialCountForViewport);
   const [selectedVariantIds, setSelectedVariantIds] = useState<Record<string, string>>({});
   const [showAllBrands, setShowAllBrands] = useState(false);
+  const [recentlyAddedIds, setRecentlyAddedIds] = useState<Record<string, boolean>>({});
+  const addedTimersRef = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    const timers = addedTimersRef.current;
+    return () => {
+      Object.values(timers).forEach((timerId) => window.clearTimeout(timerId));
+    };
+  }, []);
+
+  const triggerAddWithFeedback = (
+    item: CatalogItem,
+    variant: ProductVariant,
+  ) => {
+    onAddToQuote(item, 1, variant.defaultUnit, undefined, variant);
+    const key = variant.id;
+    if (addedTimersRef.current[key]) {
+      window.clearTimeout(addedTimersRef.current[key]);
+    }
+    setRecentlyAddedIds((prev) => ({ ...prev, [key]: true }));
+    addedTimersRef.current[key] = window.setTimeout(() => {
+      setRecentlyAddedIds((prev) => {
+        if (!prev[key]) return prev;
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      delete addedTimersRef.current[key];
+    }, 1500);
+  };
 
   // Keep initial page size responsive when crossing the 1024px breakpoint
   useEffect(() => {
@@ -200,13 +233,19 @@ export function CatalogSection({
     el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const normalizedQuery = normalizeSearchQuery(searchQuery);
+  const isInitialLoading = syncStatus === 'syncing';
+  const hasLoadFailed = syncStatus === 'offline';
+
   const emptySearchWhatsAppHref = buildShopWhatsAppUrl(
-    searchQuery.trim()
+    normalizedQuery
       ? language === 'bn'
-        ? `আসসালামু আলাইকুম, জনতা হার্ডওয়্যার স্টোর। আমি "${searchQuery.trim()}" পণ্যটি খুঁজছি—অনুগ্রহ করে প্রাপ্যতা ও দর জানাবেন।`
-        : `Assalamu Alaikum, Janata Hardware Store. I am looking for "${searchQuery.trim()}". Could you please confirm availability and current rate?`
+        ? `আসসালামু আলাইকুম, জনতা হার্ডওয়্যার স্টোর। আমি "${normalizedQuery}" পণ্যটি খুঁজছি—অনুগ্রহ করে প্রাপ্যতা ও দর জানাবেন।`
+        : `Assalamu Alaikum, Janata Hardware Store. I am looking for "${normalizedQuery}". Could you please confirm availability and current rate?`
       : t.floating.whatsappGreeting,
   );
+
+  const generalWhatsAppHref = buildShopWhatsAppUrl(t.floating.whatsappGreeting);
 
   return (
     <section
@@ -449,14 +488,144 @@ export function CatalogSection({
         )}
       </div>
 
-      {/* Empty Search State */}
-      {filteredGroups.length === 0 ? (
+      {/* Friendly Load-Error Banner when Google Sheet cannot be reached (never leaves a blank catalogue) */}
+      {hasLoadFailed && (
+        <div
+          role="status"
+          data-testid="catalog-load-error-banner"
+          className="mb-5 bg-white border border-[#C1292E]/30 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="flex items-start gap-2.5 text-xs sm:text-sm text-[#161917]/85">
+            <AlertCircle className="w-4 h-4 text-[#C1292E] shrink-0 mt-0.5" aria-hidden="true" />
+            <span>
+              {allItems.length === 0 ? t.catalog.loadErrorEmptyMessage : t.catalog.loadErrorMessage}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              data-testid="catalog-try-again-btn"
+              onClick={onRefreshCatalog}
+              className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md bg-[#1B4332] hover:bg-[#122D21] text-white transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{t.catalog.tryAgain}</span>
+            </button>
+            <a
+              href={generalWhatsAppHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="catalog-error-whatsapp-btn"
+              className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md bg-[#EFECE2] hover:bg-[#DDD7C8] text-[#161917] border border-[#DDD7C8] transition-colors whitespace-nowrap"
+            >
+              <MessageCircle className="w-3.5 h-3.5 text-[#1B4332] shrink-0" aria-hidden="true" />
+              <span>{t.catalog.askOnWhatsApp}</span>
+            </a>
+          </div>
+        </div>
+      )}
+
+      {/* Skeleton Loaders while Google Sheet data is loading (6 on desktop, 3 on mobile) */}
+      {isInitialLoading ? (
+        viewMode === 'grid' ? (
+          <div
+            data-testid="catalog-skeleton-grid"
+            aria-busy="true"
+            aria-label={t.catalog.loadingCatalogLabel}
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"
+          >
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div
+                key={`skeleton-card-${idx}`}
+                data-testid="catalog-skeleton-card"
+                aria-hidden="true"
+                className={`h-full bg-white border border-[#DDD7C8] rounded-xl p-4 sm:p-5 flex-col justify-between ${
+                  idx >= 3 ? 'hidden md:flex' : 'flex'
+                }`}
+              >
+                <div>
+                  <div className="w-full aspect-[4/3] rounded-lg skeleton-shimmer mb-3.5" />
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="h-3 w-20 rounded skeleton-shimmer" />
+                    <div className="h-3 w-16 rounded skeleton-shimmer" />
+                  </div>
+                  <div className="h-5 w-4/5 rounded skeleton-shimmer mt-2" />
+                  <div className="h-3 w-3/5 rounded skeleton-shimmer mt-2.5" />
+                </div>
+                <div className="mt-4 pt-3.5 border-t border-[#DDD7C8]/75 flex flex-col items-center gap-2">
+                  <div className="w-full h-[42px] rounded-md skeleton-shimmer" />
+                  <div className="h-3.5 w-14 rounded skeleton-shimmer" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div
+            data-testid="catalog-skeleton-table"
+            aria-busy="true"
+            aria-label={t.catalog.loadingCatalogLabel}
+            className="bg-white border border-[#DDD7C8] rounded-xl overflow-hidden"
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[680px] text-left text-xs">
+                <thead className="bg-[#EFECE2] border-b border-[#DDD7C8] text-[11px] font-semibold uppercase tracking-[0.1em] text-[#161917]/70">
+                  <tr>
+                    <th className="px-4 py-3.5">{t.catalog.tableProduct}</th>
+                    <th className="px-4 py-3.5">{t.catalog.tableCategory}</th>
+                    <th className="px-4 py-3.5">{t.catalog.tableStatus}</th>
+                    <th className="px-4 py-3.5">{t.catalog.tableUnit}</th>
+                    <th className="px-4 py-3.5 text-right">{t.catalog.tableActions}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#DDD7C8]/80">
+                  {Array.from({ length: 6 }).map((_, idx) => (
+                    <tr
+                      key={`skeleton-row-${idx}`}
+                      data-testid="catalog-skeleton-row"
+                      aria-hidden="true"
+                      className={idx >= 3 ? 'hidden md:table-row' : undefined}
+                    >
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <div className="w-11 h-11 rounded-md skeleton-shimmer shrink-0" />
+                          <div className="space-y-2 flex-1">
+                            <div className="h-2.5 w-16 rounded skeleton-shimmer" />
+                            <div className="h-3.5 w-44 rounded skeleton-shimmer" />
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="h-3 w-28 rounded skeleton-shimmer" />
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="h-3 w-16 rounded skeleton-shimmer" />
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="h-3 w-14 rounded skeleton-shimmer" />
+                      </td>
+                      <td className="px-4 py-3.5 text-right">
+                        <div className="inline-flex items-center gap-3">
+                          <div className="h-3.5 w-12 rounded skeleton-shimmer" />
+                          <div className="h-9 w-28 rounded-md skeleton-shimmer" />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )
+      ) : filteredGroups.length === 0 ? (
+        /* Empty Search State */
         <div
           data-testid="catalog-empty-state"
           className="bg-white border border-[#DDD7C8] rounded-xl p-8 sm:p-12 text-center max-w-2xl mx-auto"
         >
           <h3 className="font-slab font-bold text-lg sm:text-xl text-[#161917] leading-snug">
-            {t.catalog.emptyTitle}
+            {normalizedQuery
+              ? `${t.catalog.noMatchBefore}${normalizedQuery}${t.catalog.noMatchAfter}`
+              : t.catalog.emptyTitle}
           </h3>
           <p className="text-sm text-[#161917]/70 mt-2 leading-relaxed">
             {t.catalog.emptySubtext}
@@ -470,7 +639,7 @@ export function CatalogSection({
               className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 bg-[#1B4332] hover:bg-[#122D21] text-white text-sm font-semibold px-5 py-2.5 rounded-md transition-colors"
             >
               <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{t.catalog.emptyWhatsAppCta}</span>
+              <span>{normalizedQuery ? t.catalog.askOnWhatsApp : t.catalog.emptyWhatsAppCta}</span>
             </a>
             <button
               type="button"
@@ -493,6 +662,7 @@ export function CatalogSection({
               activeVariant.isOutOfStock || activeVariant.stockStatus === 'Out of Stock',
             );
             const activeItem = toCatalogItem(group, activeVariant);
+            const isAdded = Boolean(recentlyAddedIds[activeVariant.id]);
 
             return (
               <article
@@ -565,20 +735,21 @@ export function CatalogSection({
                   <button
                     type="button"
                     data-testid={isOutOfStock ? 'request-stock-btn' : 'add-to-quote-btn'}
-                    onClick={() =>
-                      onAddToQuote(
-                        activeItem,
-                        1,
-                        activeVariant.defaultUnit,
-                        undefined,
-                        activeVariant,
-                      )
-                    }
-                    aria-label={`${t.catalog.requestPrice} for ${activeVariant.name}`}
-                    className="cursor-hammer w-full min-h-[42px] px-4 text-xs sm:text-[13px] font-semibold rounded-md bg-[#1B4332] hover:bg-[#C1292E] text-[#F7F4EC] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    data-added={isAdded ? 'true' : 'false'}
+                    onClick={() => triggerAddWithFeedback(activeItem, activeVariant)}
+                    aria-label={`${isAdded ? t.catalog.addedFeedback : t.catalog.requestPrice} for ${activeVariant.name}`}
+                    className={`cursor-hammer w-full min-h-[42px] px-4 text-xs sm:text-[13px] font-semibold rounded-md text-[#F7F4EC] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                      isAdded
+                        ? 'bg-[#265843]'
+                        : 'bg-[#1B4332] hover:bg-[#C1292E]'
+                    }`}
                   >
-                    <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>{t.catalog.requestPrice}</span>
+                    {isAdded ? (
+                      <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{isAdded ? t.catalog.addedFeedback : t.catalog.requestPrice}</span>
                   </button>
 
                   <button
@@ -618,6 +789,7 @@ export function CatalogSection({
                     activeVariant.isOutOfStock || activeVariant.stockStatus === 'Out of Stock',
                   );
                   const activeItem = toCatalogItem(group, activeVariant);
+                  const isAdded = Boolean(recentlyAddedIds[activeVariant.id]);
 
                   return (
                     <tr
@@ -687,20 +859,21 @@ export function CatalogSection({
                           <button
                             type="button"
                             data-testid={isOutOfStock ? 'request-stock-btn' : 'add-to-quote-btn'}
-                            onClick={() =>
-                              onAddToQuote(
-                                activeItem,
-                                1,
-                                activeVariant.defaultUnit,
-                                undefined,
-                                activeVariant,
-                              )
-                            }
-                            aria-label={`${t.catalog.requestPrice} for ${activeVariant.name}`}
-                            className="cursor-hammer h-9 px-3.5 text-xs font-semibold rounded-md bg-[#1B4332] hover:bg-[#C1292E] text-[#F7F4EC] transition-colors inline-flex items-center gap-1 cursor-pointer"
+                            data-added={isAdded ? 'true' : 'false'}
+                            onClick={() => triggerAddWithFeedback(activeItem, activeVariant)}
+                            aria-label={`${isAdded ? t.catalog.addedFeedback : t.catalog.requestPrice} for ${activeVariant.name}`}
+                            className={`cursor-hammer h-9 px-3.5 text-xs font-semibold rounded-md text-[#F7F4EC] transition-colors inline-flex items-center gap-1 cursor-pointer ${
+                              isAdded
+                                ? 'bg-[#265843]'
+                                : 'bg-[#1B4332] hover:bg-[#C1292E]'
+                            }`}
                           >
-                            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>{t.catalog.requestPrice}</span>
+                            {isAdded ? (
+                              <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                            ) : (
+                              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                            )}
+                            <span>{isAdded ? t.catalog.addedFeedback : t.catalog.requestPrice}</span>
                           </button>
                         </div>
                       </td>
@@ -714,7 +887,7 @@ export function CatalogSection({
       )}
 
       {/* Clean Secondary Pagination Action (No duplicate item count) */}
-      {totalMatches > 0 && (hasMoreToLoad || canShowLess) && (
+      {!isInitialLoading && totalMatches > 0 && (hasMoreToLoad || canShowLess) && (
         <div
           data-testid="catalog-pagination"
           className="mt-8 flex items-center justify-center"

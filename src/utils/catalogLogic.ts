@@ -3,6 +3,7 @@ import {
   CATALOG_ITEMS,
   CATEGORIES,
   PRIORITY_BRANDS,
+  STANDARD_UNITS,
   STORE_INFO,
   type BrandFilter,
   type CatalogItem,
@@ -10,21 +11,92 @@ import {
   type UnitOption,
 } from '../data/catalog';
 import { SHOP_INFO, buildShopWhatsAppUrl } from '../data/shopInfo';
+import { formatDhakaDate } from './dhakaHours';
 
 export type CustomerMode = 'retail' | 'trade';
 
 export type StockAvailabilityFilter = 'all' | 'in-stock' | 'out-of-stock';
+
+export const MAX_ITEM_NOTE_LENGTH = 100;
 
 export interface QuoteEntry {
   itemId: string;
   qty: number;
   unit: UnitOption;
   sizeSpec?: string;
+  itemNote?: string;
   material?: string;
   colour?: string;
   slNo?: string;
   unitPrice?: number | null;
   restockInquiry?: boolean;
+}
+
+export type AnalyticsEventName =
+  | 'add_to_quote'
+  | 'send_quote_whatsapp'
+  | 'send_quote_email'
+  | 'search_no_results';
+
+export function trackAnalyticsEvent(eventName: AnalyticsEventName): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const win = window as Window & {
+      zaraz?: { track?: (name: string) => void };
+    };
+    if (typeof win.zaraz?.track === 'function') {
+      win.zaraz.track(eventName);
+    }
+  } catch {
+    // Skip safely if analytics custom event API is unavailable
+  }
+}
+
+export function normalizeSearchQuery(raw: string): string {
+  return raw.trim().replace(/\s+/g, ' ');
+}
+
+export function parseSavedQuoteEntries(raw: string | null): QuoteEntry[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const validUnits = new Set<string>(STANDARD_UNITS);
+    const cleaned: QuoteEntry[] = [];
+
+    for (const entry of parsed) {
+      if (!entry || typeof entry !== 'object') continue;
+      const itemId = typeof entry.itemId === 'string' ? entry.itemId.trim() : '';
+      if (!itemId || (!CATALOG_BY_ID[itemId] && !/^item-\d+$/i.test(itemId))) continue;
+      if (typeof entry.qty !== 'number' || !Number.isFinite(entry.qty) || entry.qty < 1) continue;
+      if (typeof entry.unit !== 'string' || !validUnits.has(entry.unit)) continue;
+
+      const safeNote =
+        typeof entry.itemNote === 'string'
+          ? entry.itemNote.slice(0, MAX_ITEM_NOTE_LENGTH).trim()
+          : '';
+      const safeSpec = typeof entry.sizeSpec === 'string' ? entry.sizeSpec.trim() : '';
+      const safeMaterial = typeof entry.material === 'string' ? entry.material.trim() : '';
+      const safeColour = typeof entry.colour === 'string' ? entry.colour.trim() : '';
+      const safeSlNo = typeof entry.slNo === 'string' ? entry.slNo.trim() : '';
+
+      cleaned.push({
+        itemId,
+        qty: Math.max(1, Math.floor(entry.qty)),
+        unit: entry.unit as UnitOption,
+        ...(safeSpec ? { sizeSpec: safeSpec } : {}),
+        ...(safeNote ? { itemNote: safeNote } : {}),
+        ...(safeMaterial ? { material: safeMaterial } : {}),
+        ...(safeColour ? { colour: safeColour } : {}),
+        ...(safeSlNo ? { slNo: safeSlNo } : {}),
+        ...(entry.restockInquiry === true ? { restockInquiry: true } : {}),
+      });
+    }
+
+    return cleaned;
+  } catch {
+    return [];
+  }
 }
 
 export interface BulkMatchRow {
@@ -167,7 +239,7 @@ const SECONDARY_BRAND_ORDER = [
   'Mobaj',
   'Rooftex',
   'Sprayway',
-  'Linde',
+  'ESAB',
 ];
 
 function canonicalizeBrandName(rawBrand: string): string | null {
@@ -448,7 +520,7 @@ export interface SearchableRecord {
  * - Matches Bangla / Banglish / English synonyms and product/category keywords
  */
 export function matchesForgivingSearch(query: string, record: SearchableRecord): boolean {
-  const trimmed = query.trim().toLowerCase();
+  const trimmed = normalizeSearchQuery(query).toLowerCase();
   if (!trimmed) return true;
 
   const categoryKeywords = CATEGORY_KEYWORDS_BY_NAME[record.category] ?? [];
@@ -646,11 +718,74 @@ export function formatQuoteVariantLabel(entry: Pick<QuoteEntry, 'material' | 'co
   return parts.join(' / ');
 }
 
+export function formatQuoteEntryNote(
+  entry: Pick<QuoteEntry, 'material' | 'colour' | 'sizeSpec' | 'itemNote'>,
+): string {
+  const parts: string[] = [];
+  const variant = formatQuoteVariantLabel(entry);
+  if (variant) parts.push(variant);
+  const spec = normalizeSizeSpec(entry.sizeSpec);
+  if (spec && !parts.some((p) => p.toLowerCase() === spec.toLowerCase())) {
+    parts.push(spec);
+  }
+  const note = (entry.itemNote ?? '').trim().slice(0, MAX_ITEM_NOTE_LENGTH);
+  if (note && !parts.some((p) => p.toLowerCase() === note.toLowerCase())) {
+    parts.push(note);
+  }
+  return parts.join(', ');
+}
+
+export function formatCompactUnit(unit: UnitOption, qty: number): string {
+  const plural = qty !== 1;
+  switch (unit) {
+    case 'Piece':
+      return plural ? 'pcs' : 'pc';
+    case 'Box':
+      return plural ? 'boxes' : 'box';
+    case 'Kg':
+      return 'kg';
+    case 'Pack':
+      return plural ? 'packs' : 'pack';
+    case 'Tin':
+      return plural ? 'tins' : 'tin';
+    case 'Roll':
+      return plural ? 'rolls' : 'roll';
+    case 'Pair':
+      return plural ? 'pairs' : 'pair';
+    case 'Tube':
+      return plural ? 'tubes' : 'tube';
+    case 'Can':
+      return plural ? 'cans' : 'can';
+    case 'Bottle':
+      return plural ? 'bottles' : 'bottle';
+    case 'Sheet':
+      return plural ? 'sheets' : 'sheet';
+    default:
+      return String(unit).toLowerCase();
+  }
+}
+
+export function formatQuoteLine(
+  index: number,
+  item: CatalogItem,
+  entry: QuoteEntry,
+): string {
+  const unitText = formatCompactUnit(entry.unit, entry.qty);
+  const noteText = formatQuoteEntryNote(entry);
+  const noteSuffix = noteText ? ` (note: ${noteText})` : '';
+  const restockTag =
+    entry.restockInquiry || item.isOutOfStock || item.stockStatus === 'Out of Stock'
+      ? ' [STOCK REQUEST - CURRENTLY OUT OF STOCK]'
+      : '';
+  return `${index + 1}. ${item.name}, ${entry.qty} ${unitText}${noteSuffix}${restockTag}`;
+}
+
 export interface UpsertQuoteOptions {
   material?: string;
   colour?: string;
   slNo?: string;
   unitPrice?: number | null;
+  itemNote?: string;
 }
 
 export function upsertQuoteEntry(
@@ -667,15 +802,17 @@ export function upsertQuoteEntry(
   const cleanMaterial = normalizeVariantText(variantMeta?.material);
   const cleanColour = normalizeVariantText(variantMeta?.colour);
   const cleanSlNo = normalizeVariantText(variantMeta?.slNo);
+  const cleanNote = (variantMeta?.itemNote ?? '').trim().slice(0, MAX_ITEM_NOTE_LENGTH);
 
-  const existingIndex = current.findIndex(
-    (entry) =>
+  const existingIndex = current.findIndex((entry) => {
+    const sameProductVariant =
       entry.itemId === itemId &&
-      entry.unit === unit &&
-      normalizeSizeSpec(entry.sizeSpec) === cleanSpec &&
       normalizeVariantText(entry.material) === cleanMaterial &&
-      normalizeVariantText(entry.colour) === cleanColour,
-  );
+      normalizeVariantText(entry.colour) === cleanColour;
+    if (!sameProductVariant) return false;
+    if (!cleanSpec) return true;
+    return entry.unit === unit && normalizeSizeSpec(entry.sizeSpec) === cleanSpec;
+  });
 
   if (existingIndex >= 0) {
     return current.map((entry, idx) =>
@@ -684,6 +821,7 @@ export function upsertQuoteEntry(
             ...entry,
             qty: entry.qty + safeQty,
             ...(cleanSlNo ? { slNo: cleanSlNo } : {}),
+            ...(cleanNote && !entry.itemNote ? { itemNote: cleanNote } : {}),
             ...(restockInquiry ? { restockInquiry: true } : {}),
           }
         : entry,
@@ -697,6 +835,7 @@ export function upsertQuoteEntry(
       qty: safeQty,
       unit,
       sizeSpec: cleanSpec || undefined,
+      ...(cleanNote ? { itemNote: cleanNote } : {}),
       ...(cleanMaterial ? { material: cleanMaterial } : {}),
       ...(cleanColour ? { colour: cleanColour } : {}),
       ...(cleanSlNo ? { slNo: cleanSlNo } : {}),
@@ -712,11 +851,7 @@ export function generateInquiryRef(date: Date = new Date()): string {
 }
 
 export function formatInquiryDate(date: Date = new Date()): string {
-  return date.toLocaleDateString('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
+  return formatDhakaDate(date, 'en');
 }
 
 export function buildWhatsAppQuoteMessage(params: {
@@ -725,6 +860,7 @@ export function buildWhatsAppQuoteMessage(params: {
   dateLabel?: string;
   customerMode?: CustomerMode;
   customerName?: string;
+  customerPhone?: string;
   projectRef?: string;
   notes?: string;
   catalogById?: Record<string, CatalogItem>;
@@ -734,6 +870,7 @@ export function buildWhatsAppQuoteMessage(params: {
     referenceNumber,
     dateLabel,
     customerName,
+    customerPhone,
     projectRef,
     notes,
     catalogById = CATALOG_BY_ID,
@@ -747,6 +884,9 @@ export function buildWhatsAppQuoteMessage(params: {
   if (customerName?.trim()) {
     lines.push(`Client / Company: ${customerName.trim()}`);
   }
+  if (customerPhone?.trim()) {
+    lines.push(`Phone: ${customerPhone.trim()}`);
+  }
   if (projectRef?.trim()) {
     lines.push(`Project / Site Ref: ${projectRef.trim()}`);
   }
@@ -759,17 +899,7 @@ export function buildWhatsAppQuoteMessage(params: {
   entries.forEach((entry, index) => {
     const item = catalogById[entry.itemId] ?? CATALOG_BY_ID[entry.itemId];
     if (!item) return;
-    const spec = displaySizeSpec(entry.sizeSpec);
-    const slCode = entry.slNo || item.itemCode;
-    const variantLabel = formatQuoteVariantLabel(entry);
-    const variantTag = variantLabel ? ` [${variantLabel}]` : '';
-    const restockTag =
-      entry.restockInquiry || item.isOutOfStock || item.stockStatus === 'Out of Stock'
-        ? ' [STOCK REQUEST - CURRENTLY OUT OF STOCK]'
-        : '';
-    lines.push(
-      `${index + 1}. ${item.name}${variantTag} (SL ${slCode}) | Spec: ${spec} | Qty: ${entry.qty} ${entry.unit}${restockTag}`,
-    );
+    lines.push(formatQuoteLine(index, item, entry));
   });
 
   lines.push('');
@@ -793,6 +923,7 @@ export function formatQuoteRequestText(params: {
   customerMode?: CustomerMode;
   referenceNumber?: string;
   customerName?: string;
+  customerPhone?: string;
   projectRef?: string;
   notes?: string;
   catalogById?: Record<string, CatalogItem>;
@@ -801,6 +932,7 @@ export function formatQuoteRequestText(params: {
     entries,
     referenceNumber,
     customerName,
+    customerPhone,
     projectRef,
     notes,
     catalogById = CATALOG_BY_ID,
@@ -816,6 +948,9 @@ export function formatQuoteRequestText(params: {
   if (customerName?.trim()) {
     lines.push(`Client / Company: ${customerName.trim()}`);
   }
+  if (customerPhone?.trim()) {
+    lines.push(`Phone: ${customerPhone.trim()}`);
+  }
   if (projectRef?.trim()) {
     lines.push(`Project / Site Ref: ${projectRef.trim()}`);
   }
@@ -828,16 +963,7 @@ export function formatQuoteRequestText(params: {
   entries.forEach((entry, index) => {
     const item = catalogById[entry.itemId] ?? CATALOG_BY_ID[entry.itemId];
     if (!item) return;
-    const slCode = entry.slNo || item.itemCode;
-    const variantLabel = formatQuoteVariantLabel(entry);
-    const variantTag = variantLabel ? ` [${variantLabel}]` : '';
-    const restockTag =
-      entry.restockInquiry || item.isOutOfStock || item.stockStatus === 'Out of Stock'
-        ? ' [STOCK REQUEST - CURRENTLY OUT OF STOCK]'
-        : '';
-    lines.push(
-      `${index + 1}. ${item.name}${variantTag} (SL #${slCode}) | Spec: ${displaySizeSpec(entry.sizeSpec)} | Qty: ${entry.qty} ${entry.unit}${restockTag}`,
-    );
+    lines.push(formatQuoteLine(index, item, entry));
   });
 
   lines.push('----------------------------------------');
@@ -851,6 +977,7 @@ export function buildMailtoQuoteHref(params: {
   customerMode?: CustomerMode;
   referenceNumber?: string;
   customerName?: string;
+  customerPhone?: string;
   projectRef?: string;
   notes?: string;
   catalogById?: Record<string, CatalogItem>;

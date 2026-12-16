@@ -262,7 +262,7 @@ test('Stock Qty = 0 triggers Out of Stock and availability filter + WhatsApp/Ema
 
   assert.ok(
     waMessage.includes(
-      '1. Hinges 4" Stainless Steel (3mm) (SL 51) | Spec: 4" (3mm) | Qty: 6 Pair [STOCK REQUEST - CURRENTLY OUT OF STOCK]',
+      '1. Hinges 4" Stainless Steel (3mm), 6 pairs (note: 4" (3mm)) [STOCK REQUEST - CURRENTLY OUT OF STOCK]',
     ),
   );
   assert.ok(!waMessage.includes('৳'));
@@ -299,4 +299,20 @@ test('parseGoogleSheetCsv preserves valid root-relative / paths and http(s):// i
   assert.equal(items[5].image, '/images/fevicol-sh.webp');
   assert.equal(items[6].image, 'http://cdn.example.com/dr-fixit.jpg');
   assert.equal(items[7].image, undefined);
+});
+
+test('parseGoogleSheetCsv parses optional comma-separated aliases column and includes them in search', () => {
+  const csv = [
+    'SL No,Category,Product Name,Unit,Status,Aliases',
+    '01,"Locks, Latches & Security",Custom Rim Deadbolt,Piece,In Stock,"tala, তালা,   chabi lock  "',
+  ].join('\n');
+
+  const items = parseGoogleSheetCsv(csv, []);
+  assert.equal(items.length, 1);
+  assert.deepEqual(items[0].keywords, ['tala', 'তালা', 'chabi lock']);
+
+  const byBanglaAlias = filterCatalogItems(items, { category: 'All', searchQuery: 'তালা' });
+  const bySpacedAlias = filterCatalogItems(items, { category: 'All', searchQuery: '  CHABI   LOCK ' });
+  assert.equal(byBanglaAlias.length, 1);
+  assert.equal(bySpacedAlias.length, 1);
 });

@@ -31,7 +31,9 @@ import {
   getBrandCounts,
   getCategoryCounts,
   getOrderedBrands,
+  normalizeSearchQuery,
   parseBulkMaterialList,
+  parseSavedQuoteEntries,
   toBengaliDigits,
   upsertQuoteEntry,
 } from './catalogLogic';
@@ -57,7 +59,7 @@ test('FEATURED_BRAND_LOGOS uses local /brands/ paths, valid brand filter keys, a
       { name: 'Dr. Fixit', filterKey: 'Dr. Fixit', logo: '/brands/dr-fixit.jpg' },
       { name: 'Guli', filterKey: 'Guli', logo: '/brands/guli.png' },
       { name: 'Albion', filterKey: 'Albion', logo: '/brands/albion.jpg' },
-      { name: 'Linde', filterKey: 'Linde', logo: '/brands/linde.png' },
+      { name: 'ESAB', filterKey: 'ESAB', logo: '/brands/esab.png' },
       { name: 'Sprayway', filterKey: 'Sprayway', logo: '/brands/sprayway.png' },
       { name: 'Araldite', filterKey: 'Araldite', logo: '/brands/araldite.png' },
       { name: 'Tri-Circle', filterKey: 'Tri-Circle', logo: '/brands/tri-circle.jpg' },
@@ -168,37 +170,43 @@ test('getOrderedBrands dynamically orders All Brands, Guli, Yale, Albion first f
   assert.equal(brandCounts.Tata, 2);
   assert.equal(brandCounts.Fevicol, 6);
 
-  // Word-boundary brand matching: "Linde" must NEVER match "Albion Door Cylinder Lock" ("cy-linde-r")
-  const lindeFiltered = filterCatalogItems(CATALOG_ITEMS, {
+  // Word-boundary brand matching: "ESAB" must NEVER match substring occurrences inside another word
+  const withSubstringOnly = [
+    ...CATALOG_ITEMS,
+    {
+      ...CATALOG_ITEMS[0],
+      id: 'item-97',
+      itemCode: '97',
+      name: 'Reusable Heavy Duty Padlock',
+      brand: 'Standard',
+    },
+  ];
+  const esabFiltered = filterCatalogItems(withSubstringOnly, {
     category: 'All',
     searchQuery: '',
-    brand: 'Linde',
+    brand: 'ESAB',
   });
-  assert.equal(
-    lindeFiltered.some((item) => item.name === 'Albion Door Cylinder Lock'),
-    false,
-  );
-  assert.equal(lindeFiltered.length, 0);
+  assert.equal(esabFiltered.length, 0);
 
-  // Genuine Linde items still match accurately
-  const withLinde = [
+  // Genuine ESAB items still match accurately
+  const withEsab = [
     ...CATALOG_ITEMS,
     {
       ...CATALOG_ITEMS[0],
       id: 'item-98',
       itemCode: '98',
-      name: 'Linde Welding Electrode 3.2mm',
-      brand: 'Linde',
+      name: 'ESAB Welding Electrode 3.2mm',
+      brand: 'ESAB',
     },
   ];
-  const matchedLinde = filterCatalogItems(withLinde, {
+  const matchedEsab = filterCatalogItems(withEsab, {
     category: 'All',
     searchQuery: '',
-    brand: 'Linde',
+    brand: 'ESAB',
   });
   assert.deepEqual(
-    matchedLinde.map((item) => item.name),
-    ['Linde Welding Electrode 3.2mm'],
+    matchedEsab.map((item) => item.name),
+    ['ESAB Welding Electrode 3.2mm'],
   );
 });
 
@@ -215,16 +223,19 @@ test('size/spec presets, bulk parser, project bundles, and Bengali digit formatt
   assert.equal(toBengaliDigits(87), '৮৭');
 });
 
-test('quote exports and Trade Enquiry builders never output fixed BDT prices and use verified shop phone', () => {
+test('quote exports, per-item notes, optional phone, and saved localStorage parser work accurately without BDT prices', () => {
   const ref = generateInquiryRef(new Date('2026-12-14T00:00:00Z'));
   assert.match(ref, /^JHS-2026-\d{4}$/);
 
-  let quote = upsertQuoteEntry([], 'item-01', 4, 'Piece', '60mm Backset', false, {
+  // Adding the same product twice increments qty instead of duplicating
+  let quote = upsertQuoteEntry([], 'item-01', 15, 'Piece', undefined, false, {
     unitPrice: 1250,
+    itemNote: 'brass finish',
   });
-  quote = upsertQuoteEntry(quote, 'item-01', 2, 'Piece', '60mm Backset');
+  quote = upsertQuoteEntry(quote, 'item-01', 5, 'Piece');
   assert.equal(quote.length, 1);
-  assert.equal(quote[0].qty, 6);
+  assert.equal(quote[0].qty, 20);
+  assert.equal(quote[0].itemNote, 'brass finish');
   assert.equal(displaySizeSpec(undefined), 'Standard / Any');
 
   const waMsg = buildWhatsAppQuoteMessage({
@@ -232,9 +243,11 @@ test('quote exports and Trade Enquiry builders never output fixed BDT prices and
     referenceNumber: ref,
     dateLabel: '14 Dec 2026',
     customerName: 'Concord Site 4',
+    customerPhone: '+8801711223344',
   });
   assert.ok(waMsg.includes('*Janata Hardware Store — Quote Request*'));
-  assert.ok(waMsg.includes('1. Albion Door Cylinder Lock (SL 01) | Spec: 60mm Backset | Qty: 6 Piece'));
+  assert.ok(waMsg.includes('Phone: +8801711223344'));
+  assert.ok(waMsg.includes('1. Albion Door Cylinder Lock, 20 pcs (note: brass finish)'));
   assert.ok(!waMsg.includes('৳'), 'WhatsApp quote must not contain fixed BDT prices');
   assert.ok(!waMsg.includes('Estimated Subtotal'), 'WhatsApp quote must not contain price subtotals');
   assert.ok(waMsg.includes(SHOP_INFO.fullAddress));
@@ -247,12 +260,44 @@ test('quote exports and Trade Enquiry builders never output fixed BDT prices and
     entries: quote,
     referenceNumber: ref,
     customerName: 'Concord Site 4',
+    customerPhone: '+8801711223344',
   });
+  assert.ok(emailText.includes('Phone: +8801711223344'));
+  assert.ok(emailText.includes('1. Albion Door Cylinder Lock, 20 pcs (note: brass finish)'));
   assert.ok(!emailText.includes('৳'));
   assert.ok(emailText.includes(SHOP_INFO.fullAddress));
 
-  const mailto = buildMailtoQuoteHref({ entries: quote, referenceNumber: ref });
+  const mailto = buildMailtoQuoteHref({
+    entries: quote,
+    referenceNumber: ref,
+    customerPhone: '+8801711223344',
+  });
   assert.ok(mailto.startsWith(`mailto:${SHOP_INFO.email}?subject=`));
+  assert.ok(mailto.includes(encodeURIComponent('Phone: +8801711223344')));
+
+  // Broken or malformed localStorage data falls back cleanly to []
+  assert.deepEqual(parseSavedQuoteEntries(null), []);
+  assert.deepEqual(parseSavedQuoteEntries('{broken json'), []);
+  assert.deepEqual(parseSavedQuoteEntries('{"not":"an array"}'), []);
+  const restored = parseSavedQuoteEntries(
+    JSON.stringify([
+      { itemId: 'item-01', qty: 3, unit: 'Piece', itemNote: 'brass finish' },
+      { itemId: 'item-02', qty: 0, unit: 'Piece' },
+      { itemId: 'bad-id', qty: 2, unit: 'Piece' },
+      { itemId: 'item-03', qty: 2, unit: 'InvalidUnit' },
+    ]),
+  );
+  assert.deepEqual(restored, [
+    { itemId: 'item-01', qty: 3, unit: 'Piece', itemNote: 'brass finish' },
+  ]);
+
+  // Extra spaces & mixed case normalized in search
+  assert.equal(normalizeSearchQuery('   ALBION    Door   Lock  '), 'ALBION Door Lock');
+  const spacedSearch = filterCatalogItems(CATALOG_ITEMS, {
+    category: 'All',
+    searchQuery: '   ALBION    Door   Lock  ',
+  });
+  assert.ok(spacedSearch.some((i) => i.name === 'Albion Door Cylinder Lock'));
 
   const activeContact = getWhatsAppContactInfo();
   assert.equal(activeContact.href, 'https://wa.me/8801611522674');

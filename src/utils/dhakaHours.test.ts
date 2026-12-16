@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatSyncTimestamp, getDhakaShopStatus } from './dhakaHours';
+import { formatDhakaDate, formatSyncTimestamp, getDhakaShopStatus } from './dhakaHours';
 
 test('getDhakaShopStatus accurately computes open/closed status in Asia/Dhaka (UTC+6)', () => {
   // Tuesday 12:30 PM Dhaka = Tuesday 06:30 UTC (2026-12-15 is a Tuesday)
@@ -33,10 +33,17 @@ test('getDhakaShopStatus accurately computes open/closed status in Asia/Dhaka (U
   assert.equal(getDhakaShopStatus(monBeforeOpen).todayRow, 'open');
 });
 
-test('formatSyncTimestamp returns a non-empty Dhaka-local time string for EN and BN', () => {
+test('formatSyncTimestamp and formatDhakaDate return Dhaka-local strings for EN and BN', () => {
   const sample = new Date('2026-12-16T07:45:00Z'); // 1:45 PM Dhaka
   const en = formatSyncTimestamp(sample, 'en');
   const bn = formatSyncTimestamp(sample, 'bn');
   assert.ok(en.includes('1:45'));
   assert.ok(bn.trim().length > 0);
+
+  // 2026-12-15 20:00 UTC is already 2026-12-16 02:00 in Asia/Dhaka
+  const lateUtc = new Date('2026-12-15T20:00:00Z');
+  const dhakaDateEn = formatDhakaDate(lateUtc, 'en');
+  const dhakaDateBn = formatDhakaDate(lateUtc, 'bn');
+  assert.ok(dhakaDateEn.includes('16'), `Expected Dhaka date to show 16, got ${dhakaDateEn}`);
+  assert.ok(dhakaDateBn.trim().length > 0);
 });
