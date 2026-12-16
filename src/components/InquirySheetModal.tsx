@@ -610,7 +610,8 @@ export function InquirySheetModal({
                   {t.inquirySheet.previewTitle}
                 </h2>
                 <p className="text-[11px] text-[#F7F4EC]/65 tabular-nums">
-                  {referenceNumber} · {entries.length}{' '}
+                  {referenceNumber} ·{' '}
+                  {language === 'bn' ? toBengaliDigits(entries.length) : entries.length}{' '}
                   {entries.length === 1 ? t.drawer.lineItemSingular : t.drawer.lineItemPlural}
                 </p>
               </div>

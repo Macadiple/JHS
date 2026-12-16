@@ -291,6 +291,18 @@ export function toBengaliDigits(value: number | string): string {
   return String(value).replace(/\d/g, (digit) => BENGALI_DIGITS[Number(digit)] ?? digit);
 }
 
+export function normalizeBengaliDigitsToAscii(value: string): string {
+  return value.replace(/[০-৯]/g, (ch) => {
+    const idx = BENGALI_DIGITS.indexOf(ch as (typeof BENGALI_DIGITS)[number]);
+    return idx >= 0 ? String(idx) : ch;
+  });
+}
+
+export function isValidPhoneInput(rawPhone: string): boolean {
+  const asciiDigits = normalizeBengaliDigitsToAscii(rawPhone).replace(/\D/g, '');
+  return asciiDigits.length >= 7;
+}
+
 const GENERIC_NON_BRANDS = new Set([
   'standard',
   'assorted',
@@ -513,8 +525,8 @@ export function damerauLevenshtein(a: string, b: string, maxAllowed = 2): number
 }
 
 function getAllowedTypos(tokenLength: number): number {
-  if (tokenLength <= 3) return 0;
-  if (tokenLength <= 6) return 1;
+  if (tokenLength <= 4) return 0;
+  if (tokenLength <= 7) return 1;
   return 2;
 }
 
@@ -562,7 +574,7 @@ function tokenMatchesForgiving(
       if (!compactAlias) return false;
       if (compactAlias === compactToken || compactAlias === singular) return true;
       if (compactToken.length >= 3 && compactAlias.startsWith(compactToken)) return true;
-      if (compactToken.length >= 4 && compactAlias.length >= 4) {
+      if (compactToken.length >= 5 && compactAlias.length >= 5) {
         return damerauLevenshtein(compactToken, compactAlias, 1) <= 1;
       }
       return false;
@@ -588,7 +600,7 @@ function tokenMatchesForgiving(
         return true;
       }
       // Prefix fuzzy check when typing a slightly misspelled longer word
-      if (candidate.length > singular.length && singular.length >= 4) {
+      if (candidate.length > singular.length && singular.length >= 5) {
         const prefix = candidate.slice(0, singular.length);
         if (damerauLevenshtein(singular, prefix, 1) <= 1) {
           return true;
@@ -1036,6 +1048,9 @@ export function findMatchingVariantInGroup(
   if (byExactSig) return byExactSig;
 
   if (!entry.material && !entry.colour) {
+    if (group.hasMultipleColours || group.hasMultipleMaterials) {
+      return undefined;
+    }
     return group.variants.find((v) => v.itemId === entry.itemId);
   }
 

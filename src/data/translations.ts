@@ -842,7 +842,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       sizeSpecLabel: 'সাইজ / স্পেক',
       sizeLabel: 'সাইজ',
       unitLabel: 'একক',
-      standardAny: 'Standard / Any',
+      standardAny: 'স্ট্যান্ডার্ড / যেকোনো',
       itemNoteLabel: 'নোট',
       itemNotePlaceholder: 'সাইজ, রং, ফিনিশ',
       addAnotherVariant: '+ অন্য রং / সাইজ যোগ করুন',

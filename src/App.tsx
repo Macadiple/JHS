@@ -46,6 +46,7 @@ import {
 import {
   fetchLiveCatalog,
   filterStorefrontItemsWithImages,
+  getAllowedUnitsForProduct,
   type CatalogSyncStatus,
 } from './utils/sheetSync';
 import { Navbar } from './components/Navbar';
@@ -356,6 +357,34 @@ export default function App() {
     document.documentElement.lang = language;
   }, [language]);
 
+  // Lock background page scroll while any modal or drawer is open
+  const hasOpenOverlay = Boolean(activeModalGroup || quoteDrawerOpen || inquirySheetOpen);
+  useEffect(() => {
+    if (!hasOpenOverlay) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [hasOpenOverlay]);
+
+  // Repair any stale localStorage quote units that are not allowed for the matched product
+  useEffect(() => {
+    setQuoteEntries((prev) => {
+      let changed = false;
+      const next = prev.map((entry) => {
+        if (entry.unlisted) return entry;
+        const item = catalogById[entry.itemId];
+        if (!item) return entry;
+        const allowed = getAllowedUnitsForProduct(item);
+        if (allowed.includes(entry.unit)) return entry;
+        changed = true;
+        return { ...entry, unit: allowed[0] };
+      });
+      return changed ? next : prev;
+    });
+  }, [catalogById]);
+
   const copyToClipboard = useCallback(
     (text: string, successMessage: string) => {
       const fallbackCopy = () => {
@@ -377,7 +406,11 @@ export default function App() {
         } catch {
           // fall through
         }
-        showToast('Unable to copy automatically. Please copy manually.');
+        showToast(
+          language === 'bn'
+            ? 'স্বয়ংক্রিয়ভাবে কপি করা যায়নি। অনুগ্রহ করে ম্যানুয়ালি কপি করুন।'
+            : 'Unable to copy automatically. Please copy manually.',
+        );
       };
 
       if (navigator.clipboard?.writeText) {
@@ -389,7 +422,7 @@ export default function App() {
         fallbackCopy();
       }
     },
-    [showToast],
+    [showToast, language],
   );
 
   const handleLanguageChange = (lang: Language) => {
@@ -653,6 +686,21 @@ export default function App() {
     scrollToCatalog();
   };
 
+  const handleQuickSearchChip = (query: string) => {
+    setSelectedCategory('All');
+    setSelectedBrand('All Brands');
+    setAvailabilityFilter('all');
+    setPopularOnly(false);
+    applyImmediateSearch(query);
+  };
+
+  const handleHeroSearchSubmit = (query: string) => {
+    if (query.trim().length > 0 && selectedBrand !== 'All Brands') {
+      setSelectedBrand('All Brands');
+    }
+    applyImmediateSearch(query);
+  };
+
   return (
     <div
       className={`min-h-screen bg-[#F7F4EC] text-[#161917] flex flex-col print:min-h-0 print:bg-white print:pb-0 ${
@@ -676,6 +724,8 @@ export default function App() {
             searchQuery={searchInput}
             onSearchChange={setSearchInput}
             onImmediateSearch={applyImmediateSearch}
+            onQuickSearchChip={handleQuickSearchChip}
+            onHeroSearchSubmit={handleHeroSearchSubmit}
             selectedCategory={selectedCategory}
             onCategoryChange={setSelectedCategory}
             categories={categoriesWithCounts}

@@ -129,7 +129,9 @@ export function VariantSelector({
   const optionCount = showColourRow ? colourOptions.length : group.variants.length;
   const resetPillLabel =
     language === 'bn'
-      ? `সব ${toBengaliDigits(optionCount)}টি`
+      ? optionCount === 2
+        ? 'উভয়'
+        : `সব ${toBengaliDigits(optionCount)}টি`
       : `All ${optionCount}`;
 
   const resetButtonNode = showResetButton ? (

@@ -16,8 +16,11 @@ import type { Language, Translations } from '../data/translations';
 import {
   buildTradeEnquiryMailtoHref,
   buildTradeEnquiryWhatsAppUrl,
+  isValidPhoneInput,
+  toBengaliDigits,
   type TradeEnquiryPayload,
 } from '../utils/catalogLogic';
+import { getAllowedUnitsForProduct } from '../utils/sheetSync';
 
 interface TradeSectionProps {
   t: Translations;
@@ -103,8 +106,14 @@ export function TradeSection({
     }
 
     onAddMultipleToQuote(
-      selected.map((item) => ({ item, qty: 1, unit: item.defaultUnit })),
-      `${bundleTitle} (${selected.length} ${selected.length === 1 ? 'item' : 'items'})`,
+      selected.map((item) => {
+        const allowed = getAllowedUnitsForProduct(item);
+        const unit = allowed.includes(item.defaultUnit) ? item.defaultUnit : allowed[0];
+        return { item, qty: 1, unit };
+      }),
+      language === 'bn'
+        ? `${bundleTitle} (${toBengaliDigits(selected.length)} টি পণ্য)`
+        : `${bundleTitle} (${selected.length} ${selected.length === 1 ? 'item' : 'items'})`,
     );
   };
 
@@ -113,8 +122,7 @@ export function TradeSection({
     if (!name.trim()) {
       nextErrors.name = t.trade.errNameRequired;
     }
-    const phoneDigits = phone.replace(/[^\d+]/g, '');
-    if (phoneDigits.length < 7) {
+    if (!isValidPhoneInput(phone)) {
       nextErrors.phone = t.trade.errPhoneRequired;
     }
     if (!itemsAndQuantities.trim()) {
@@ -216,7 +224,9 @@ export function TradeSection({
                     <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-[0.14em]">
                       <span className="text-[#E35D61]">{bundle.code}</span>
                       <span className="text-[#F7F4EC]/55 tabular-nums">
-                        {checkedCount} / {items.length} {t.trade.selectedSuffix}
+                        {language === 'bn' ? toBengaliDigits(checkedCount) : checkedCount} /{' '}
+                        {language === 'bn' ? toBengaliDigits(items.length) : items.length}{' '}
+                        {t.trade.selectedSuffix}
                       </span>
                     </div>
 
@@ -244,7 +254,9 @@ export function TradeSection({
                             <span className="flex-1 leading-snug">
                               <span className="font-medium block">{item.name}</span>
                               <span className="text-[11px] text-[#F7F4EC]/55">
-                                {item.defaultUnit}
+                                {language === 'bn'
+                                  ? (t.catalog.unitNames[item.defaultUnit] ?? item.defaultUnit)
+                                  : item.defaultUnit}
                               </span>
                             </span>
                           </label>

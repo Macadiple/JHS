@@ -544,7 +544,7 @@ export function QuoteDrawer({
                               onUpdateVariant(idx, multiVariantGroup, nextVariant);
                             }
                           }}
-                          className="h-9 max-w-[215px] bg-[#F7F4EC]/80 border border-[#DDD7C8] rounded-md px-2 text-xs font-medium text-[#161917] focus:outline-none focus:border-[#1B4332]"
+                          className="h-9 max-w-[215px] bg-[#F7F4EC]/80 border border-[#DDD7C8] rounded-md px-2 text-xs font-medium text-[#161917] focus:outline-none focus:border-[#1B4332] cursor-pointer"
                         >
                           {!matchedVariant && (
                             <option value="">{t.drawer.standardAny}</option>
@@ -576,7 +576,7 @@ export function QuoteDrawer({
                           aria-label={`${t.drawer.sizeLabel} — ${displayName}`}
                           value={selectValue}
                           onChange={(e) => onUpdateSizeSpec(idx, e.target.value)}
-                          className="h-9 max-w-[205px] bg-[#F7F4EC]/80 border border-[#DDD7C8] rounded-md px-2 text-xs font-medium text-[#161917] focus:outline-none focus:border-[#1B4332]"
+                          className="h-9 max-w-[205px] bg-[#F7F4EC]/80 border border-[#DDD7C8] rounded-md px-2 text-xs font-medium text-[#161917] focus:outline-none focus:border-[#1B4332] cursor-pointer"
                         >
                           <option value="">{t.drawer.standardAny}</option>
                           {presets.map((p) => (
@@ -657,7 +657,7 @@ export function QuoteDrawer({
                               aria-label={`${t.drawer.unitLabel} — ${displayName}`}
                               value={effectiveUnit}
                               onChange={(e) => onUpdateUnit(idx, e.target.value as UnitOption)}
-                              className="h-9 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-2.5 text-xs font-medium text-[#161917] focus:outline-none focus:border-[#1B4332]"
+                              className="h-9 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-2.5 text-xs font-medium text-[#161917] focus:outline-none focus:border-[#1B4332] cursor-pointer"
                             >
                               {allowedUnits.map((u) => (
                                 <option key={u} value={u}>
@@ -754,7 +754,18 @@ export function QuoteDrawer({
               onClick={() => setDetailsOpen((prev) => !prev)}
               className="w-full min-h-[38px] px-3 py-2 flex items-center justify-between gap-2 text-xs font-semibold text-[#161917]/80 hover:text-[#1B4332] transition-colors cursor-pointer"
             >
-              <span>{t.drawer.addDetailsToggle}</span>
+              <span className="inline-flex items-center gap-2">
+                <span>{t.drawer.addDetailsToggle}</span>
+                {hasSavedBuyerDetails && (
+                  <span
+                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#1B4332]"
+                    aria-label={language === 'bn' ? 'তথ্য সংরক্ষিত আছে' : 'Saved details attached'}
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#1B4332]" aria-hidden="true" />
+                    <span>{language === 'bn' ? 'সংরক্ষিত' : 'Saved'}</span>
+                  </span>
+                )}
+              </span>
               {detailsOpen ? (
                 <ChevronUp className="w-4 h-4 shrink-0" aria-hidden="true" />
               ) : (

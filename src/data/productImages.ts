@@ -111,6 +111,7 @@ export const VARIANT_IMAGE_MAP: Record<string, VariantImageConfig> = {
     },
   },
   'guli dead bolt lock': {
+    overviewImage: '/products/guli-deadbolt-lock-default.jpg',
     colours: {
       brass: '/products/guli-deadbolt-lock-brass.webp',
       gold: '/products/guli-deadbolt-lock-brass.webp',

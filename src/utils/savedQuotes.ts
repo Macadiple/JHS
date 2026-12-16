@@ -10,6 +10,7 @@ import {
   type QuoteEntry,
 } from './catalogLogic';
 import { formatDhakaDate } from './dhakaHours';
+import { getAllowedUnitsForProduct } from './sheetSync';
 
 export const SAVED_QUOTES_STORAGE_KEY = 'janata_hardware_saved_quotes_v1';
 export const SAVED_QUOTES_SCHEMA_VERSION = 1;
@@ -397,10 +398,14 @@ export function reconcileSavedQuoteItems(
       const isOutOfStock = Boolean(
         exactNameMatch.isOutOfStock || exactNameMatch.stockStatus === 'Out of Stock',
       );
+      const allowedUnits = getAllowedUnitsForProduct(exactNameMatch);
+      const validUnit: UnitOption = allowedUnits.includes(saved.unit)
+        ? saved.unit
+        : allowedUnits[0];
       return {
         itemId: exactNameMatch.id,
         qty: Math.max(1, Math.floor(saved.qty)),
-        unit: saved.unit,
+        unit: validUnit,
         ...(saved.sizeSpec ? { sizeSpec: saved.sizeSpec } : {}),
         ...(saved.itemNote ? { itemNote: saved.itemNote } : {}),
         ...(saved.material ? { material: saved.material } : {}),

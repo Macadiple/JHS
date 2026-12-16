@@ -228,10 +228,10 @@ test('data-driven Parent Product grouping swaps per-row images, stock status, ov
   assert.deepEqual(getGroupMaterialOptions(bucketGroup), []);
   assert.deepEqual(getSizeSpecPresets(items[4], bucketGroup), []);
 
-  // 3. Multi-row Guli without overview row: swaps image & stock, zero Material / Spec fallbacks
+  // 3. Multi-row Guli resolves overviewImage from VARIANT_IMAGE_MAP, swaps image & stock, zero Material / Spec fallbacks
   const guli = groups[2];
   assert.equal(guli.name, 'Guli Dead Bolt Lock');
-  assert.equal(guli.overviewImage, undefined);
+  assert.equal(guli.overviewImage, '/products/guli-deadbolt-lock-default.jpg');
   assert.equal(guli.variants.length, 2);
   assert.equal(guli.hasMultipleMaterials, false);
   assert.equal(selectVariantByColour(guli, 'Stainless Steel').image, '/products/guli-deadbolt-lock-ss.webp');
@@ -291,14 +291,15 @@ test('filterVisibleCatalogGroups hides missing/broken-image cards and keeps cate
   assert.deepEqual(visibleBrands, ['All Brands', 'Albion']);
 });
 
-test('single-row SL 01 Albion and SL 47 Guli swap solo colour photos via VARIANT_IMAGE_MAP and all 7 assets exist on disk', () => {
-  // Verify all 7 Albion & Guli image assets exist in public/products/
+test('single-row SL 01 Albion and SL 47 Guli swap solo colour photos via VARIANT_IMAGE_MAP and all 8 assets exist on disk', () => {
+  // Verify all 8 Albion & Guli image assets exist in public/products/
   const requiredAssets = [
     '/products/albion-cylindrical-lock.jpg',
     '/products/albion-lock-chrome.jpg',
     '/products/albion-lock-brass.jpg',
     '/products/albion-lock-stainless.jpg',
     '/products/albion-lock-copper.jpg',
+    '/products/guli-deadbolt-lock-default.jpg',
     '/products/guli-deadbolt-lock-brass.webp',
     '/products/guli-deadbolt-lock-ss.webp',
   ];
@@ -344,12 +345,15 @@ test('single-row SL 01 Albion and SL 47 Guli swap solo colour photos via VARIANT
     '/products/albion-lock-copper.jpg',
   );
 
-  // Guli SL 47: no overviewImage (defaults to Brass); clicking Stainless Steel swaps to -ss.webp
+  // Guli SL 47: overviewImage defaults to side-by-side photo; Brass & Stainless Steel resolve to solo photos
   const guli = groups[1];
   assert.equal(guli.name, 'Guli Dead Bolt Lock');
-  assert.equal(guli.overviewImage, undefined);
+  assert.equal(guli.overviewImage, '/products/guli-deadbolt-lock-default.jpg');
   assert.equal(guli.variants[0].colour, 'Brass');
-  assert.equal(guli.variants[0].image, '/products/guli-deadbolt-lock-brass.webp');
+  assert.equal(
+    selectVariantByColour(guli, 'Brass').image,
+    '/products/guli-deadbolt-lock-brass.webp',
+  );
   assert.equal(
     selectVariantByColour(guli, 'Stainless Steel').image,
     '/products/guli-deadbolt-lock-ss.webp',

@@ -233,7 +233,7 @@ export const CATEGORIES: CategoryDefinition[] = [
     code: '03',
     description:
       'Fevicol wood and synthetic adhesives, Dr. Fixit waterproofing compounds, Araldite epoxy, PU foam, silicone sealants, furniture polishes, and WD-40.',
-    keywords: ['atha', 'আঠা', 'glue', 'gum', 'adhesive', 'fevicol', 'dr fixit', 'waterproof', 'ওয়াটারপ্রুফ', 'sealant', 'silicone', 'putty', 'polish', 'wd40'],
+    keywords: ['atha', 'আঠা', 'glue', 'gum', 'adhesive', 'waterproof', 'ওয়াটারপ্রুফ', 'sealant', 'silicone', 'putty', 'polish'],
   },
   {
     name: 'Cutting, Grinding & Abrasives',
@@ -264,7 +264,7 @@ export const CATEGORIES: CategoryDefinition[] = [
 export const QUICK_SEARCH_CHIPS = [
   { label: 'Albion Locks', query: 'Albion' },
   { label: 'Fevicol', query: 'Fevicol' },
-  { label: 'Tata Discs', query: 'Tata' },
+  { label: 'Cutting Discs', query: 'Cutting Disc' },
   { label: 'SS Hinges', query: 'SS Hinges' },
   { label: 'Dr. Fixit', query: 'Dr. Fixit' },
 ] as const;
@@ -305,7 +305,7 @@ const RAW_CATALOG_SEEDS: RawCatalogSeed[] = [
     brand: 'Guli',
     category: 'Locks, Latches & Security Hardware',
     defaultUnit: 'Piece',
-    image: '/products/guli-deadbolt-lock-brass.webp',
+    image: '/products/guli-deadbolt-lock-default.jpg',
   },
   { itemCode: '48', name: 'Guli Rim Night Lock', brand: 'Guli', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
   { itemCode: '49', name: 'Guli Handle Lock', brand: 'Guli', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },

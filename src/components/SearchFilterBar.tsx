@@ -9,6 +9,8 @@ interface SearchFilterBarProps {
   searchQuery: string;
   onSearchChange: (query: string) => void;
   onImmediateSearch?: (query: string) => void;
+  onQuickSearchChip?: (query: string) => void;
+  onHeroSearchSubmit?: (query: string) => void;
   selectedCategory: CategoryName | 'All';
   onCategoryChange: (category: CategoryName | 'All') => void;
   categories: CategoryWithCount[];
@@ -21,6 +23,8 @@ export function SearchFilterBar({
   searchQuery,
   onSearchChange,
   onImmediateSearch,
+  onQuickSearchChip,
+  onHeroSearchSubmit,
   selectedCategory,
   onCategoryChange,
   categories,
@@ -37,14 +41,22 @@ export function SearchFilterBar({
   };
 
   const handleChipClick = (query: string) => {
-    onCategoryChange('All');
-    applyImmediateSearch(query);
+    if (onQuickSearchChip) {
+      onQuickSearchChip(query);
+    } else {
+      onCategoryChange('All');
+      applyImmediateSearch(query);
+    }
     onShowResults();
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    applyImmediateSearch(searchQuery);
+    if (onHeroSearchSubmit) {
+      onHeroSearchSubmit(searchQuery);
+    } else {
+      applyImmediateSearch(searchQuery);
+    }
     onShowResults();
   };
 
@@ -111,7 +123,7 @@ export function SearchFilterBar({
               id="find-hardware-category"
               value={selectedCategory}
               onChange={(e) => onCategoryChange(e.target.value as CategoryName | 'All')}
-              className="w-full min-h-[44px] h-11 bg-[#F7F4EC]/75 border border-[#DDD7C8] rounded-md px-3 text-sm font-medium text-[#161917] focus:outline-none focus:border-[#1B4332] focus:bg-white transition-colors"
+              className="w-full min-h-[44px] h-11 bg-[#F7F4EC]/75 border border-[#DDD7C8] rounded-md px-3 text-sm font-medium text-[#161917] focus:outline-none focus:border-[#1B4332] focus:bg-white transition-colors cursor-pointer"
             >
               <option value="All">{t.search.allCategories}</option>
               {categories.map((cat) => (

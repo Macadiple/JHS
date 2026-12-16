@@ -9,8 +9,11 @@ import {
   buildSendPhotoWhatsAppUrl,
   buildWhatsAppQuoteMessage,
   clearSavedBuyerDetails,
+  filterCatalogItems,
+  findMatchingVariantInGroup,
   formatQuoteRequestText,
   hasAnyBuyerDetails,
+  isValidPhoneInput,
   loadSavedBuyerDetails,
   parseSavedBuyerDetails,
   saveBuyerDetails,
@@ -544,5 +547,80 @@ test('getAllowedUnitsForProduct restricts units per product/category and support
     ['Piece'],
   );
 });
+
+test('Brand searches remain precise, overview-mode variant lookup stays unselected, saved quote units clamp, and phone validation rejects punctuation-only strings', () => {
+  // Brand search precision: Fevicol & Dr. Fixit must not pull unrelated adhesives
+  const fevicolResults = filterCatalogItems(CATALOG_ITEMS, {
+    category: 'All',
+    searchQuery: 'Fevicol',
+  });
+  assert.ok(fevicolResults.length >= 5);
+  assert.ok(
+    fevicolResults.every((i) => /fevicol|fevi bond/i.test(`${i.name} ${i.brand}`)),
+    'Fevicol search should only match Fevicol / Fevi Bond items',
+  );
+
+  const drFixitResults = filterCatalogItems(CATALOG_ITEMS, {
+    category: 'All',
+    searchQuery: 'Dr. Fixit',
+  });
+  assert.ok(drFixitResults.length >= 2);
+  assert.ok(
+    drFixitResults.every((i) => /dr\.?\s*fixit/i.test(`${i.name} ${i.brand}`)),
+    'Dr. Fixit search should only match Dr. Fixit items',
+  );
+
+  // "Tata" must never fuzzy-match the 4-letter Banglish alias "tala" (locks)
+  const tataResults = filterCatalogItems(CATALOG_ITEMS, {
+    category: 'All',
+    searchQuery: 'Tata',
+  });
+  assert.ok(tataResults.length > 0);
+  assert.ok(
+    tataResults.every((i) => !/lock|padlock/i.test(i.name)),
+    'Tata search must not return padlocks/locks',
+  );
+
+  // Overview-mode multi-colour entry returns undefined from findMatchingVariantInGroup
+  const sheetCsv = [
+    'SL No,Product Name,Category,Brand,Unit,Status,Material / Spec,Colour,Image URL',
+    '01,Albion Door Cylinder Lock,Locks,Albion,Piece,In Stock,,"Polished Chrome, Polished Brass, Satin Stainless Steel, Antique Copper",/products/albion-cylindrical-lock.jpg',
+  ].join('\n');
+  const groups = groupCatalogProducts(parseGoogleSheetCsv(sheetCsv, CATALOG_ITEMS));
+  const albionGroup = groups[0];
+  assert.equal(
+    findMatchingVariantInGroup({ itemId: 'item-01', qty: 1, unit: 'Piece' }, albionGroup),
+    undefined,
+  );
+  assert.equal(
+    findMatchingVariantInGroup(
+      { itemId: 'item-01', qty: 1, unit: 'Piece', colour: 'Polished Brass' },
+      albionGroup,
+    )?.colour,
+    'Polished Brass',
+  );
+
+  // Saved quote reconciliation clamps invalid units (e.g. Kg on a door lock -> Piece)
+  const reconciled = reconcileSavedQuoteItems(
+    [
+      {
+        itemId: 'item-01',
+        name: 'Albion Door Cylinder Lock',
+        brand: 'Albion',
+        qty: 2,
+        unit: 'Kg',
+      },
+    ],
+    CATALOG_ITEMS,
+  );
+  assert.equal(reconciled[0].unit, 'Piece');
+
+  // Phone validation rejects non-digit strings and accepts English & Bengali numerals
+  assert.equal(isValidPhoneInput('+++++++'), false);
+  assert.equal(isValidPhoneInput('12345'), false);
+  assert.equal(isValidPhoneInput('+8801611522674'), true);
+  assert.equal(isValidPhoneInput('০১৭১১-১২৩৪৫৬'), true);
+});
+
 
 

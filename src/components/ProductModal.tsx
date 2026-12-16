@@ -54,10 +54,12 @@ export function ProductModal({
   onImageError,
 }: ProductModalProps) {
   const [qty, setQty] = useState(1);
+  const [qtyDraft, setQtyDraft] = useState('1');
   const [unit, setUnit] = useState<UnitOption>('Piece');
   const [selectedPreset, setSelectedPreset] = useState<string>('');
   const [addedRelatedIds, setAddedRelatedIds] = useState<Record<string, boolean>>({});
   const relatedTimersRef = useRef<Record<string, number>>({});
+  const lastOpenedGroupIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     const timers = relatedTimersRef.current;
@@ -136,28 +138,38 @@ export function ProductModal({
     return getRelatedGroupedProducts(group, allGroups, activeVariant ?? undefined, 3);
   }, [group, allGroups, activeVariant]);
 
+  const currentGroupId = group?.groupId ?? null;
+
   useEffect(() => {
-    if (group) {
-      const startVariant =
-        (typeof selectedVariantId === 'string'
-          ? group.variants.find((v) => v.id === selectedVariantId)
-          : undefined) ??
-        group.variants.find((v) => v.id === initialVariantId) ??
-        group.variants[0];
-      const startAllowed = getAllowedUnitsForProduct({
-        name: startVariant.name,
-        category: group.category,
-        defaultUnit: startVariant.defaultUnit,
-      });
-      setQty(1);
-      setUnit(
-        startAllowed.includes(startVariant.defaultUnit)
-          ? startVariant.defaultUnit
-          : startAllowed[0],
-      );
-      setSelectedPreset('');
+    if (!group) {
+      lastOpenedGroupIdRef.current = null;
+      return;
     }
-  }, [group, initialVariantId, selectedVariantId]);
+    if (lastOpenedGroupIdRef.current === group.groupId) {
+      return;
+    }
+    lastOpenedGroupIdRef.current = group.groupId;
+
+    const startVariant =
+      (typeof selectedVariantId === 'string'
+        ? group.variants.find((v) => v.id === selectedVariantId)
+        : undefined) ??
+      group.variants.find((v) => v.id === initialVariantId) ??
+      group.variants[0];
+    const startAllowed = getAllowedUnitsForProduct({
+      name: startVariant.name,
+      category: group.category,
+      defaultUnit: startVariant.defaultUnit,
+    });
+    setQty(1);
+    setQtyDraft('1');
+    setUnit(
+      startAllowed.includes(startVariant.defaultUnit)
+        ? startVariant.defaultUnit
+        : startAllowed[0],
+    );
+    setSelectedPreset('');
+  }, [currentGroupId, group, initialVariantId, selectedVariantId]);
 
   useEffect(() => {
     if (!group) return;
@@ -189,7 +201,11 @@ export function ProductModal({
       colour: relVariant.colour,
       currentStock: relVariant.currentStock,
     };
-    onAddToQuote(relItem, 1, relVariant.defaultUnit, undefined, relVariant);
+    const relAllowed = getAllowedUnitsForProduct(relItem);
+    const relUnit: UnitOption = relAllowed.includes(relVariant.defaultUnit)
+      ? relVariant.defaultUnit
+      : relAllowed[0];
+    onAddToQuote(relItem, 1, relUnit, undefined, relVariant);
 
     const key = relVariant.id;
     if (relatedTimersRef.current[key]) {
@@ -257,11 +273,13 @@ export function ProductModal({
     !isOverviewMode && group.variants.length > 1
       ? getVariantDisplayDetail(group, activeVariant)
       : undefined;
-  const modalDisplayTitle =
+  const showDetailInTitle = Boolean(
     selectedVariantDetail &&
-    !group.name.toLowerCase().includes(selectedVariantDetail.toLowerCase())
-      ? `${group.name} — ${selectedVariantDetail}`
-      : group.name;
+      !group.name.toLowerCase().includes(selectedVariantDetail.toLowerCase()),
+  );
+  const modalDisplayTitle = showDetailInTitle
+    ? `${group.name} — ${selectedVariantDetail}`
+    : group.name;
 
   return (
     <div
@@ -296,7 +314,7 @@ export function ProductModal({
                 onDarkHeader
               />
             </div>
-            {group.variants.length > 1 && selectedVariantDetail && (
+            {group.variants.length > 1 && selectedVariantDetail && !showDetailInTitle && (
               <p className="text-xs text-[#F7F4EC]/80 mt-0.5">{selectedVariantDetail}</p>
             )}
           </div>
@@ -357,7 +375,11 @@ export function ProductModal({
               <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#161917]/55">
                 {t.modal.standardUnit}
               </dt>
-              <dd className="font-medium text-[#161917] mt-1">{activeVariant.defaultUnit}</dd>
+              <dd className="font-medium text-[#161917] mt-1">
+                {language === 'bn'
+                  ? (t.catalog.unitNames[activeVariant.defaultUnit] ?? activeVariant.defaultUnit)
+                  : activeVariant.defaultUnit}
+              </dd>
             </div>
 
             <div className="bg-white border border-[#DDD7C8] rounded-lg p-3.5">
@@ -420,7 +442,7 @@ export function ProductModal({
                           setSelectedPreset((prev) => (prev === preset ? '' : preset))
                         }
                         aria-pressed={active}
-                        className={`px-3 min-h-[36px] py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
+                        className={`px-3 min-h-[36px] py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap cursor-pointer ${
                           active
                             ? 'bg-[#1B4332] text-[#F7F4EC] border-[#1B4332]'
                             : 'bg-[#F7F4EC] text-[#161917] border-[#DDD7C8] hover:border-[#1B4332]'
@@ -450,28 +472,50 @@ export function ProductModal({
                 <div className="flex items-center border border-[#DDD7C8] rounded-md bg-[#F7F4EC]/70 overflow-hidden h-11">
                   <button
                     type="button"
-                    onClick={() => setQty((prev) => Math.max(1, prev - 1))}
+                    disabled={qty <= 1}
+                    onClick={() => {
+                      const next = Math.max(1, qty - 1);
+                      setQty(next);
+                      setQtyDraft(String(next));
+                    }}
                     aria-label="Decrease quantity"
-                    className="px-3 h-full hover:bg-[#EFECE2] text-[#161917] transition-colors"
+                    className="px-3 h-full hover:bg-[#EFECE2] text-[#161917] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
                   >
                     <Minus className="w-3.5 h-3.5" />
                   </button>
                   <input
                     id="modal-qty-input"
-                    type="number"
-                    min={1}
-                    value={qty}
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    value={qtyDraft}
                     onChange={(e) => {
-                      const val = parseInt(e.target.value, 10);
-                      setQty(Number.isFinite(val) && val > 0 ? val : 1);
+                      const digitsOnly = e.target.value.replace(/[^\d]/g, '');
+                      setQtyDraft(digitsOnly);
+                      if (digitsOnly !== '') {
+                        const parsed = parseInt(digitsOnly, 10);
+                        if (Number.isFinite(parsed) && parsed >= 1) {
+                          setQty(parsed);
+                        }
+                      }
                     }}
-                    className="w-full text-center text-sm font-semibold tabular-nums bg-transparent focus:outline-none"
+                    onBlur={() => {
+                      const parsed = parseInt(qtyDraft, 10);
+                      const clamped = Number.isFinite(parsed) && parsed >= 1 ? parsed : Math.max(1, qty);
+                      setQty(clamped);
+                      setQtyDraft(String(clamped));
+                    }}
+                    className="w-full text-center text-sm font-semibold tabular-nums bg-transparent focus:outline-none focus:bg-white"
                   />
                   <button
                     type="button"
-                    onClick={() => setQty((prev) => prev + 1)}
+                    onClick={() => {
+                      const next = qty + 1;
+                      setQty(next);
+                      setQtyDraft(String(next));
+                    }}
                     aria-label="Increase quantity"
-                    className="px-3 h-full hover:bg-[#EFECE2] text-[#161917] transition-colors"
+                    className="px-3 h-full hover:bg-[#EFECE2] text-[#161917] transition-colors cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                   </button>
@@ -492,7 +536,7 @@ export function ProductModal({
                       data-testid="modal-unit-select"
                       value={effectiveUnit}
                       onChange={(e) => setUnit(e.target.value as UnitOption)}
-                      className="w-full h-11 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-3 text-sm font-medium text-[#161917] focus:outline-none focus:border-[#1B4332]"
+                      className="w-full h-11 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-3 text-sm font-medium text-[#161917] focus:outline-none focus:border-[#1B4332] cursor-pointer"
                     >
                       {allowedUnits.map((u) => (
                         <option key={u} value={u}>

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ClipboardList, Menu, Phone, X } from 'lucide-react';
 import { SHOP_INFO } from '../data/shopInfo';
 import type { Language, Translations } from '../data/translations';
+import { toBengaliDigits } from '../utils/catalogLogic';
 import { JHLogo } from './JHLogo';
 
 interface NavbarProps {
@@ -20,6 +21,30 @@ export function Navbar({
   onOpenQuote,
 }: NavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const headerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileMenuOpen(false);
+      }
+    };
+    const handlePointerDown = (e: MouseEvent) => {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handlePointerDown);
+    };
+  }, [mobileMenuOpen]);
+
+  const formattedQuoteCount =
+    language === 'bn' ? toBengaliDigits(quoteCount) : String(quoteCount);
 
   const navLinks = [
     { label: t.nav.catalog, href: '#catalog' },
@@ -29,7 +54,10 @@ export function Navbar({
   ];
 
   return (
-    <header className="no-print sticky top-0 z-30 bg-[#1B4332] text-[#F7F4EC] border-b border-white/12">
+    <header
+      ref={headerRef}
+      className="no-print sticky top-0 z-30 bg-[#1B4332] text-[#F7F4EC] border-b border-white/12"
+    >
       <div className="max-w-7xl mx-auto px-3 md:px-4 lg:px-8 h-16 max-h-16 flex items-center justify-between gap-2 lg:gap-4">
         {/* Left: Brand Lockup */}
         <a
@@ -96,7 +124,10 @@ export function Navbar({
           <button
             type="button"
             data-testid="header-quote-btn"
-            onClick={onOpenQuote}
+            onClick={() => {
+              setMobileMenuOpen(false);
+              onOpenQuote();
+            }}
             aria-label={`Open Quote List (${quoteCount} ${quoteCount === 1 ? 'item' : 'items'})`}
             className="inline-flex items-center gap-1.5 min-h-[38px] lg:min-h-[40px] bg-[#C1292E] hover:bg-[#9E1E22] text-white text-xs lg:text-[13px] font-semibold px-2.5 lg:px-3.5 py-1.5 lg:py-2 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
@@ -106,7 +137,7 @@ export function Navbar({
               data-testid="quote-count-badge"
               className="tabular-nums bg-white text-[#C1292E] text-[11px] font-bold px-1.5 py-0.5 rounded min-w-[20px] text-center leading-none"
             >
-              {quoteCount}
+              {formattedQuoteCount}
             </span>
           </button>
 

@@ -20,7 +20,7 @@ export function ProductImage({
   const imageSrc = getProductImageUrl(item);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const [hasLoadedAny, setHasLoadedAny] = useState(false);
 
   useEffect(() => {
     setFailedSrc(null);
@@ -30,17 +30,13 @@ export function ProductImage({
       imgRef.current.complete &&
       imgRef.current.naturalWidth > 0
     ) {
-      setLoadedSrc(imageSrc);
-    } else {
-      setLoadedSrc(null);
+      setHasLoadedAny(true);
     }
   }, [imageSrc]);
 
   if (!imageSrc || failedSrc === imageSrc) {
     return null;
   }
-
-  const isPhotoLoaded = loadedSrc === imageSrc;
 
   const frameClasses =
     variant === 'thumb'
@@ -60,12 +56,11 @@ export function ProductImage({
   return (
     <div
       data-testid={`product-media-${variant}`}
-      data-image-state={isPhotoLoaded ? 'photo' : 'loading'}
+      data-image-state={hasLoadedAny ? 'photo' : 'loading'}
       className={`relative overflow-hidden flex items-center justify-center select-none bg-white ${frameClasses} ${className}`}
     >
       <img
         ref={imgRef}
-        key={imageSrc}
         src={imageSrc}
         alt={item.name}
         width={imgDimensions.width}
@@ -73,14 +68,13 @@ export function ProductImage({
         loading="lazy"
         decoding="async"
         referrerPolicy="no-referrer"
-        onLoad={() => setLoadedSrc(imageSrc)}
+        onLoad={() => setHasLoadedAny(true)}
         onError={() => {
-          setLoadedSrc(null);
           setFailedSrc(imageSrc);
           onImageError?.(imageSrc);
         }}
         className={`relative z-10 w-full h-full object-contain rounded-[4px] ${imgPaddingClasses} transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none ${
-          isPhotoLoaded ? 'opacity-100' : 'opacity-0'
+          hasLoadedAny ? 'opacity-100' : 'opacity-0'
         } ${variant === 'card' ? 'group-hover/media:scale-[1.03]' : ''}`}
       />
     </div>

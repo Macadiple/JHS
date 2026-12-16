@@ -324,18 +324,20 @@ export function CatalogSection({
   };
 
   const normalizedQuery = normalizeSearchQuery(searchQuery);
+  const emptySearchTerm =
+    normalizedQuery || (selectedBrand !== 'All Brands' ? selectedBrand : '');
   const isInitialLoading = syncStatus === 'syncing';
   const hasLoadFailed = syncStatus === 'offline';
 
   const emptySearchWhatsAppHref = buildShopWhatsAppUrl(
-    normalizedQuery
+    emptySearchTerm
       ? language === 'bn'
-        ? `আসসালামু আলাইকুম, জনতা হার্ডওয়্যার স্টোর। আমি "${normalizedQuery}" পণ্যটি খুঁজছি—অনুগ্রহ করে প্রাপ্যতা ও দর জানাবেন।`
-        : `Assalamu Alaikum, Janata Hardware Store. I am looking for "${normalizedQuery}". Could you please confirm availability and current rate?`
+        ? `আসসালামু আলাইকুম, জনতা হার্ডওয়্যার স্টোর। আমি "${emptySearchTerm}" পণ্যটি খুঁজছি—অনুগ্রহ করে প্রাপ্যতা ও দর জানাবেন।`
+        : `Assalamu Alaikum, Janata Hardware Store. I am looking for "${emptySearchTerm}". Could you please confirm availability and current rate?`
       : t.floating.whatsappGreeting,
   );
 
-  const sendPhotoWhatsAppHref = buildSendPhotoWhatsAppUrl(language, normalizedQuery);
+  const sendPhotoWhatsAppHref = buildSendPhotoWhatsAppUrl(language, emptySearchTerm);
   const generalWhatsAppHref = buildShopWhatsAppUrl(t.floating.whatsappGreeting);
 
   return (
@@ -740,8 +742,8 @@ export function CatalogSection({
           className="bg-white border border-[#DDD7C8] rounded-xl p-8 sm:p-12 text-center max-w-2xl mx-auto"
         >
           <h3 className="font-slab font-bold text-lg sm:text-xl text-[#161917] leading-snug">
-            {normalizedQuery
-              ? `${t.catalog.noMatchBefore}${normalizedQuery}${t.catalog.noMatchAfter}`
+            {emptySearchTerm
+              ? `${t.catalog.noMatchBefore}${emptySearchTerm}${t.catalog.noMatchAfter}`
               : t.catalog.comingSoonTitle}
           </h3>
           <p className="text-sm text-[#161917]/70 mt-2 leading-relaxed">
@@ -756,7 +758,7 @@ export function CatalogSection({
               className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 bg-[#1B4332] hover:bg-[#122D21] text-white text-sm font-semibold px-5 py-2.5 rounded-md transition-colors"
             >
               <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{normalizedQuery ? t.catalog.askOnWhatsApp : t.catalog.emptyWhatsAppCta}</span>
+              <span>{emptySearchTerm ? t.catalog.askOnWhatsApp : t.catalog.emptyWhatsAppCta}</span>
             </a>
             <a
               href={sendPhotoWhatsAppHref}
@@ -871,7 +873,10 @@ export function CatalogSection({
 
                   {group.variants.length > 1 && (
                     <div className="mt-2 text-[11px] font-medium text-[#161917]/55 tabular-nums">
-                      {group.variants.length} {t.catalog.optionsSuffix}
+                      {language === 'bn'
+                        ? toBengaliDigits(group.variants.length)
+                        : group.variants.length}{' '}
+                      {t.catalog.optionsSuffix}
                     </div>
                   )}
 
@@ -1014,6 +1019,9 @@ export function CatalogSection({
                   } = resolveGroupState(group);
                   if (!activeItem.image) return null;
                   const isAdded = Boolean(recentlyAddedIds[feedbackKey]);
+                  const tableQty = getCardQty(group.groupId);
+                  const tableQtyLabel =
+                    language === 'bn' ? toBengaliDigits(tableQty) : String(tableQty);
 
                   return (
                     <tr
@@ -1096,7 +1104,7 @@ export function CatalogSection({
                         {formatPerUnit(activeVariant.defaultUnit)}
                       </td>
                       <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-3">
+                        <div className="inline-flex items-center gap-2.5">
                           <button
                             type="button"
                             onClick={() => onOpenDetails(group, activeVariant.id)}
@@ -1105,6 +1113,31 @@ export function CatalogSection({
                           >
                             {t.catalog.details}
                           </button>
+                          <div className="inline-flex items-center h-9 border border-[#DDD7C8] rounded-md bg-[#F7F4EC]/80">
+                            <button
+                              type="button"
+                              disabled={tableQty <= 1}
+                              onClick={() => adjustCardQty(group.groupId, -1)}
+                              aria-label={`${t.drawer.decreaseQtyAria} — ${displayProductTitle}`}
+                              className="w-7 h-full inline-flex items-center justify-center text-[#161917] hover:text-[#1B4332] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                            >
+                              <Minus className="w-3 h-3" aria-hidden="true" />
+                            </button>
+                            <span
+                              aria-label={`${t.drawer.qtyInputAria}: ${tableQty}`}
+                              className="min-w-[22px] px-0.5 text-center text-xs font-semibold tabular-nums text-[#161917] select-none"
+                            >
+                              {tableQtyLabel}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => adjustCardQty(group.groupId, 1)}
+                              aria-label={`${t.drawer.increaseQtyAria} — ${displayProductTitle}`}
+                              className="w-7 h-full inline-flex items-center justify-center text-[#161917] hover:text-[#1B4332] transition-colors cursor-pointer"
+                            >
+                              <Plus className="w-3 h-3" aria-hidden="true" />
+                            </button>
+                          </div>
                           <button
                             type="button"
                             data-testid={isOutOfStock ? 'request-stock-btn' : 'add-to-quote-btn'}
@@ -1114,6 +1147,8 @@ export function CatalogSection({
                                 activeItem,
                                 isOverviewMode ? undefined : activeVariant,
                                 feedbackKey,
+                                tableQty,
+                                group.groupId,
                               )
                             }
                             aria-label={`${
