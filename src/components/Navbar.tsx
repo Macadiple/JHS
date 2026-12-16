@@ -56,16 +56,8 @@ export function Navbar({
           ))}
         </nav>
 
-        {/* Right: Clickable Phone (>= 768px) + EN/বাং Toggle + Quote List + Mobile Hamburger */}
+        {/* Right: EN/বাং Toggle + Quote List + Mobile Hamburger */}
         <div className="flex items-center gap-1.5 lg:gap-2.5 shrink-0">
-          <a
-            href={SHOP_INFO.callHref}
-            data-testid="header-call-link"
-            className="hidden md:inline-flex items-center gap-1.5 text-[11px] lg:text-xs font-semibold text-[#F7F4EC]/95 hover:text-white bg-[#122D21]/85 hover:bg-[#122D21] border border-white/15 px-2 lg:px-3 py-1.5 lg:py-2 rounded-md transition-colors whitespace-nowrap tabular-nums"
-          >
-            <Phone className="w-3.5 h-3.5 text-[#F7F4EC]/80 shrink-0" aria-hidden="true" />
-            <span>{SHOP_INFO.callNumber}</span>
-          </a>
 
           {/* EN | বাং Single-Click Smooth Sliding Switch */}
           <button
