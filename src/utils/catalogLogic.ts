@@ -857,6 +857,12 @@ export function formatCompactUnit(unit: UnitOption, qty: number): string {
       return plural ? 'bottles' : 'bottle';
     case 'Sheet':
       return plural ? 'sheets' : 'sheet';
+    case 'Set':
+      return plural ? 'sets' : 'set';
+    case 'Jar':
+      return plural ? 'jars' : 'jar';
+    case 'Carton':
+      return plural ? 'cartons' : 'carton';
     default:
       return String(unit).toLowerCase();
   }

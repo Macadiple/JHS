@@ -164,6 +164,13 @@ const UNIT_ALIAS_MAP: Record<string, UnitOption> = {
   bottles: 'Bottle',
   sheet: 'Sheet',
   sheets: 'Sheet',
+  set: 'Set',
+  sets: 'Set',
+  jar: 'Jar',
+  jars: 'Jar',
+  carton: 'Carton',
+  cartons: 'Carton',
+  ctn: 'Carton',
 };
 
 export function mapSheetUnit(rawUnit: string): UnitOption {
@@ -177,6 +184,68 @@ export function mapSheetUnit(rawUnit: string): UnitOption {
   if (alias) return alias;
 
   return 'Piece';
+}
+
+function dedupeUnits(units: UnitOption[]): UnitOption[] {
+  const seen = new Set<UnitOption>();
+  const result: UnitOption[] = [];
+  for (const unit of units) {
+    if (!seen.has(unit)) {
+      seen.add(unit);
+      result.push(unit);
+    }
+  }
+  return result;
+}
+
+/**
+ * Returns the sensible allowed units for a product based on its Google Sheet
+ * defaultUnit, category, and product name so items can never be switched to
+ * nonsensical units (e.g. Door Lock -> Kg or Sheet).
+ */
+export function getAllowedUnitsForProduct(
+  item: Pick<CatalogItem, 'name' | 'category' | 'defaultUnit'>,
+): UnitOption[] {
+  const sheetUnit: UnitOption = item.defaultUnit || 'Piece';
+  const name = item.name.trim();
+
+  switch (item.category) {
+    case 'Locks, Latches & Security Hardware': {
+      if (/\bset\b/i.test(name)) {
+        return dedupeUnits(sheetUnit === 'Set' ? ['Set', 'Piece'] : ['Piece', 'Set']);
+      }
+      return ['Piece'];
+    }
+
+    case 'Door, Window & Furniture Fittings': {
+      return [sheetUnit];
+    }
+
+    case 'Cutting, Grinding & Abrasives': {
+      if (/\bdiscs?\b/i.test(name)) {
+        return dedupeUnits([sheetUnit, 'Box']);
+      }
+      return [sheetUnit];
+    }
+
+    case 'Nails, Screws & Wire': {
+      if (/\bscrews?\b/i.test(name)) {
+        return dedupeUnits(sheetUnit === 'Piece' ? ['Piece', 'Box'] : ['Box', 'Piece']);
+      }
+      return dedupeUnits(sheetUnit === 'Piece' ? ['Piece', 'Kg'] : ['Kg', 'Piece']);
+    }
+
+    case 'Adhesives, Sealants, Waterproofing & Finishes': {
+      return dedupeUnits([sheetUnit, 'Box', 'Carton']);
+    }
+
+    case 'Hand Tools, Welding, Ladders & Plumbing/Misc': {
+      return ['Piece'];
+    }
+
+    default:
+      return [sheetUnit];
+  }
 }
 
 export function mapSheetStockStatus(

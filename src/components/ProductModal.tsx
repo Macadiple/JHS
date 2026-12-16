@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BellPlus, Check, MapPin, Minus, Plus, X } from 'lucide-react';
 import {
-  STANDARD_UNITS,
   STORE_INFO,
   getSizeSpecPresets,
   type CatalogItem,
@@ -15,6 +14,7 @@ import {
   getRelatedGroupedProducts,
   getVariantDisplayDetail,
 } from '../utils/productGrouping';
+import { getAllowedUnitsForProduct } from '../utils/sheetSync';
 import { ProductBadgePill } from './ProductBadgePill';
 import { ProductImage } from './ProductImage';
 import { StockStatusBadge } from './StockStatusBadge';
@@ -124,6 +124,13 @@ export function ProductModal({
     return getSizeSpecPresets(activeCatalogItem, group);
   }, [activeCatalogItem, group]);
 
+  const allowedUnits = useMemo<UnitOption[]>(
+    () => (activeCatalogItem ? getAllowedUnitsForProduct(activeCatalogItem) : ['Piece']),
+    [activeCatalogItem],
+  );
+
+  const effectiveUnit: UnitOption = allowedUnits.includes(unit) ? unit : allowedUnits[0];
+
   const relatedSuggestions = useMemo(() => {
     if (!group) return [];
     return getRelatedGroupedProducts(group, allGroups, activeVariant ?? undefined, 3);
@@ -137,8 +144,17 @@ export function ProductModal({
           : undefined) ??
         group.variants.find((v) => v.id === initialVariantId) ??
         group.variants[0];
+      const startAllowed = getAllowedUnitsForProduct({
+        name: startVariant.name,
+        category: group.category,
+        defaultUnit: startVariant.defaultUnit,
+      });
       setQty(1);
-      setUnit(startVariant.defaultUnit);
+      setUnit(
+        startAllowed.includes(startVariant.defaultUnit)
+          ? startVariant.defaultUnit
+          : startAllowed[0],
+      );
       setSelectedPreset('');
     }
   }, [group, initialVariantId, selectedVariantId]);
@@ -195,7 +211,14 @@ export function ProductModal({
 
   const handleVariantChange = (nextVariant: ProductVariant) => {
     onSelectVariant(group.groupId, nextVariant.id);
-    setUnit(nextVariant.defaultUnit);
+    const nextAllowed = getAllowedUnitsForProduct({
+      name: nextVariant.name,
+      category: group.category,
+      defaultUnit: nextVariant.defaultUnit,
+    });
+    setUnit(
+      nextAllowed.includes(nextVariant.defaultUnit) ? nextVariant.defaultUnit : nextAllowed[0],
+    );
     if (selectedPreset) {
       const nextPresets = group.hasMultipleMaterials
         ? (activeCatalogItem.sizeSpecOptions ?? [])
@@ -223,7 +246,7 @@ export function ProductModal({
     onAddToQuote(
       activeCatalogItem,
       Math.max(1, qty),
-      unit,
+      effectiveUnit,
       resolvedSpec || undefined,
       isOverviewMode ? undefined : activeVariant,
     );
@@ -456,24 +479,43 @@ export function ProductModal({
               </div>
 
               <div>
-                <label
-                  htmlFor="modal-unit-select"
-                  className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[#161917]/60 mb-1.5"
-                >
-                  {t.modal.unit}
-                </label>
-                <select
-                  id="modal-unit-select"
-                  value={unit}
-                  onChange={(e) => setUnit(e.target.value as UnitOption)}
-                  className="w-full h-11 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-3 text-sm font-medium text-[#161917] focus:outline-none focus:border-[#1B4332]"
-                >
-                  {STANDARD_UNITS.map((u) => (
-                    <option key={u} value={u}>
-                      {u}
-                    </option>
-                  ))}
-                </select>
+                {allowedUnits.length > 1 ? (
+                  <>
+                    <label
+                      htmlFor="modal-unit-select"
+                      className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[#161917]/60 mb-1.5"
+                    >
+                      {t.modal.unit}
+                    </label>
+                    <select
+                      id="modal-unit-select"
+                      data-testid="modal-unit-select"
+                      value={effectiveUnit}
+                      onChange={(e) => setUnit(e.target.value as UnitOption)}
+                      className="w-full h-11 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-3 text-sm font-medium text-[#161917] focus:outline-none focus:border-[#1B4332]"
+                    >
+                      {allowedUnits.map((u) => (
+                        <option key={u} value={u}>
+                          {language === 'bn' ? (t.catalog.unitNames[u] ?? u) : u}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                ) : (
+                  <>
+                    <span className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[#161917]/60 mb-1.5">
+                      {t.modal.unit}
+                    </span>
+                    <div
+                      data-testid="modal-unit-static"
+                      className="w-full h-11 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-3 text-sm font-medium text-[#161917] inline-flex items-center"
+                    >
+                      {language === 'bn'
+                        ? (t.catalog.unitNames[effectiveUnit] ?? effectiveUnit)
+                        : effectiveUnit}
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 

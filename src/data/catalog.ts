@@ -19,7 +19,10 @@ export type UnitOption =
   | 'Tube'
   | 'Can'
   | 'Bottle'
-  | 'Sheet';
+  | 'Sheet'
+  | 'Set'
+  | 'Jar'
+  | 'Carton';
 
 export const STANDARD_UNITS: UnitOption[] = [
   'Piece',
@@ -33,6 +36,9 @@ export const STANDARD_UNITS: UnitOption[] = [
   'Can',
   'Bottle',
   'Sheet',
+  'Set',
+  'Jar',
+  'Carton',
 ];
 
 export type StockStatus = 'In Stock' | 'Low Stock' | 'Out of Stock' | 'Call to Confirm';

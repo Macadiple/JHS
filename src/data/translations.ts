@@ -425,6 +425,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         Can: 'can',
         Bottle: 'bottle',
         Sheet: 'sheet',
+        Set: 'set',
+        Jar: 'jar',
+        Carton: 'carton',
       },
       stockStatuses: {
         'In Stock': 'In Stock',
@@ -757,6 +760,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         Can: 'ক্যান',
         Bottle: 'বোতল',
         Sheet: 'শিট',
+        Set: 'সেট',
+        Jar: 'জার',
+        Carton: 'কার্টন',
       },
       stockStatuses: {
         'In Stock': 'স্টকে আছে',

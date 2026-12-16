@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import {
   CATALOG_BY_ID,
-  STANDARD_UNITS,
   getSizeSpecPresets,
   type CatalogItem,
   type GroupedCatalogProduct,
@@ -39,6 +38,7 @@ import {
   type QuoteEntry,
 } from '../utils/catalogLogic';
 import { getVariantDisplayDetail } from '../utils/productGrouping';
+import { getAllowedUnitsForProduct } from '../utils/sheetSync';
 import {
   formatDefaultSavedQuoteLabel,
   type SavedQuote,
@@ -437,6 +437,16 @@ export function QuoteDrawer({
                 const matchedVariant = multiVariantGroup
                   ? findMatchingVariantInGroup(entry, multiVariantGroup)
                   : undefined;
+                const resolvedCatalogItem = liveItem ?? fallbackItem;
+                const allowedUnits: UnitOption[] =
+                  !isUnlisted && resolvedCatalogItem
+                    ? getAllowedUnitsForProduct(resolvedCatalogItem)
+                    : [entry.unit];
+                const effectiveUnit: UnitOption = allowedUnits.includes(entry.unit)
+                  ? entry.unit
+                  : allowedUnits[0];
+                const formatUnitDisplay = (u: UnitOption) =>
+                  language === 'bn' ? (t.catalog.unitNames[u] ?? u) : u;
 
                 return (
                   <div
@@ -633,28 +643,41 @@ export function QuoteDrawer({
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <label
-                          htmlFor={`drawer-unit-select-${idx}`}
-                          className="text-[11px] font-semibold text-[#161917]/65 shrink-0"
-                        >
-                          {t.drawer.unitLabel}
-                        </label>
-                        {STANDARD_UNITS.length > 1 ? (
-                          <select
-                            id={`drawer-unit-select-${idx}`}
-                            aria-label={`${t.drawer.unitLabel} — ${displayName}`}
-                            value={entry.unit}
-                            onChange={(e) => onUpdateUnit(idx, e.target.value as UnitOption)}
-                            className="h-9 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-2.5 text-xs font-medium text-[#161917] focus:outline-none focus:border-[#1B4332]"
-                          >
-                            {STANDARD_UNITS.map((u) => (
-                              <option key={u} value={u}>
-                                {u}
-                              </option>
-                            ))}
-                          </select>
+                        {allowedUnits.length > 1 ? (
+                          <>
+                            <label
+                              htmlFor={`drawer-unit-select-${idx}`}
+                              className="text-[11px] font-semibold text-[#161917]/65 shrink-0"
+                            >
+                              {t.drawer.unitLabel}
+                            </label>
+                            <select
+                              id={`drawer-unit-select-${idx}`}
+                              data-testid="drawer-unit-select"
+                              aria-label={`${t.drawer.unitLabel} — ${displayName}`}
+                              value={effectiveUnit}
+                              onChange={(e) => onUpdateUnit(idx, e.target.value as UnitOption)}
+                              className="h-9 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-2.5 text-xs font-medium text-[#161917] focus:outline-none focus:border-[#1B4332]"
+                            >
+                              {allowedUnits.map((u) => (
+                                <option key={u} value={u}>
+                                  {formatUnitDisplay(u)}
+                                </option>
+                              ))}
+                            </select>
+                          </>
                         ) : (
-                          <span className="text-xs font-medium text-[#161917]">{entry.unit}</span>
+                          <div
+                            data-testid="drawer-unit-static"
+                            className="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-md bg-[#F7F4EC]/70 border border-[#DDD7C8] text-xs"
+                          >
+                            <span className="text-[11px] font-semibold text-[#161917]/65">
+                              {t.drawer.unitLabel}:
+                            </span>
+                            <span className="font-medium text-[#161917]">
+                              {formatUnitDisplay(effectiveUnit)}
+                            </span>
+                          </div>
                         )}
                       </div>
                     </div>

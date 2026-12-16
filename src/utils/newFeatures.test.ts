@@ -31,7 +31,13 @@ import {
   reconcileSavedQuoteItems,
   type SavedQuote,
 } from './savedQuotes';
-import { parseGoogleSheetCsv, parseRelatedRefs, parseSheetBadge } from './sheetSync';
+import {
+  getAllowedUnitsForProduct,
+  mapSheetUnit,
+  parseGoogleSheetCsv,
+  parseRelatedRefs,
+  parseSheetBadge,
+} from './sheetSync';
 
 test('Send a photo WhatsApp helper builds bilingual messages with optional search term', () => {
   const enBase = buildSendPhotoWhatsAppMessage('en');
@@ -423,4 +429,120 @@ test('+ Another finish / size duplicates multi-colour variants and non-variant i
   assert.equal(dupSingle.entries[1].qty, 1);
   assert.equal(dupSingle.entries[1].itemNote, undefined);
 });
+
+test('getAllowedUnitsForProduct restricts units per product/category and supports Set, Jar, and Carton', () => {
+  assert.equal(mapSheetUnit('Set'), 'Set');
+  assert.equal(mapSheetUnit('Jar'), 'Jar');
+  assert.equal(mapSheetUnit('Carton'), 'Carton');
+  assert.equal(mapSheetUnit('ctn'), 'Carton');
+
+  // Locks: only Piece, except Set locks which also allow Set
+  assert.deepEqual(
+    getAllowedUnitsForProduct({
+      name: 'Albion Door Cylinder Lock',
+      category: 'Locks, Latches & Security Hardware',
+      defaultUnit: 'Piece',
+    }),
+    ['Piece'],
+  );
+  assert.deepEqual(
+    getAllowedUnitsForProduct({
+      name: 'Guli Dead Bolt Lock',
+      category: 'Locks, Latches & Security Hardware',
+      defaultUnit: 'Piece',
+    }),
+    ['Piece'],
+  );
+  assert.deepEqual(
+    getAllowedUnitsForProduct({
+      name: 'Albion Lever Set Lock',
+      category: 'Locks, Latches & Security Hardware',
+      defaultUnit: 'Piece',
+    }),
+    ['Piece', 'Set'],
+  );
+
+  // Door, Window & Furniture Fittings: only sheet unit
+  assert.deepEqual(
+    getAllowedUnitsForProduct({
+      name: '4" SS Hinges',
+      category: 'Door, Window & Furniture Fittings',
+      defaultUnit: 'Pair',
+    }),
+    ['Pair'],
+  );
+  assert.deepEqual(
+    getAllowedUnitsForProduct({
+      name: 'Tower Bolt (Brass)',
+      category: 'Door, Window & Furniture Fittings',
+      defaultUnit: 'Piece',
+    }),
+    ['Piece'],
+  );
+
+  // Cutting, Grinding & Abrasives: sheet unit, plus Box for discs
+  assert.deepEqual(
+    getAllowedUnitsForProduct({
+      name: 'Cutting Disc 4"',
+      category: 'Cutting, Grinding & Abrasives',
+      defaultUnit: 'Piece',
+    }),
+    ['Piece', 'Box'],
+  );
+  assert.deepEqual(
+    getAllowedUnitsForProduct({
+      name: 'Waterproof Sandpaper',
+      category: 'Cutting, Grinding & Abrasives',
+      defaultUnit: 'Sheet',
+    }),
+    ['Sheet'],
+  );
+
+  // Nails, Screws & Wire: Kg/Piece for nails & wire, Box/Piece for screws
+  assert.deepEqual(
+    getAllowedUnitsForProduct({
+      name: 'Wire Nails (2" / 3")',
+      category: 'Nails, Screws & Wire',
+      defaultUnit: 'Kg',
+    }),
+    ['Kg', 'Piece'],
+  );
+  assert.deepEqual(
+    getAllowedUnitsForProduct({
+      name: 'Wood Screws',
+      category: 'Nails, Screws & Wire',
+      defaultUnit: 'Box',
+    }),
+    ['Box', 'Piece'],
+  );
+
+  // Adhesives, Sealants & Finishes: sheet unit + optional Box/Carton
+  assert.deepEqual(
+    getAllowedUnitsForProduct({
+      name: 'Fevicol-SH Glue',
+      category: 'Adhesives, Sealants, Waterproofing & Finishes',
+      defaultUnit: 'Jar',
+    }),
+    ['Jar', 'Box', 'Carton'],
+  );
+  assert.deepEqual(
+    getAllowedUnitsForProduct({
+      name: 'Silicone Sealant',
+      category: 'Adhesives, Sealants, Waterproofing & Finishes',
+      defaultUnit: 'Tube',
+    }),
+    ['Tube', 'Box', 'Carton'],
+  );
+
+  // Hand Tools, Welding & Ladders: ONLY Piece
+  assert.deepEqual(
+    getAllowedUnitsForProduct({
+      name: 'Ladder - Aluminium',
+      category: 'Hand Tools, Welding, Ladders & Plumbing/Misc',
+      defaultUnit: 'Piece',
+    }),
+    ['Piece'],
+  );
+});
+
 
