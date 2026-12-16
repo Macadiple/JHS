@@ -8,6 +8,8 @@ import {
   type BrandFilter,
   type CatalogItem,
   type CategoryName,
+  type GroupedCatalogProduct,
+  type ProductVariant,
   type UnitOption,
 } from '../data/catalog';
 import { SHOP_INFO, buildShopWhatsAppUrl } from '../data/shopInfo';
@@ -108,6 +110,86 @@ export function parseSavedQuoteEntries(raw: string | null): QuoteEntry[] {
     return cleaned;
   } catch {
     return [];
+  }
+}
+
+export const BUYER_DETAILS_STORAGE_KEY = 'jhs_buyer_details';
+
+export interface BuyerDetails {
+  customerName: string;
+  customerPhone: string;
+  projectRef: string;
+  notes: string;
+}
+
+export const EMPTY_BUYER_DETAILS: BuyerDetails = {
+  customerName: '',
+  customerPhone: '',
+  projectRef: '',
+  notes: '',
+};
+
+export function parseSavedBuyerDetails(raw: string | null): BuyerDetails {
+  if (!raw) return { ...EMPTY_BUYER_DETAILS };
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return { ...EMPTY_BUYER_DETAILS };
+    return {
+      customerName: typeof parsed.customerName === 'string' ? parsed.customerName.slice(0, 120) : '',
+      customerPhone: typeof parsed.customerPhone === 'string' ? parsed.customerPhone.slice(0, 60) : '',
+      projectRef: typeof parsed.projectRef === 'string' ? parsed.projectRef.slice(0, 140) : '',
+      notes: typeof parsed.notes === 'string' ? parsed.notes.slice(0, 300) : '',
+    };
+  } catch {
+    return { ...EMPTY_BUYER_DETAILS };
+  }
+}
+
+export function hasAnyBuyerDetails(details: BuyerDetails): boolean {
+  return Boolean(
+    details.customerName.trim() ||
+      details.customerPhone.trim() ||
+      details.projectRef.trim() ||
+      details.notes.trim(),
+  );
+}
+
+export function loadSavedBuyerDetails(): BuyerDetails {
+  try {
+    if (typeof localStorage === 'undefined') return { ...EMPTY_BUYER_DETAILS };
+    return parseSavedBuyerDetails(localStorage.getItem(BUYER_DETAILS_STORAGE_KEY));
+  } catch {
+    return { ...EMPTY_BUYER_DETAILS };
+  }
+}
+
+export function saveBuyerDetails(details: BuyerDetails): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (!hasAnyBuyerDetails(details)) {
+      localStorage.removeItem(BUYER_DETAILS_STORAGE_KEY);
+      return;
+    }
+    localStorage.setItem(
+      BUYER_DETAILS_STORAGE_KEY,
+      JSON.stringify({
+        customerName: details.customerName.slice(0, 120),
+        customerPhone: details.customerPhone.slice(0, 60),
+        projectRef: details.projectRef.slice(0, 140),
+        notes: details.notes.slice(0, 300),
+      }),
+    );
+  } catch {
+    // Ignore blocked or full storage
+  }
+}
+
+export function clearSavedBuyerDetails(): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.removeItem(BUYER_DETAILS_STORAGE_KEY);
+  } catch {
+    // Ignore blocked storage
   }
 }
 
@@ -904,6 +986,157 @@ export function upsertQuoteEntry(
       ...(isUnlisted ? { unlisted: true } : {}),
     },
   ];
+}
+
+function normalizeVariantSignature(material?: string, colour?: string): string {
+  return `${normalizeVariantText(material).toLowerCase()}::${normalizeVariantText(colour).toLowerCase()}`;
+}
+
+export function findGroupForQuoteEntry(
+  entry: QuoteEntry,
+  groups: GroupedCatalogProduct[],
+): GroupedCatalogProduct | undefined {
+  if (entry.unlisted) return undefined;
+
+  const byItemId = groups.find((group) =>
+    group.variants.some((variant) => variant.itemId === entry.itemId),
+  );
+  if (byItemId) return byItemId;
+
+  const slNo = normalizeVariantText(entry.slNo).toLowerCase();
+  if (slNo) {
+    const bySlNo = groups.find((group) =>
+      group.variants.some((variant) => variant.slNo.trim().toLowerCase() === slNo),
+    );
+    if (bySlNo) return bySlNo;
+  }
+
+  const savedName = normalizeVariantText(entry.savedName).toLowerCase();
+  if (savedName) {
+    return groups.find((group) => group.name.trim().toLowerCase() === savedName);
+  }
+
+  return undefined;
+}
+
+export function findMatchingVariantInGroup(
+  entry: QuoteEntry,
+  group: GroupedCatalogProduct,
+): ProductVariant | undefined {
+  const entrySig = normalizeVariantSignature(entry.material, entry.colour);
+  const byExactSig = group.variants.find(
+    (v) => normalizeVariantSignature(v.material, v.colour) === entrySig,
+  );
+  if (byExactSig) return byExactSig;
+
+  if (!entry.material && !entry.colour) {
+    return group.variants.find((v) => v.itemId === entry.itemId);
+  }
+
+  return undefined;
+}
+
+export function applyVariantToQuoteEntry(
+  entries: QuoteEntry[],
+  index: number,
+  group: GroupedCatalogProduct,
+  variant: ProductVariant,
+): QuoteEntry[] {
+  if (index < 0 || index >= entries.length) return entries;
+  return entries.map((entry, idx) => {
+    if (idx !== index) return entry;
+    const next: QuoteEntry = {
+      ...entry,
+      itemId: variant.itemId,
+      slNo: variant.slNo,
+      savedName: group.name,
+      savedBrand: variant.brand,
+      restockInquiry: variant.isOutOfStock ? true : undefined,
+      material: variant.material || undefined,
+      colour: variant.colour || undefined,
+      finish: undefined,
+    };
+    if (!next.material) delete next.material;
+    if (!next.colour) delete next.colour;
+    if (!next.finish) delete next.finish;
+    if (!next.restockInquiry) delete next.restockInquiry;
+    return next;
+  });
+}
+
+export function buildDuplicateVariantQuoteEntry(
+  entries: QuoteEntry[],
+  index: number,
+  groups: GroupedCatalogProduct[],
+): { entries: QuoteEntry[]; insertedIndex: number; shouldFocusNote: boolean } {
+  const source = entries[index];
+  if (!source) {
+    return { entries, insertedIndex: -1, shouldFocusNote: false };
+  }
+
+  const group = findGroupForQuoteEntry(source, groups);
+  const insertedIndex = index + 1;
+
+  if (group && group.variants.length > 1) {
+    const groupItemIds = new Set(group.variants.map((v) => v.itemId));
+    const groupNameLower = group.name.trim().toLowerCase();
+    const usedVariantSigs = new Set<string>();
+
+    for (const existing of entries) {
+      if (existing.unlisted) continue;
+      const belongsToGroup =
+        groupItemIds.has(existing.itemId) ||
+        (existing.savedName && existing.savedName.trim().toLowerCase() === groupNameLower);
+      if (!belongsToGroup) continue;
+      usedVariantSigs.add(normalizeVariantSignature(existing.material, existing.colour));
+    }
+
+    const nextUnselectedVariant = group.variants.find(
+      (variant) => !usedVariantSigs.has(normalizeVariantSignature(variant.material, variant.colour)),
+    );
+
+    if (nextUnselectedVariant) {
+      const nextEntry: QuoteEntry = {
+        itemId: nextUnselectedVariant.itemId,
+        qty: 1,
+        unit: nextUnselectedVariant.defaultUnit,
+        ...(nextUnselectedVariant.material ? { material: nextUnselectedVariant.material } : {}),
+        ...(nextUnselectedVariant.colour ? { colour: nextUnselectedVariant.colour } : {}),
+        ...(nextUnselectedVariant.slNo ? { slNo: nextUnselectedVariant.slNo } : {}),
+        ...(nextUnselectedVariant.isOutOfStock ? { restockInquiry: true } : {}),
+        savedName: group.name,
+        savedBrand: nextUnselectedVariant.brand,
+      };
+      const nextEntries = [
+        ...entries.slice(0, insertedIndex),
+        nextEntry,
+        ...entries.slice(insertedIndex),
+      ];
+      return { entries: nextEntries, insertedIndex, shouldFocusNote: false };
+    }
+  }
+
+  const duplicatedEntry: QuoteEntry = {
+    itemId: source.itemId,
+    qty: 1,
+    unit: source.unit,
+    ...(source.material ? { material: source.material } : {}),
+    ...(source.colour ? { colour: source.colour } : {}),
+    ...(source.finish ? { finish: source.finish } : {}),
+    ...(source.slNo ? { slNo: source.slNo } : {}),
+    ...(source.restockInquiry ? { restockInquiry: true } : {}),
+    ...(source.savedName ? { savedName: source.savedName } : {}),
+    ...(source.savedBrand ? { savedBrand: source.savedBrand } : {}),
+    ...(source.unlisted ? { unlisted: true } : {}),
+  };
+
+  const nextEntries = [
+    ...entries.slice(0, insertedIndex),
+    duplicatedEntry,
+    ...entries.slice(insertedIndex),
+  ];
+
+  return { entries: nextEntries, insertedIndex, shouldFocusNote: true };
 }
 
 export function generateInquiryRef(date: Date = new Date()): string {

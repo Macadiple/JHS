@@ -9,7 +9,12 @@ import {
   type ProductVariant,
   type StockStatus,
 } from '../data/catalog';
-import { normalizeProductImageUrl, normalizeSlKey } from '../data/productImages';
+import {
+  normalizeProductImageUrl,
+  normalizeSlKey,
+  resolveGroupOverviewImage,
+  resolveVariantColourImage,
+} from '../data/productImages';
 import {
   matchesBrandFilter,
   matchesForgivingSearch,
@@ -259,6 +264,7 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
         isPotentialOverviewRow?: boolean;
       }> = [];
 
+      const isExpandedFromSingleRow = coloursToExpand.length > 1;
       let comboIdx = 0;
       for (const matOpt of materialsToExpand) {
         for (const colourOpt of coloursToExpand) {
@@ -277,6 +283,9 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
             idParts.push(`colour-${slugifyToken(colour)}`);
           }
           const variantId = idParts.join('::');
+          const resolvedVariantImage = colour
+            ? resolveVariantColourImage(item, colour, { isExpandedFromSingleRow })
+            : (item.image ?? item.imageUrl);
 
           builtVariants.push({
             sortOrder: index * 100 + comboIdx,
@@ -296,8 +305,8 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
               currentStock: item.currentStock ?? null,
               stockStatus: item.stockStatus,
               isOutOfStock: Boolean(item.isOutOfStock || item.stockStatus === 'Out of Stock'),
-              image: item.image ?? item.imageUrl,
-              imageUrl: item.image ?? item.imageUrl,
+              image: resolvedVariantImage,
+              imageUrl: resolvedVariantImage,
               keywords: item.keywords,
               related: item.related,
               badge: item.badge,
@@ -372,6 +381,11 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
           if (hasMultiColours && colour) {
             idParts.push(`colour-${slugifyToken(colour)}`);
           }
+          const resolvedVariantImage = colour
+            ? resolveVariantColourImage(item, colour, {
+                isExpandedFromSingleRow: hasMultiColours,
+              })
+            : (item.image ?? item.imageUrl);
           builtVariants.push({
             sortOrder: comboIdx,
             variant: {
@@ -389,8 +403,8 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
               currentStock: item.currentStock ?? null,
               stockStatus: item.stockStatus,
               isOutOfStock: Boolean(item.isOutOfStock || item.stockStatus === 'Out of Stock'),
-              image: item.image ?? item.imageUrl,
-              imageUrl: item.image ?? item.imageUrl,
+              image: resolvedVariantImage,
+              imageUrl: resolvedVariantImage,
               keywords: item.keywords,
               related: item.related,
               badge: item.badge,
@@ -469,6 +483,16 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
     }
 
     const rawVariants = activeEntries.map((e) => e.variant);
+    if (!resolvedOverviewImage && rawVariants.length > 1) {
+      const hasAnyRealPhoto = rawVariants.some((v) => Boolean(v.image ?? v.imageUrl));
+      if (hasAnyRealPhoto) {
+        resolvedOverviewImage = resolveGroupOverviewImage({
+          slNo: rawVariants[0]?.slNo,
+          name: g.name,
+          parentProduct: g.name,
+        });
+      }
+    }
     const firstVariantWithImage = rawVariants.find((v) => Boolean(v.image ?? v.imageUrl));
     const parentImageUrl =
       resolvedOverviewImage ?? firstVariantWithImage?.image ?? firstVariantWithImage?.imageUrl;

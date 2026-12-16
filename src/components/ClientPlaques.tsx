@@ -16,7 +16,7 @@ export function ClientPlaques({ t }: ClientPlaquesProps) {
       className="cv-auto scroll-mt-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 border-t border-[#DDD7C8]"
     >
       <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 mb-5">
-        <h2 className="font-slab font-bold text-lg sm:text-xl text-[#161917] tracking-tight">
+        <h2 className="font-slab font-bold text-[22px] sm:text-[28px] text-[#161917] tracking-tight">
           {t.clients.heading}
         </h2>
         <p className="text-xs sm:text-sm text-[#161917]/65 max-w-xl">

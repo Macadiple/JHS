@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { CATALOG_ITEMS, getSizeSpecPresets } from '../data/catalog';
 import {
+  VARIANT_IMAGE_MAP,
   extractSheetColours,
   extractSheetMaterialSpecs,
   parseBdtPrice,
@@ -270,12 +273,12 @@ test('filterVisibleCatalogGroups hides missing/broken-image cards and keeps cate
 
   // After 404 errors on broken-brass.jpg and broken-fevicol.jpg:
   // - Fevicol card disappears completely (and its category count drops to 0 / hidden)
-  // - Albion stays visible because Polished Chrome still has a working image, and Polished Brass falls back to it
+  // - Albion stays visible and Polished Brass falls back to the working Albion overview image
   const broken = new Set(['/products/broken-brass.jpg', '/products/broken-fevicol.jpg']);
   const afterErrors = filterVisibleCatalogGroups(allGroups, broken);
   assert.equal(afterErrors.length, 1);
   assert.equal(afterErrors[0].name, 'Albion Door Cylinder Lock');
-  assert.equal(afterErrors[0].variants[1].image, '/products/albion-lock-chrome.jpg');
+  assert.equal(afterErrors[0].variants[1].image, '/products/albion-cylindrical-lock.jpg');
 
   const updatedCats = getGroupedCategoryCounts(afterErrors).filter((c) => c.count > 0);
   assert.deepEqual(
@@ -287,5 +290,83 @@ test('filterVisibleCatalogGroups hides missing/broken-image cards and keeps cate
   const visibleBrands = getOrderedBrands(items.filter((i) => visibleIds.has(i.id)));
   assert.deepEqual(visibleBrands, ['All Brands', 'Albion']);
 });
+
+test('single-row SL 01 Albion and SL 47 Guli swap solo colour photos via VARIANT_IMAGE_MAP and all 7 assets exist on disk', () => {
+  // Verify all 7 Albion & Guli image assets exist in public/products/
+  const requiredAssets = [
+    '/products/albion-cylindrical-lock.jpg',
+    '/products/albion-lock-chrome.jpg',
+    '/products/albion-lock-brass.jpg',
+    '/products/albion-lock-stainless.jpg',
+    '/products/albion-lock-copper.jpg',
+    '/products/guli-deadbolt-lock-brass.webp',
+    '/products/guli-deadbolt-lock-ss.webp',
+  ];
+  for (const assetPath of requiredAssets) {
+    const diskPath = path.join(process.cwd(), 'public', assetPath.replace(/^\//, ''));
+    assert.ok(fs.existsSync(diskPath), `Expected product image on disk: ${diskPath}`);
+  }
+  assert.ok(VARIANT_IMAGE_MAP['albion door cylinder lock']);
+  assert.ok(VARIANT_IMAGE_MAP['guli dead bolt lock']);
+
+  // Simulate exact live Google Sheet single-row format for SL 01 and SL 47 + a custom multi-row product
+  const csv = [
+    'SL No,Category,Product Name,Unit,Current Stock,Status,Parent Product,Material / Spec,Colour,Image URL',
+    '01,"Locks, Latches & Security Hardware",Albion Door Cylinder Lock,Piece,12,In Stock,Albion Door Cylinder Lock,,"Polished Chrome, Polished Brass, Satin Stainless Steel, Antique Copper",/products/albion-cylindrical-lock.jpg',
+    '47,"Locks, Latches & Security Hardware",Guli Dead Bolt Lock,Piece,8,In Stock,Guli Dead Bolt Lock,,"Brass, Stainless Steel",/products/guli-deadbolt-lock-brass.webp',
+    '99A,"Locks, Latches & Security Hardware",Yale Smart Handle,Piece,5,In Stock,Yale Smart Handle,,Matte Black,https://cdn.example.com/yale-black.webp',
+    '99B,"Locks, Latches & Security Hardware",Yale Smart Handle,Piece,4,In Stock,Yale Smart Handle,,Satin Gold,https://cdn.example.com/yale-gold.webp',
+  ].join('\n');
+
+  const items = parseGoogleSheetCsv(csv, CATALOG_ITEMS);
+  const groups = filterVisibleCatalogGroups(groupCatalogProducts(items));
+  assert.equal(groups.length, 3);
+
+  // Albion SL 01: overviewImage defaults to group photo; each of the 4 colours resolves to its solo image
+  const albion = groups[0];
+  assert.equal(albion.name, 'Albion Door Cylinder Lock');
+  assert.equal(albion.overviewImage, '/products/albion-cylindrical-lock.jpg');
+  assert.equal(albion.variants.length, 4);
+  assert.equal(
+    selectVariantByColour(albion, 'Polished Chrome').image,
+    '/products/albion-lock-chrome.jpg',
+  );
+  assert.equal(
+    selectVariantByColour(albion, 'Polished Brass').image,
+    '/products/albion-lock-brass.jpg',
+  );
+  assert.equal(
+    selectVariantByColour(albion, 'Satin Stainless Steel').image,
+    '/products/albion-lock-stainless.jpg',
+  );
+  assert.equal(
+    selectVariantByColour(albion, 'Antique Copper').image,
+    '/products/albion-lock-copper.jpg',
+  );
+
+  // Guli SL 47: no overviewImage (defaults to Brass); clicking Stainless Steel swaps to -ss.webp
+  const guli = groups[1];
+  assert.equal(guli.name, 'Guli Dead Bolt Lock');
+  assert.equal(guli.overviewImage, undefined);
+  assert.equal(guli.variants[0].colour, 'Brass');
+  assert.equal(guli.variants[0].image, '/products/guli-deadbolt-lock-brass.webp');
+  assert.equal(
+    selectVariantByColour(guli, 'Stainless Steel').image,
+    '/products/guli-deadbolt-lock-ss.webp',
+  );
+
+  // Future multi-row Parent Product in Google Sheet swaps per-row Image URLs automatically
+  const yale = groups[2];
+  assert.equal(yale.name, 'Yale Smart Handle');
+  assert.equal(
+    selectVariantByColour(yale, 'Matte Black').image,
+    'https://cdn.example.com/yale-black.webp',
+  );
+  assert.equal(
+    selectVariantByColour(yale, 'Satin Gold').image,
+    'https://cdn.example.com/yale-gold.webp',
+  );
+});
+
 
 

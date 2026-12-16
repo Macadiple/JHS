@@ -177,6 +177,8 @@ export interface Translations {
     standardAny: string;
     itemNoteLabel: string;
     itemNotePlaceholder: string;
+    addAnotherVariant: string;
+    variantLabel: string;
     removeItem: string;
     qtyInputAria: string;
     decreaseQtyAria: string;
@@ -187,6 +189,8 @@ export interface Translations {
     copiedToast: string;
     emptyActionToast: string;
     addDetailsToggle: string;
+    clearSavedInfo: string;
+    savedInfoClearedToast: string;
     companyPlaceholder: string;
     phonePlaceholder: string;
     projectRefPlaceholder: string;
@@ -503,6 +507,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       standardAny: 'Standard / Any',
       itemNoteLabel: 'Note',
       itemNotePlaceholder: 'size, colour, finish',
+      addAnotherVariant: '+ Another finish / size',
+      variantLabel: 'Finish / Spec',
       removeItem: 'Remove',
       qtyInputAria: 'Quantity',
       decreaseQtyAria: 'Decrease quantity',
@@ -513,6 +519,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       copiedToast: 'Quote copied to clipboard.',
       emptyActionToast: 'Add at least one item to your Quote List first.',
       addDetailsToggle: 'Add details (optional)',
+      clearSavedInfo: 'Clear saved info',
+      savedInfoClearedToast: 'Saved buyer details cleared.',
       companyPlaceholder: 'Client / Company (optional)',
       phonePlaceholder: 'Your phone (optional)',
       projectRefPlaceholder: 'Project / Site Ref (optional)',
@@ -831,6 +839,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       standardAny: 'Standard / Any',
       itemNoteLabel: 'নোট',
       itemNotePlaceholder: 'সাইজ, রং, ফিনিশ',
+      addAnotherVariant: '+ অন্য রং / সাইজ যোগ করুন',
+      variantLabel: 'রং / স্পেক',
       removeItem: 'মুছুন',
       qtyInputAria: 'পরিমাণ',
       decreaseQtyAria: 'পরিমাণ কমান',
@@ -841,6 +851,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       copiedToast: 'কোটেশন ক্লিপবোর্ডে কপি হয়েছে।',
       emptyActionToast: 'প্রথমে কোটেশন লিস্টে অন্তত একটি পণ্য যোগ করুন।',
       addDetailsToggle: 'অতিরিক্ত তথ্য যোগ করুন (ঐচ্ছিক)',
+      clearSavedInfo: 'সংরক্ষিত তথ্য মুছুন',
+      savedInfoClearedToast: 'সংরক্ষিত তথ্য মুছে ফেলা হয়েছে।',
       companyPlaceholder: 'আপনার নাম / প্রতিষ্ঠানের নাম (ঐচ্ছিক)',
       phonePlaceholder: 'আপনার ফোন নম্বর (ঐচ্ছিক)',
       projectRefPlaceholder: 'প্রজেক্ট / সাইট রেফারেন্স (ঐচ্ছিক)',

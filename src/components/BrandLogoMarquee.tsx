@@ -330,7 +330,7 @@ export function BrandLogoMarquee({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 mb-5">
           <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
-            <h2 className="font-slab font-bold text-xl sm:text-2xl text-[#161917] tracking-tight">
+            <h2 className="font-slab font-bold text-[26px] sm:text-[30px] text-[#161917] tracking-tight">
               {t.brands.heading}
             </h2>
             <span className="text-xs sm:text-sm text-[#161917]/60">

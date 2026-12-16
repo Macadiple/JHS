@@ -307,6 +307,7 @@ export function ProductModal({
                   hasOverview ? () => onSelectVariant(group.groupId, null) : undefined
                 }
                 t={t}
+                language={language}
                 borderless
               />
             </div>

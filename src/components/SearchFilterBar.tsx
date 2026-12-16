@@ -64,7 +64,7 @@ export function SearchFilterBar({
             <span className="w-9 h-9 rounded-md bg-[#F7F4EC] border border-[#DDD7C8] flex items-center justify-center text-[#1B4332] shrink-0">
               <Search className="w-4 h-4" aria-hidden="true" />
             </span>
-            <div className="font-slab font-bold text-sm sm:text-base tracking-tight text-[#161917] leading-tight">
+            <div className="font-slab font-bold text-lg sm:text-xl tracking-tight text-[#161917] leading-tight">
               {t.search.title}
             </div>
           </div>

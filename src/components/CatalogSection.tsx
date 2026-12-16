@@ -8,6 +8,7 @@ import {
   ChevronUp,
   LayoutGrid,
   MessageCircle,
+  Minus,
   Plus,
   RefreshCw,
   Table2,
@@ -116,6 +117,7 @@ export function CatalogSection({
   const [visibleCount, setVisibleCount] = useState<number>(getInitialCountForViewport);
   const [showAllBrands, setShowAllBrands] = useState(false);
   const [recentlyAddedIds, setRecentlyAddedIds] = useState<Record<string, boolean>>({});
+  const [cardQtyByGroup, setCardQtyByGroup] = useState<Record<string, number>>({});
   const addedTimersRef = useRef<Record<string, number>>({});
 
   useEffect(() => {
@@ -125,12 +127,34 @@ export function CatalogSection({
     };
   }, []);
 
+  const getCardQty = (groupId: string): number => Math.max(1, cardQtyByGroup[groupId] ?? 1);
+
+  const adjustCardQty = (groupId: string, delta: number) => {
+    setCardQtyByGroup((prev) => {
+      const current = prev[groupId] ?? 1;
+      const nextQty = Math.max(1, current + delta);
+      if (nextQty === current) return prev;
+      return { ...prev, [groupId]: nextQty };
+    });
+  };
+
   const triggerAddWithFeedback = (
     item: CatalogItem,
     variant: ProductVariant | undefined,
     feedbackKey: string,
+    qty = 1,
+    resetGroupId?: string,
   ) => {
-    onAddToQuote(item, 1, variant?.defaultUnit ?? item.defaultUnit, undefined, variant);
+    const safeQty = Math.max(1, Math.floor(qty));
+    onAddToQuote(item, safeQty, variant?.defaultUnit ?? item.defaultUnit, undefined, variant);
+    if (resetGroupId) {
+      setCardQtyByGroup((prev) => {
+        if ((prev[resetGroupId] ?? 1) === 1) return prev;
+        const next = { ...prev };
+        delete next[resetGroupId];
+        return next;
+      });
+    }
     if (addedTimersRef.current[feedbackKey]) {
       window.clearTimeout(addedTimersRef.current[feedbackKey]);
     }
@@ -218,12 +242,22 @@ export function CatalogSection({
         ? group.variants.find((v) => v.id === storedSelection)
         : undefined;
     const activeVariant = matchedStored ?? preferred;
+    const searchMatchesSpecificVariant = (() => {
+      const q = searchQuery.trim().toLowerCase();
+      if (!q) return false;
+      const tokens = q.split(/\s+/).filter((tok) => tok.length >= 2);
+      return group.variants.some((v) => {
+        const specText = `${v.material ?? ''} ${v.colour ?? ''}`.toLowerCase();
+        return specText.trim().length > 0 && tokens.some((tok) => specText.includes(tok));
+      });
+    })();
+
     const isOverviewMode =
       hasOverview &&
       (storedSelection === null ||
         (storedSelection === undefined &&
           availabilityFilter === 'all' &&
-          !searchQuery.trim()));
+          !searchMatchesSpecificVariant));
 
     const displayImage = isOverviewMode
       ? group.overviewImage
@@ -363,7 +397,7 @@ export function CatalogSection({
           </div>
         </div>
 
-        <h2 className="font-slab font-bold text-2xl sm:text-3xl text-[#161917] mt-1 tracking-tight">
+        <h2 className="font-slab font-bold text-[28px] sm:text-[36px] text-[#161917] mt-1 tracking-tight">
           {t.catalog.heading}
         </h2>
 
@@ -562,6 +596,15 @@ export function CatalogSection({
         )}
       </div>
 
+      {selectedCategory !== 'All' && (
+        <h3
+          data-testid="catalog-active-category-heading"
+          className="font-slab font-bold text-[20px] sm:text-[23px] tracking-tight text-[#1B4332] mb-4"
+        >
+          {t.categories.names[selectedCategory]}
+        </h3>
+      )}
+
       {/* Friendly Load-Error Banner when Google Sheet cannot be reached (never leaves a blank catalogue) */}
       {hasLoadFailed && (
         <div
@@ -754,6 +797,8 @@ export function CatalogSection({
             } = resolveGroupState(group);
             if (!activeItem.image) return null;
             const isAdded = Boolean(recentlyAddedIds[feedbackKey]);
+            const cardQty = getCardQty(group.groupId);
+            const cardQtyLabel = language === 'bn' ? toBengaliDigits(cardQty) : String(cardQty);
 
             return (
               <article
@@ -840,52 +885,89 @@ export function CatalogSection({
                       hasOverview ? () => onSelectVariant(group.groupId, null) : undefined
                     }
                     t={t}
+                    language={language}
                   />
                 </div>
 
-                {/* Single Full-Width Primary Button + Subtle Details Text Link */}
+                {/* Compact Inline Quantity Stepper + Primary Request Price Button + Details Link */}
                 <div className="mt-4 pt-3.5 border-t border-[#DDD7C8]/75 flex flex-col items-center gap-1.5">
-                  <button
-                    type="button"
-                    data-testid={isOutOfStock ? 'request-stock-btn' : 'add-to-quote-btn'}
-                    data-added={isAdded ? 'true' : 'false'}
-                    onClick={() =>
-                      triggerAddWithFeedback(
-                        activeItem,
-                        isOverviewMode ? undefined : activeVariant,
-                        feedbackKey,
-                      )
-                    }
-                    aria-label={`${
-                      isAdded
-                        ? t.catalog.addedFeedback
-                        : isOutOfStock
-                          ? t.catalog.requestStock
-                          : t.catalog.requestPrice
-                    } for ${displayProductTitle}`}
-                    className={`cursor-hammer w-full min-h-[42px] px-4 text-xs sm:text-[13px] font-semibold rounded-md text-[#F7F4EC] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
-                      isAdded
-                        ? 'bg-[#265843]'
-                        : isOutOfStock
-                          ? 'bg-[#C1292E] hover:bg-[#9E1E22]'
-                          : 'bg-[#1B4332] hover:bg-[#C1292E]'
-                    }`}
-                  >
-                    {isAdded ? (
-                      <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    ) : isOutOfStock ? (
-                      <BellPlus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    )}
-                    <span>
-                      {isAdded
-                        ? t.catalog.addedFeedback
-                        : isOutOfStock
-                          ? t.catalog.requestStock
-                          : t.catalog.requestPrice}
-                    </span>
-                  </button>
+                  <div className="w-full flex items-center gap-2">
+                    <div
+                      data-testid="card-qty-stepper"
+                      className="inline-flex items-center shrink-0 h-[42px] border border-[#DDD7C8] rounded-md bg-[#F7F4EC]/80"
+                    >
+                      <button
+                        type="button"
+                        data-testid="card-qty-decrease"
+                        disabled={cardQty <= 1}
+                        onClick={() => adjustCardQty(group.groupId, -1)}
+                        aria-label={`${t.drawer.decreaseQtyAria} — ${displayProductTitle}`}
+                        className="w-8 h-full inline-flex items-center justify-center text-[#161917] hover:text-[#1B4332] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                      >
+                        <Minus className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                      <span
+                        data-testid="card-qty-value"
+                        aria-label={`${t.drawer.qtyInputAria}: ${cardQty}`}
+                        className="min-w-[26px] px-1 text-center text-xs font-semibold tabular-nums text-[#161917] select-none"
+                      >
+                        {cardQtyLabel}
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="card-qty-increase"
+                        onClick={() => adjustCardQty(group.groupId, 1)}
+                        aria-label={`${t.drawer.increaseQtyAria} — ${displayProductTitle}`}
+                        className="w-8 h-full inline-flex items-center justify-center text-[#161917] hover:text-[#1B4332] transition-colors cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      data-testid={isOutOfStock ? 'request-stock-btn' : 'add-to-quote-btn'}
+                      data-added={isAdded ? 'true' : 'false'}
+                      onClick={() =>
+                        triggerAddWithFeedback(
+                          activeItem,
+                          isOverviewMode ? undefined : activeVariant,
+                          feedbackKey,
+                          cardQty,
+                          group.groupId,
+                        )
+                      }
+                      aria-label={`${
+                        isAdded
+                          ? t.catalog.addedFeedback
+                          : isOutOfStock
+                            ? t.catalog.requestStock
+                            : t.catalog.requestPrice
+                      } for ${displayProductTitle}`}
+                      className={`cursor-hammer flex-1 min-w-0 min-h-[42px] px-3 text-xs sm:text-[13px] font-semibold rounded-md text-[#F7F4EC] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                        isAdded
+                          ? 'bg-[#265843]'
+                          : isOutOfStock
+                            ? 'bg-[#C1292E] hover:bg-[#9E1E22]'
+                            : 'bg-[#1B4332] hover:bg-[#C1292E]'
+                      }`}
+                    >
+                      {isAdded ? (
+                        <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      ) : isOutOfStock ? (
+                        <BellPlus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      )}
+                      <span className="truncate">
+                        {isAdded
+                          ? t.catalog.addedFeedback
+                          : isOutOfStock
+                            ? t.catalog.requestStock
+                            : t.catalog.requestPrice}
+                      </span>
+                    </button>
+                  </div>
 
                   <button
                     type="button"
@@ -993,6 +1075,7 @@ export function CatalogSection({
                                   : undefined
                               }
                               t={t}
+                              language={language}
                               compact
                             />
                           </div>

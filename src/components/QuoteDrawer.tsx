@@ -18,6 +18,8 @@ import {
   STANDARD_UNITS,
   getSizeSpecPresets,
   type CatalogItem,
+  type GroupedCatalogProduct,
+  type ProductVariant,
   type UnitOption,
 } from '../data/catalog';
 import { SHOP_INFO } from '../data/shopInfo';
@@ -28,12 +30,15 @@ import {
   buildSendPhotoWhatsAppUrl,
   buildWhatsAppQuoteMessage,
   buildWhatsAppUrl,
+  findGroupForQuoteEntry,
+  findMatchingVariantInGroup,
   formatQuoteItemDisplayName,
   formatQuoteVariantLabel,
   toBengaliDigits,
   trackAnalyticsEvent,
   type QuoteEntry,
 } from '../utils/catalogLogic';
+import { getVariantDisplayDetail } from '../utils/productGrouping';
 import {
   formatDefaultSavedQuoteLabel,
   type SavedQuote,
@@ -44,6 +49,7 @@ interface QuoteDrawerProps {
   t: Translations;
   language: Language;
   catalogById: Record<string, CatalogItem>;
+  allGroups: GroupedCatalogProduct[];
   isOpen: boolean;
   onClose: () => void;
   entries: QuoteEntry[];
@@ -56,11 +62,15 @@ interface QuoteDrawerProps {
   onProjectRefChange: (val: string) => void;
   notes: string;
   onNotesChange: (val: string) => void;
+  hasSavedBuyerDetails: boolean;
+  onClearSavedBuyerDetails: () => void;
   onUpdateQty: (index: number, delta: number) => void;
   onSetQty: (index: number, qty: number) => void;
   onUpdateUnit: (index: number, unit: UnitOption) => void;
   onUpdateSizeSpec: (index: number, sizeSpec: string) => void;
   onUpdateItemNote: (index: number, itemNote: string) => void;
+  onDuplicateItem: (index: number) => { insertedIndex: number; shouldFocusNote: boolean };
+  onUpdateVariant: (index: number, group: GroupedCatalogProduct, variant: ProductVariant) => void;
   onRemoveItem: (index: number) => void;
   onClearAll: () => void;
   onCopyText: (text: string, successMessage: string) => void;
@@ -80,6 +90,7 @@ export function QuoteDrawer({
   t,
   language,
   catalogById,
+  allGroups,
   isOpen,
   onClose,
   entries,
@@ -92,11 +103,15 @@ export function QuoteDrawer({
   onProjectRefChange,
   notes,
   onNotesChange,
+  hasSavedBuyerDetails,
+  onClearSavedBuyerDetails,
   onUpdateQty,
   onSetQty,
   onUpdateUnit,
   onUpdateSizeSpec,
   onUpdateItemNote,
+  onDuplicateItem,
+  onUpdateVariant,
   onRemoveItem,
   onClearAll,
   onCopyText,
@@ -277,7 +292,7 @@ export function QuoteDrawer({
           <div>
             <h2
               id="quote-drawer-title"
-              className="font-slab font-bold text-xl text-white tracking-tight"
+              className="font-slab font-bold text-[22px] sm:text-[25px] text-white tracking-tight"
             >
               {t.drawer.title}
             </h2>
@@ -414,6 +429,14 @@ export function QuoteDrawer({
                   );
                 const variantLabel = formatQuoteVariantLabel(entry);
                 const displayedQty = qtyDrafts[idx] ?? String(entry.qty);
+                const matchingGroup = !isUnlisted
+                  ? findGroupForQuoteEntry(entry, allGroups)
+                  : undefined;
+                const multiVariantGroup =
+                  matchingGroup && matchingGroup.variants.length > 1 ? matchingGroup : undefined;
+                const matchedVariant = multiVariantGroup
+                  ? findMatchingVariantInGroup(entry, multiVariantGroup)
+                  : undefined;
 
                 return (
                   <div
@@ -488,6 +511,46 @@ export function QuoteDrawer({
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
+
+                    {/* Variant switcher for grouped multi-colour / multi-spec products */}
+                    {multiVariantGroup && (
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor={`drawer-variant-select-${idx}`}
+                          className="text-[11px] font-semibold text-[#161917]/65 shrink-0"
+                        >
+                          {t.drawer.variantLabel}
+                        </label>
+                        <select
+                          id={`drawer-variant-select-${idx}`}
+                          data-testid="quote-variant-select"
+                          aria-label={`${t.drawer.variantLabel} — ${displayName}`}
+                          value={matchedVariant?.id ?? ''}
+                          onChange={(e) => {
+                            const nextVariant = multiVariantGroup.variants.find(
+                              (v) => v.id === e.target.value,
+                            );
+                            if (nextVariant) {
+                              onUpdateVariant(idx, multiVariantGroup, nextVariant);
+                            }
+                          }}
+                          className="h-9 max-w-[215px] bg-[#F7F4EC]/80 border border-[#DDD7C8] rounded-md px-2 text-xs font-medium text-[#161917] focus:outline-none focus:border-[#1B4332]"
+                        >
+                          {!matchedVariant && (
+                            <option value="">{t.drawer.standardAny}</option>
+                          )}
+                          {multiVariantGroup.variants.map((variant) => {
+                            const optionText =
+                              getVariantDisplayDetail(multiVariantGroup, variant) || variant.name;
+                            return (
+                              <option key={variant.id} value={variant.id}>
+                                {optionText}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+                    )}
 
                     {/* Clearly labelled Size control: dropdown if >1 options, plain text if 1 option */}
                     {presets.length > 1 ? (
@@ -612,6 +675,32 @@ export function QuoteDrawer({
                         className="w-full h-9 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-2.5 text-xs text-[#161917] placeholder:text-[#161917]/45 focus:outline-none focus:border-[#1B4332]"
                       />
                     </div>
+
+                    {/* One-tap duplicate for another finish / colour / size */}
+                    <div className="pt-0.5 flex items-center justify-start">
+                      <button
+                        type="button"
+                        data-testid="quote-add-another-variant-btn"
+                        onClick={() => {
+                          setQtyDrafts({});
+                          const { insertedIndex, shouldFocusNote } = onDuplicateItem(idx);
+                          if (insertedIndex >= 0) {
+                            window.requestAnimationFrame(() => {
+                              const targetId = shouldFocusNote
+                                ? `drawer-item-note-${insertedIndex}`
+                                : `drawer-variant-select-${insertedIndex}`;
+                              const el = document.getElementById(targetId);
+                              if (el instanceof HTMLElement) {
+                                el.focus();
+                              }
+                            });
+                          }
+                        }}
+                        className="min-h-[32px] inline-flex items-center text-[11px] font-semibold text-[#1B4332] hover:text-[#C1292E] hover:underline underline-offset-4 transition-colors cursor-pointer"
+                      >
+                        {t.drawer.addAnotherVariant}
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -690,6 +779,18 @@ export function QuoteDrawer({
                   placeholder={t.drawer.notesPlaceholder}
                   className="w-full h-9 bg-white border border-[#DDD7C8] rounded-md px-3 text-xs text-[#161917] placeholder:text-[#161917]/45 focus:outline-none focus:border-[#1B4332]"
                 />
+                {hasSavedBuyerDetails && (
+                  <div className="flex justify-end pt-0.5">
+                    <button
+                      type="button"
+                      data-testid="quote-clear-saved-details-btn"
+                      onClick={onClearSavedBuyerDetails}
+                      className="text-[11px] font-semibold text-[#C1292E] hover:underline underline-offset-4 py-1 cursor-pointer"
+                    >
+                      {t.drawer.clearSavedInfo}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>

@@ -10,10 +10,17 @@ import {
 } from './data/catalog';
 import { TRANSLATIONS, type Language } from './data/translations';
 import {
+  BUYER_DETAILS_STORAGE_KEY,
   MAX_ITEM_NOTE_LENGTH,
+  applyVariantToQuoteEntry,
+  buildDuplicateVariantQuoteEntry,
+  clearSavedBuyerDetails,
   generateInquiryRef,
+  hasAnyBuyerDetails,
+  loadSavedBuyerDetails,
   normalizeSearchQuery,
   parseSavedQuoteEntries,
+  saveBuyerDetails,
   trackAnalyticsEvent,
   upsertQuoteEntry,
   type QuoteEntry,
@@ -102,10 +109,11 @@ export default function App() {
   const [quoteEntries, setQuoteEntries] = useState<QuoteEntry[]>(() => loadSavedQuote());
   const [savedQuotes, setSavedQuotes] = useState<SavedQuote[]>(() => loadSavedQuotesFromStorage());
   const [referenceNumber, setReferenceNumber] = useState<string>(() => generateInquiryRef());
-  const [customerName, setCustomerName] = useState('');
-  const [customerPhone, setCustomerPhone] = useState('');
-  const [projectRef, setProjectRef] = useState('');
-  const [quoteNotes, setQuoteNotes] = useState('');
+  const [initialBuyerDetails] = useState(() => loadSavedBuyerDetails());
+  const [customerName, setCustomerName] = useState(initialBuyerDetails.customerName);
+  const [customerPhone, setCustomerPhone] = useState(initialBuyerDetails.customerPhone);
+  const [projectRef, setProjectRef] = useState(initialBuyerDetails.projectRef);
+  const [quoteNotes, setQuoteNotes] = useState(initialBuyerDetails.notes);
   const [brokenImageUrls, setBrokenImageUrls] = useState<Set<string>>(() => new Set());
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const lastTrackedEmptySearchRef = useRef<string>('');
@@ -123,6 +131,11 @@ export default function App() {
 
   const catalogById = useMemo(
     () => Object.fromEntries(catalogItems.map((item) => [item.id, item])),
+    [catalogItems],
+  );
+
+  const allCatalogGroups = useMemo(
+    () => groupCatalogProducts(catalogItems),
     [catalogItems],
   );
 
@@ -306,13 +319,28 @@ export default function App() {
     persistSavedQuotesToStorage(savedQuotes);
   }, [savedQuotes]);
 
-  // Cross-tab sync for Saved Quotes and live Quote List
+  useEffect(() => {
+    saveBuyerDetails({
+      customerName,
+      customerPhone,
+      projectRef,
+      notes: quoteNotes,
+    });
+  }, [customerName, customerPhone, projectRef, quoteNotes]);
+
+  // Cross-tab sync for Saved Quotes, live Quote List, and saved Buyer Details
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
       if (event.key === SAVED_QUOTES_STORAGE_KEY) {
         setSavedQuotes(loadSavedQuotesFromStorage());
       } else if (event.key === QUOTE_STORAGE_KEY) {
         setQuoteEntries(loadSavedQuote());
+      } else if (event.key === BUYER_DETAILS_STORAGE_KEY) {
+        const nextDetails = loadSavedBuyerDetails();
+        setCustomerName(nextDetails.customerName);
+        setCustomerPhone(nextDetails.customerPhone);
+        setProjectRef(nextDetails.projectRef);
+        setQuoteNotes(nextDetails.notes);
       }
     };
     window.addEventListener('storage', handleStorage);
@@ -481,6 +509,36 @@ export default function App() {
 
   const handleRemoveQuoteItem = (index: number) => {
     setQuoteEntries((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
+  const handleDuplicateQuoteItem = (
+    index: number,
+  ): { insertedIndex: number; shouldFocusNote: boolean } => {
+    const result = buildDuplicateVariantQuoteEntry(quoteEntries, index, allCatalogGroups);
+    if (result.insertedIndex >= 0) {
+      setQuoteEntries(result.entries);
+    }
+    return {
+      insertedIndex: result.insertedIndex,
+      shouldFocusNote: result.shouldFocusNote,
+    };
+  };
+
+  const handleUpdateQuoteVariant = (
+    index: number,
+    group: GroupedCatalogProduct,
+    variant: ProductVariant,
+  ) => {
+    setQuoteEntries((prev) => applyVariantToQuoteEntry(prev, index, group, variant));
+  };
+
+  const handleClearSavedBuyerDetails = () => {
+    clearSavedBuyerDetails();
+    setCustomerName('');
+    setCustomerPhone('');
+    setProjectRef('');
+    setQuoteNotes('');
+    showToast(t.drawer.savedInfoClearedToast);
   };
 
   const handleClearQuote = () => {
@@ -704,6 +762,7 @@ export default function App() {
         t={t}
         language={language}
         catalogById={catalogById}
+        allGroups={allCatalogGroups}
         isOpen={quoteDrawerOpen}
         onClose={() => setQuoteDrawerOpen(false)}
         entries={quoteEntries}
@@ -716,11 +775,20 @@ export default function App() {
         onProjectRefChange={setProjectRef}
         notes={quoteNotes}
         onNotesChange={setQuoteNotes}
+        hasSavedBuyerDetails={hasAnyBuyerDetails({
+          customerName,
+          customerPhone,
+          projectRef,
+          notes: quoteNotes,
+        })}
+        onClearSavedBuyerDetails={handleClearSavedBuyerDetails}
         onUpdateQty={handleUpdateQuoteQty}
         onSetQty={handleSetQuoteQty}
         onUpdateUnit={handleUpdateQuoteUnit}
         onUpdateSizeSpec={handleUpdateQuoteSizeSpec}
         onUpdateItemNote={handleUpdateQuoteItemNote}
+        onDuplicateItem={handleDuplicateQuoteItem}
+        onUpdateVariant={handleUpdateQuoteVariant}
         onRemoveItem={handleRemoveQuoteItem}
         onClearAll={handleClearQuote}
         onCopyText={copyToClipboard}

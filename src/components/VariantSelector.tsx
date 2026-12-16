@@ -1,6 +1,7 @@
 import { Check, RotateCcw } from 'lucide-react';
 import type { GroupedCatalogProduct, ProductVariant } from '../data/catalog';
-import type { Translations } from '../data/translations';
+import type { Language, Translations } from '../data/translations';
+import { toBengaliDigits } from '../utils/catalogLogic';
 import {
   getGroupColourOptions,
   getGroupMaterialOptions,
@@ -15,6 +16,7 @@ interface VariantSelectorProps {
   onSelectVariant: (variant: ProductVariant) => void;
   onResetOverview?: () => void;
   t: Translations;
+  language?: Language;
   compact?: boolean;
   borderless?: boolean;
 }
@@ -87,6 +89,7 @@ export function VariantSelector({
   onSelectVariant,
   onResetOverview,
   t,
+  language = 'en',
   compact = false,
   borderless = false,
 }: VariantSelectorProps) {
@@ -123,15 +126,21 @@ export function VariantSelector({
       ? 'space-y-2.5'
       : 'mt-3 pt-3 border-t border-[#DDD7C8]/75 space-y-2';
 
+  const optionCount = showColourRow ? colourOptions.length : group.variants.length;
+  const resetPillLabel =
+    language === 'bn'
+      ? `সব ${toBengaliDigits(optionCount)}টি`
+      : `All ${optionCount}`;
+
   const resetButtonNode = showResetButton ? (
     <button
       type="button"
       data-testid="variant-reset-btn"
       onClick={onResetOverview}
-      className="ml-auto inline-flex items-center gap-1 text-[11px] font-semibold text-[#C1292E] hover:text-[#9E1E22] hover:underline underline-offset-2 transition-colors shrink-0 cursor-pointer"
+      className="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[#C1292E]/40 bg-[#C1292E]/6 hover:bg-[#C1292E] hover:text-white text-[11px] font-semibold text-[#C1292E] transition-colors shrink-0 cursor-pointer"
     >
-      <RotateCcw className="w-3 h-3 shrink-0" aria-hidden="true" />
-      <span>{t.catalog.resetVariant}</span>
+      <RotateCcw className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+      <span>{resetPillLabel}</span>
     </button>
   ) : null;
 

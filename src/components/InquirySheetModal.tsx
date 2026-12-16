@@ -198,7 +198,7 @@ function buildStandalonePrintableHtml({
     .doc-title {
       font-family: "Roboto Slab", "Noto Sans Bengali", Georgia, serif;
       font-weight: 700;
-      font-size: 14px;
+      font-size: 18px;
       color: #161917;
     }
     .meta strong { color: #1B4332; }
@@ -348,7 +348,7 @@ function InquirySheetDocument({
         </div>
 
         <div className="sm:text-right print:text-right text-[11px] leading-relaxed text-[#161917]/85 shrink-0">
-          <div className="font-slab font-bold text-sm text-[#161917]">{t.inquirySheet.docTitle}</div>
+          <div className="font-slab font-bold text-lg text-[#161917]">{t.inquirySheet.docTitle}</div>
           <div className="tabular-nums">
             <strong className="text-[#1B4332]">{t.inquirySheet.dateLabel}:</strong>{' '}
             <span data-testid="print-sheet-date">{dateLabel}</span>
@@ -605,7 +605,7 @@ export function InquirySheetModal({
               <div>
                 <h2
                   id="inquiry-sheet-modal-title"
-                  className="font-slab font-bold text-base sm:text-lg text-white"
+                  className="font-slab font-bold text-lg sm:text-xl text-white"
                 >
                   {t.inquirySheet.previewTitle}
                 </h2>

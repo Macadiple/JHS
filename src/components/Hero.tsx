@@ -12,58 +12,35 @@ export function Hero({ t, children }: HeroProps) {
     <section
       id="top"
       data-testid="hero-section"
-      className="relative hero-backdrop text-[#F7F4EC] overflow-hidden pt-5 sm:pt-7 pb-7 sm:pb-9"
+      className="relative bg-[#1B4332] text-[#F7F4EC] overflow-hidden pt-5 sm:pt-7 pb-7 sm:pb-9"
     >
-      {/* Subtle architectural drafting grid overlays */}
-      <div className="absolute inset-0 hero-drafting-subgrid pointer-events-none" />
-      <div className="absolute inset-0 hero-drafting-grid pointer-events-none" />
-
-      {/* Lower-contrast inline SVG hardware blueprint linework (desktop >= 1024px only) */}
-      <svg
-        className="hidden lg:block absolute right-6 top-6 w-[460px] h-[390px] text-[#F7F4EC]/[0.06] pointer-events-none"
-        viewBox="0 0 500 440"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
+      {/* Full-bleed hardware store interior background photo */}
+      <img
+        src="/hero-bg.jpg"
+        alt=""
         aria-hidden="true"
-      >
-        <rect
-          x="18"
-          y="18"
-          width="464"
-          height="404"
-          stroke="currentColor"
-          strokeWidth="1"
-          strokeDasharray="6 6"
-        />
-        <circle cx="332" cy="172" r="102" stroke="currentColor" strokeWidth="1.5" />
-        <circle
-          cx="332"
-          cy="172"
-          r="76"
-          stroke="currentColor"
-          strokeWidth="1"
-          strokeDasharray="4 4"
-        />
-        <circle cx="332" cy="172" r="22" stroke="#C1292E" strokeOpacity="0.28" strokeWidth="1.5" />
-        <line x1="208" y1="172" x2="456" y2="172" stroke="currentColor" strokeWidth="1" />
-        <line x1="332" y1="48" x2="332" y2="296" stroke="currentColor" strokeWidth="1" />
+        fetchPriority="high"
+        decoding="async"
+        className="absolute inset-0 w-full h-full object-cover object-right pointer-events-none select-none"
+      />
 
-        <rect x="64" y="96" width="112" height="224" stroke="currentColor" strokeWidth="1.5" />
-        <line x1="120" y1="96" x2="120" y2="320" stroke="currentColor" strokeWidth="1.5" />
-        <circle cx="92" cy="138" r="7.5" stroke="currentColor" strokeWidth="1.2" />
-        <circle cx="92" cy="208" r="7.5" stroke="currentColor" strokeWidth="1.2" />
-        <circle cx="92" cy="278" r="7.5" stroke="currentColor" strokeWidth="1.2" />
-        <circle cx="148" cy="138" r="7.5" stroke="currentColor" strokeWidth="1.2" />
-        <circle cx="148" cy="208" r="7.5" stroke="currentColor" strokeWidth="1.2" />
-        <circle cx="148" cy="278" r="7.5" stroke="currentColor" strokeWidth="1.2" />
+      {/* Mobile top-to-bottom Deep Forest Green (#1B4332) readability overlay (~88% to ~58%) */}
+      <div
+        aria-hidden="true"
+        className="md:hidden absolute inset-0 pointer-events-none bg-[linear-gradient(180deg,rgba(27,67,50,0.88)_0%,rgba(27,67,50,0.74)_56%,rgba(27,67,50,0.58)_100%)]"
+      />
 
-        <line x1="64" y1="346" x2="176" y2="346" stroke="currentColor" strokeWidth="1" />
-        <line x1="64" y1="338" x2="64" y2="354" stroke="currentColor" strokeWidth="1" />
-        <line x1="176" y1="338" x2="176" y2="354" stroke="currentColor" strokeWidth="1" />
-        <line x1="226" y1="346" x2="442" y2="346" stroke="currentColor" strokeWidth="1" />
-        <line x1="226" y1="338" x2="226" y2="354" stroke="currentColor" strokeWidth="1" />
-        <line x1="442" y1="338" x2="442" y2="354" stroke="currentColor" strokeWidth="1" />
-      </svg>
+      {/* Desktop left-to-right Deep Forest Green (#1B4332) gradient (~95% left, ~75% middle, ~28% right) */}
+      <div
+        aria-hidden="true"
+        className="hidden md:block absolute inset-0 pointer-events-none bg-[linear-gradient(90deg,rgba(27,67,50,0.95)_0%,rgba(27,67,50,0.90)_32%,rgba(27,67,50,0.75)_52%,rgba(27,67,50,0.36)_80%,rgba(27,67,50,0.28)_100%)]"
+      />
+
+      {/* Subtle bottom fade for clean transition into the section below */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none bg-[linear-gradient(0deg,rgba(27,67,50,0.62)_0%,rgba(27,67,50,0.16)_26%,rgba(27,67,50,0)_52%)]"
+      />
 
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Top Metadata Line */}
@@ -75,8 +52,8 @@ export function Hero({ t, children }: HeroProps) {
         </div>
 
         {/* Main Editorial Headline & Copy */}
-        <div className="max-w-3xl">
-          <h1 className="font-slab font-bold uppercase tracking-tight leading-[1.06] text-3xl sm:text-5xl lg:text-[56px]">
+        <div className="max-w-4xl">
+          <h1 className="font-slab font-bold uppercase tracking-tight leading-[1.04] text-[40px] sm:text-[54px] lg:text-[72px]">
             <span className="block text-[#F7F4EC]">{t.hero.headlineLine1}</span>
             <span className="inline-block text-[#F7F4EC] border-b-4 border-[#C1292E] pb-1 mt-1">
               {t.hero.headlineLine2}

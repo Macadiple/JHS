@@ -9,12 +9,20 @@ import {
   type UnitOption,
 } from '../data/catalog';
 import {
+  VARIANT_IMAGE_MAP,
   isValidProductImageUrl,
   normalizeProductImageUrl,
   normalizeSlKey,
+  resolveGroupOverviewImage,
+  resolveVariantColourImage,
 } from '../data/productImages';
 
-export { isValidProductImageUrl };
+export {
+  VARIANT_IMAGE_MAP,
+  isValidProductImageUrl,
+  resolveGroupOverviewImage,
+  resolveVariantColourImage,
+};
 
 export type CatalogSyncStatus = 'syncing' | 'live' | 'offline';
 
@@ -791,10 +799,19 @@ export function parseGoogleSheetCsv(
 
     const rawOverviewImage =
       cols.overviewImageIdx >= 0 ? row[cols.overviewImageIdx] : undefined;
-    const overviewImage = normalizeProductImageUrl(rawOverviewImage);
+    const explicitOverviewImage = normalizeProductImageUrl(rawOverviewImage);
 
     const parentProduct =
       cols.parentProductIdx >= 0 ? (row[cols.parentProductIdx] ?? '').trim() || undefined : undefined;
+    const overviewImage =
+      explicitOverviewImage ??
+      (image
+        ? resolveGroupOverviewImage({
+            itemCode,
+            name: rawName,
+            parentProduct,
+          })
+        : undefined);
     const rawMaterial = cols.materialIdx >= 0 ? row[cols.materialIdx] : undefined;
     const { material, materialOptions } = extractSheetMaterialSpecs(rawMaterial);
     const rawColour = cols.colourIdx >= 0 ? row[cols.colourIdx] : undefined;

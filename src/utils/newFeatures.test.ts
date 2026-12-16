@@ -2,9 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CATALOG_ITEMS, type CatalogItem } from '../data/catalog';
 import {
+  BUYER_DETAILS_STORAGE_KEY,
+  applyVariantToQuoteEntry,
+  buildDuplicateVariantQuoteEntry,
   buildSendPhotoWhatsAppMessage,
   buildSendPhotoWhatsAppUrl,
   buildWhatsAppQuoteMessage,
+  clearSavedBuyerDetails,
+  formatQuoteRequestText,
+  hasAnyBuyerDetails,
+  loadSavedBuyerDetails,
+  parseSavedBuyerDetails,
+  saveBuyerDetails,
+  upsertQuoteEntry,
+  type QuoteEntry,
 } from './catalogLogic';
 import {
   filterGroupedProducts,
@@ -227,3 +238,189 @@ test('Saved quotes enforce versioned schema, duplicate check, 10-item eviction (
   });
   assert.match(waMsg, /Deleted Special Latch, 3 boxes \[No longer listed, we'll confirm on WhatsApp\]/);
 });
+
+test('Buyer details persistence safely parses, saves, loads, and clears jhs_buyer_details', () => {
+  assert.deepEqual(parseSavedBuyerDetails(null), {
+    customerName: '',
+    customerPhone: '',
+    projectRef: '',
+    notes: '',
+  });
+  assert.deepEqual(parseSavedBuyerDetails('{broken-json'), {
+    customerName: '',
+    customerPhone: '',
+    projectRef: '',
+    notes: '',
+  });
+
+  const sample = {
+    customerName: 'Rahim Builders',
+    customerPhone: '+8801711000000',
+    projectRef: 'Gulshan Tower Site',
+    notes: 'Afternoon pickup',
+  };
+  assert.equal(hasAnyBuyerDetails(sample), true);
+  assert.equal(
+    hasAnyBuyerDetails({ customerName: '  ', customerPhone: '', projectRef: '', notes: '' }),
+    false,
+  );
+
+  // Mock localStorage in Node test environment
+  const backing = new Map<string, string>();
+  const mockStorage = {
+    getItem: (k: string) => backing.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      backing.set(k, v);
+    },
+    removeItem: (k: string) => {
+      backing.delete(k);
+    },
+  };
+  const originalLocalStorage = (globalThis as { localStorage?: unknown }).localStorage;
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: mockStorage,
+    configurable: true,
+    writable: true,
+  });
+
+  try {
+    saveBuyerDetails(sample);
+    assert.ok(backing.has(BUYER_DETAILS_STORAGE_KEY));
+    assert.deepEqual(loadSavedBuyerDetails(), sample);
+
+    clearSavedBuyerDetails();
+    assert.equal(backing.has(BUYER_DETAILS_STORAGE_KEY), false);
+    assert.deepEqual(loadSavedBuyerDetails(), {
+      customerName: '',
+      customerPhone: '',
+      projectRef: '',
+      notes: '',
+    });
+
+    // Blocked storage never throws
+    Object.defineProperty(globalThis, 'localStorage', {
+      value: {
+        getItem: () => {
+          throw new Error('Blocked');
+        },
+        setItem: () => {
+          throw new Error('Blocked');
+        },
+        removeItem: () => {
+          throw new Error('Blocked');
+        },
+      },
+      configurable: true,
+      writable: true,
+    });
+    assert.doesNotThrow(() => saveBuyerDetails(sample));
+    assert.doesNotThrow(() => clearSavedBuyerDetails());
+    assert.equal(loadSavedBuyerDetails().customerName, '');
+  } finally {
+    if (originalLocalStorage === undefined) {
+      delete (globalThis as { localStorage?: unknown }).localStorage;
+    } else {
+      Object.defineProperty(globalThis, 'localStorage', {
+        value: originalLocalStorage,
+        configurable: true,
+        writable: true,
+      });
+    }
+  }
+});
+
+test('+ Another finish / size duplicates multi-colour variants and non-variant items as separate quote lines', () => {
+  const sheetCsv = [
+    'SL No,Product Name,Category,Brand,Unit,Status,Material / Spec,Colour,Image URL',
+    '01,Albion Door Cylinder Lock,Locks,Albion,Piece,In Stock,,"Polished Chrome, Polished Brass, Satin Stainless Steel, Antique Copper",/products/albion-cylindrical-lock.jpg',
+    '47,Guli Dead Bolt Lock,Locks,Guli,Piece,In Stock,,"Brass, Stainless Steel",/products/guli-deadbolt-lock-brass.webp',
+    '05,Door Closer,Door Fittings,Standard,Piece,In Stock,,,/products/door-closer.jpg',
+  ].join('\n');
+  const parsedItems = parseGoogleSheetCsv(sheetCsv, CATALOG_ITEMS);
+  const groups = groupCatalogProducts(parsedItems);
+  const albionGroup = groups.find((g) => g.variants.some((v) => v.slNo === '01'));
+  const guliGroup = groups.find((g) => g.variants.some((v) => v.slNo === '47'));
+  assert.ok(albionGroup && albionGroup.variants.length === 4);
+  assert.ok(guliGroup && guliGroup.variants.length === 2);
+
+  // Multi-quantity add via upsertQuoteEntry (inline card stepper qty = 3, then +2 same variant = 5)
+  let entries: QuoteEntry[] = upsertQuoteEntry([], 'item-01', 3, 'Piece', undefined, false, {
+    colour: 'Polished Chrome',
+    slNo: '01',
+    savedName: 'Albion Door Cylinder Lock',
+    savedBrand: 'Albion',
+  });
+  entries = upsertQuoteEntry(entries, 'item-01', 2, 'Piece', undefined, false, {
+    colour: 'Polished Chrome',
+    slNo: '01',
+    savedName: 'Albion Door Cylinder Lock',
+    savedBrand: 'Albion',
+  });
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].qty, 5);
+
+  // Duplicate Albion -> inserts next unselected colour (Polished Brass) immediately below with qty 1
+  const dupAlbion = buildDuplicateVariantQuoteEntry(entries, 0, groups);
+  assert.equal(dupAlbion.insertedIndex, 1);
+  assert.equal(dupAlbion.shouldFocusNote, false);
+  assert.equal(dupAlbion.entries.length, 2);
+  assert.equal(dupAlbion.entries[0].colour, 'Polished Chrome');
+  assert.equal(dupAlbion.entries[0].qty, 5);
+  assert.equal(dupAlbion.entries[1].colour, 'Polished Brass');
+  assert.equal(dupAlbion.entries[1].qty, 1);
+
+  // Switching duplicated variant inline to Antique Copper
+  const copperVariant = albionGroup.variants.find((v) => v.colour === 'Antique Copper');
+  assert.ok(copperVariant);
+  const switched = applyVariantToQuoteEntry(dupAlbion.entries, 1, albionGroup, copperVariant);
+  assert.equal(switched[1].colour, 'Antique Copper');
+
+  // Both separate line items appear in WhatsApp & Email outputs
+  const waText = buildWhatsAppQuoteMessage({
+    entries: switched,
+    referenceNumber: 'JHS-2026-5678',
+  });
+  assert.match(waText, /1\. Albion Door Cylinder Lock — Polished Chrome, 5 pcs/);
+  assert.match(waText, /2\. Albion Door Cylinder Lock — Antique Copper, 1 pc/);
+
+  const emailText = formatQuoteRequestText({
+    entries: switched,
+    referenceNumber: 'JHS-2026-5678',
+  });
+  assert.match(emailText, /1\. Albion Door Cylinder Lock — Polished Chrome, 5 pcs/);
+  assert.match(emailText, /2\. Albion Door Cylinder Lock — Antique Copper, 1 pc/);
+
+  // Guli Dead Bolt Lock (SL 47): Brass -> duplicates as Stainless Steel
+  const guliEntries: QuoteEntry[] = [
+    {
+      itemId: 'item-47',
+      qty: 2,
+      unit: 'Piece',
+      colour: 'Brass',
+      slNo: '47',
+      savedName: 'Guli Dead Bolt Lock',
+      savedBrand: 'Guli',
+    },
+  ];
+  const dupGuli = buildDuplicateVariantQuoteEntry(guliEntries, 0, groups);
+  assert.equal(dupGuli.entries.length, 2);
+  assert.equal(dupGuli.entries[1].colour, 'Stainless Steel');
+  assert.equal(dupGuli.shouldFocusNote, false);
+
+  // Non-variant product duplicates with qty 1, cleared note, and shouldFocusNote: true
+  const singleEntry: QuoteEntry[] = [
+    {
+      itemId: 'item-05',
+      qty: 4,
+      unit: 'Piece',
+      itemNote: '4 inch brass',
+    },
+  ];
+  const dupSingle = buildDuplicateVariantQuoteEntry(singleEntry, 0, groups);
+  assert.equal(dupSingle.entries.length, 2);
+  assert.equal(dupSingle.insertedIndex, 1);
+  assert.equal(dupSingle.shouldFocusNote, true);
+  assert.equal(dupSingle.entries[1].qty, 1);
+  assert.equal(dupSingle.entries[1].itemNote, undefined);
+});
+

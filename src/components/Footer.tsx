@@ -70,7 +70,7 @@ export function Footer({ t, language }: FooterProps) {
                 <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#F7F4EC]/75">
                   {t.footer.eyebrow}
                 </p>
-                <h2 className="font-slab font-bold text-2xl sm:text-[28px] text-white mt-0.5 tracking-tight leading-tight">
+                <h2 className="font-slab font-bold text-[28px] sm:text-[34px] text-white mt-0.5 tracking-tight leading-tight">
                   {t.footer.heading}
                 </h2>
               </div>

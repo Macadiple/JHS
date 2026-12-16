@@ -189,7 +189,7 @@ export function TradeSection({
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#E35D61]">
                 {t.trade.kitsEyebrow}
               </p>
-              <h2 className="font-slab font-bold text-2xl sm:text-3xl text-white mt-1.5 tracking-tight">
+              <h2 className="font-slab font-bold text-[28px] sm:text-[36px] text-white mt-1.5 tracking-tight">
                 {t.trade.kitsHeading}
               </h2>
             </div>
@@ -220,7 +220,7 @@ export function TradeSection({
                       </span>
                     </div>
 
-                    <h3 className="font-slab font-bold text-xl text-white mt-2">
+                    <h3 className="font-slab font-bold text-[22px] text-white mt-2">
                       {bundle.title}
                     </h3>
                     <p className="text-xs sm:text-sm text-[#F7F4EC]/70 mt-2 leading-relaxed">
@@ -280,7 +280,7 @@ export function TradeSection({
                 <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#E35D61]">
                   {t.trade.enquiryEyebrow}
                 </p>
-                <h2 className="font-slab font-bold text-2xl sm:text-3xl text-white mt-1.5 tracking-tight">
+                <h2 className="font-slab font-bold text-[28px] sm:text-[36px] text-white mt-1.5 tracking-tight">
                   {t.trade.enquiryHeading}
                 </h2>
                 <p className="text-sm text-[#F7F4EC]/78 mt-3 leading-relaxed">
