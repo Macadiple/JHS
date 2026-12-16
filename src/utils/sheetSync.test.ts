@@ -8,6 +8,8 @@ import {
   cleanCustomerNote,
   clearLiveCatalogCache,
   fetchLiveCatalog,
+  filterStorefrontItemsWithImages,
+  isValidProductImageUrl,
   mapSheetCategory,
   mapSheetStockStatus,
   mapSheetUnit,
@@ -316,3 +318,44 @@ test('parseGoogleSheetCsv parses optional comma-separated aliases column and inc
   assert.equal(byBanglaAlias.length, 1);
   assert.equal(bySpacedAlias.length, 1);
 });
+
+test('filterStorefrontItemsWithImages hides blank/placeholder images while preserving Parent Product groups with at least one valid image', () => {
+  assert.equal(isValidProductImageUrl(''), false);
+  assert.equal(isValidProductImageUrl('   '), false);
+  assert.equal(isValidProductImageUrl(null), false);
+  assert.equal(isValidProductImageUrl(undefined), false);
+  assert.equal(isValidProductImageUrl('N/A'), false);
+  assert.equal(isValidProductImageUrl('none'), false);
+  assert.equal(isValidProductImageUrl('-'), false);
+  assert.equal(isValidProductImageUrl('/products/albion-cylindrical-lock.jpg'), true);
+  assert.equal(isValidProductImageUrl('https://cdn.example.com/item.webp'), true);
+  assert.equal(isValidProductImageUrl('http://cdn.example.com/item.jpg'), true);
+
+  const csv = [
+    'SL No,Category,Product Name,Unit,Current Stock,Status,Parent Product,Material / Spec,Colour,Image URL',
+    '01,"Locks, Latches & Security Hardware",Albion Door Cylinder Lock,Piece,10,In Stock,Albion Door Cylinder Lock,,Polished Chrome,/products/albion-lock-chrome.jpg',
+    '01B,"Locks, Latches & Security Hardware",Albion Door Cylinder Lock,Piece,5,In Stock,Albion Door Cylinder Lock,,Polished Brass,',
+    '08,"Hand Tools, Welding, Ladders & Plumbing/Misc",Bucket,Piece,12,In Stock,,,,N/A',
+    '09,"Nails, Screws & Wire",China Star Wire Nail,Kg,20,In Stock,,,,none',
+    '10,"Cutting, Grinding & Abrasives",Cutting & Grinding Disc (Tata),Piece,30,In Stock,,,,-',
+    '51,"Door, Window & Furniture Fittings",Hinges 4" Stainless Steel (3mm),Pair,15,In Stock,Door & Window Hinges,"Stainless Steel 4"" (3mm)",,',
+    '54,"Door, Window & Furniture Fittings",Hinges (Brass),Pair,10,In Stock,Door & Window Hinges,Brass,,',
+    '78,"Door, Window & Furniture Fittings",Tower Bolt (Stainless Steel),Piece,15,In Stock,Tower Bolt,Stainless Steel,,',
+    '80,"Door, Window & Furniture Fittings",Tower Bolt (Brass),Piece,10,In Stock,Tower Bolt,Brass,,',
+    '34,"Adhesives, Sealants, Waterproofing & Finishes",Fevicol-SH Glue,Tin,15,In Stock,,,,https://cdn.example.com/fevicol-sh.webp',
+  ].join('\n');
+
+  const parsed = parseGoogleSheetCsv(csv, CATALOG_ITEMS);
+  assert.equal(parsed.length, 10);
+
+  const visible = filterStorefrontItemsWithImages(parsed);
+  // Only Albion (2 rows sharing 1 valid image) + Fevicol-SH Glue (1 row) remain visible.
+  assert.equal(visible.length, 3);
+  assert.deepEqual(
+    visible.map((i) => i.itemCode),
+    ['01', '01B', '34'],
+  );
+  // Sibling variant inherits the valid group fallback image
+  assert.equal(visible[1].image, '/products/albion-lock-chrome.jpg');
+});
+

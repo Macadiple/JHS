@@ -52,6 +52,8 @@ export interface CatalogItem {
   /** Optional local static product image path under /products/ (public/products/) */
   image?: string;
   imageUrl?: string;
+  /** Optional separate overview/group image URL from Google Sheet */
+  overviewImage?: string;
   /** Optional search keywords (English, Bangla, Banglish, abbreviations) */
   keywords?: string[];
   /** Optional related product refs (IDs, SL numbers, or exact names) from Google Sheet */
@@ -60,6 +62,8 @@ export interface CatalogItem {
   badge?: ProductBadge;
   parentProduct?: string;
   material?: string;
+  materialOptions?: string[];
+  sizeSpecOptions?: string[];
   colour?: string;
   colourOptions?: string[];
   /** Internal reference only — never render fixed prices in customer-facing UI */
@@ -77,6 +81,7 @@ export interface ProductVariant {
   name: string;
   brand: string;
   material?: string;
+  sizeSpecOptions?: string[];
   colour?: string;
   label: string;
   defaultUnit: UnitOption;
@@ -101,6 +106,8 @@ export interface GroupedCatalogProduct {
   note?: string;
   image?: string;
   imageUrl?: string;
+  /** Separate overview/group image shown by default (enables Reset / All toggle) */
+  overviewImage?: string;
   keywords?: string[];
   related?: string[];
   badge?: ProductBadge;
@@ -263,11 +270,19 @@ interface RawCatalogSeed {
   category: CategoryName;
   defaultUnit: UnitOption;
   note?: string;
+  image?: string;
 }
 
 const RAW_CATALOG_SEEDS: RawCatalogSeed[] = [
   // 1. Locks, Latches & Security Hardware (23 items)
-  { itemCode: '01', name: 'Albion Door Cylinder Lock', brand: 'Albion', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+  {
+    itemCode: '01',
+    name: 'Albion Door Cylinder Lock',
+    brand: 'Albion',
+    category: 'Locks, Latches & Security Hardware',
+    defaultUnit: 'Piece',
+    image: '/products/albion-cylindrical-lock.jpg',
+  },
   { itemCode: '02', name: 'Albion Lever Set Lock', brand: 'Albion', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
   { itemCode: '03', name: 'Albion Handle Lock', brand: 'Albion', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
   { itemCode: '21', name: 'Centre Lock', brand: 'Standard', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
@@ -278,7 +293,14 @@ const RAW_CATALOG_SEEDS: RawCatalogSeed[] = [
   { itemCode: '30', name: 'Door Handle Lock (All)', brand: 'Assorted', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
   { itemCode: '33A', name: 'Drawer Lock', brand: 'Standard', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
   { itemCode: '46', name: 'Guli Cylindrical Door Lock', brand: 'Guli', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
-  { itemCode: '47', name: 'Guli Dead Bolt Lock', brand: 'Guli', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
+  {
+    itemCode: '47',
+    name: 'Guli Dead Bolt Lock',
+    brand: 'Guli',
+    category: 'Locks, Latches & Security Hardware',
+    defaultUnit: 'Piece',
+    image: '/products/guli-deadbolt-lock-brass.webp',
+  },
   { itemCode: '48', name: 'Guli Rim Night Lock', brand: 'Guli', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
   { itemCode: '49', name: 'Guli Handle Lock', brand: 'Guli', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
   { itemCode: '50', name: 'Glass Lock', brand: 'Standard', category: 'Locks, Latches & Security Hardware', defaultUnit: 'Piece' },
@@ -447,58 +469,44 @@ export const SAMPLE_BULK_LIST = [
   'Dr. Fixit LW x4',
 ].join('\n');
 
-export function getSizeSpecPresets(item: CatalogItem): string[] {
-  const lower = item.name.toLowerCase();
+/**
+ * Returns selectable Size / Spec options strictly from Google Sheet data
+ * (`Size / Spec`, `Material / Spec`, or matching `Parent Product` rows).
+ * Returns an empty array when no spec values exist in the sheet — never
+ * invents fallback labels like "Standard", "Medium", or "Heavy Duty".
+ */
+export function getSizeSpecPresets(
+  item: CatalogItem,
+  group?: GroupedCatalogProduct | null,
+): string[] {
+  const collected: string[] = [];
+  const seen = new Set<string>();
 
-  if (lower.includes('padlock')) {
-    return ['32mm', '50mm', '63mm'];
-  }
-  if (lower.includes('fevicol') || lower.includes('dr. fixit') || lower.includes('alkatra') || lower.includes('marine / resin')) {
-    return ['500g', '1kg', '5kg'];
-  }
-  if (lower.includes('araldite') || lower.includes('m-seal') || lower.includes('super glue') || lower.includes('fan putty') || lower.includes('fevi bond')) {
-    return ['Small Pack', 'Medium Pack', 'Large Pack'];
-  }
-  if (lower.includes('silicone') || lower.includes('pu foam') || lower.includes('wd-40') || lower.includes('spray') || lower.includes('polish')) {
-    return ['300ml', '400ml', '500ml'];
-  }
-  if (lower.includes('wood screw') || lower.includes('roofing screw')) {
-    return ['1"', '1.5"', '2"', '2.5"'];
-  }
-  if (lower.includes('wire nail') || lower.includes('roofing nail')) {
-    return ['1"', '1.5"', '2"', '3"'];
-  }
-  if (lower.includes('gi wire')) {
-    return ['14G', '16G'];
-  }
-  if (lower.includes('concealed hinges')) {
-    return ['Full Overlay', 'Half Overlay', 'Inset'];
-  }
-  if (lower.includes('hinges')) {
-    return ['4" (3mm)', '4" (4mm)', '5"'];
-  }
-  if (lower.includes('cutting & grinding disc') || lower.includes('flap disc') || lower.includes('foam disc')) {
-    return ['4"', '7"', '14"'];
-  }
-  if (lower.includes('tower bolt') || lower.includes('door bolt')) {
-    return ['4"', '6"', '8"', '10"'];
-  }
-  if (lower.includes('drawer slides')) {
-    return ['14"', '16"', '18"', '20"'];
-  }
-  if (lower.includes('ladder')) {
-    return ['4 Step', '6 Step', '8 Step'];
-  }
-  if (lower.includes('measuring tape')) {
-    return ['3m (10ft)', '5m (16ft)', '7.5m (25ft)'];
-  }
-  if (lower.includes('sandpaper') || lower.includes('abrasive paper')) {
-    return ['80 Grit', '120 Grit', '220 Grit', '400 Grit'];
-  }
-  if (lower.includes('lock')) {
-    return ['Standard', '60mm Backset', '70mm Backset'];
+  const pushUnique = (raw?: string) => {
+    const cleaned = (raw ?? '').trim();
+    if (!cleaned) return;
+    const key = cleaned.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      collected.push(cleaned);
+    }
+  };
+
+  if (item.sizeSpecOptions && item.sizeSpecOptions.length > 0) {
+    item.sizeSpecOptions.forEach(pushUnique);
   }
 
-  return ['Standard', 'Medium', 'Heavy Duty'];
+  if (group && group.variants.length > 0) {
+    group.variants.forEach((v) => pushUnique(v.material));
+  }
+
+  if (item.materialOptions && item.materialOptions.length > 0) {
+    item.materialOptions.forEach(pushUnique);
+  } else {
+    pushUnique(item.material);
+  }
+
+  return collected;
 }
+
 

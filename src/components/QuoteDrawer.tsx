@@ -28,6 +28,7 @@ import {
   buildSendPhotoWhatsAppUrl,
   buildWhatsAppQuoteMessage,
   buildWhatsAppUrl,
+  formatQuoteItemDisplayName,
   formatQuoteVariantLabel,
   toBengaliDigits,
   trackAnalyticsEvent,
@@ -385,14 +386,21 @@ export function QuoteDrawer({
                 const liveItem = entry.unlisted ? undefined : catalogById[entry.itemId];
                 const fallbackItem = liveItem ?? (entry.savedName ? undefined : CATALOG_BY_ID[entry.itemId]);
                 const isUnlisted = Boolean(entry.unlisted || (!liveItem && entry.savedName));
-                const displayName = liveItem?.name ?? entry.savedName ?? fallbackItem?.name;
-                if (!displayName) return null;
+                const baseDisplayName = liveItem?.name ?? entry.savedName ?? fallbackItem?.name;
+                if (!baseDisplayName) return null;
+                const displayName = formatQuoteItemDisplayName(baseDisplayName, entry);
                 const displayBrand = liveItem?.brand ?? entry.savedBrand ?? fallbackItem?.brand ?? '';
-                const presets = liveItem
+                const rawPresets = liveItem
                   ? getSizeSpecPresets(liveItem)
                   : fallbackItem
                     ? getSizeSpecPresets(fallbackItem)
                     : [];
+                const presets =
+                  entry.material &&
+                  rawPresets.length === 1 &&
+                  rawPresets[0].toLowerCase() === entry.material.trim().toLowerCase()
+                    ? []
+                    : rawPresets;
                 const currentSpec = entry.sizeSpec ?? '';
                 const selectValue = presets.includes(currentSpec) ? currentSpec : '';
                 const isRestock =
@@ -409,7 +417,7 @@ export function QuoteDrawer({
 
                 return (
                   <div
-                    key={`${entry.itemId}-${entry.material ?? ''}-${entry.colour ?? ''}-${entry.sizeSpec ?? ''}-${idx}`}
+                    key={`${entry.itemId}-${entry.material ?? ''}-${entry.colour ?? ''}-${entry.finish ?? ''}-${entry.sizeSpec ?? ''}-${idx}`}
                     data-testid="quote-drawer-item"
                     data-unlisted={isUnlisted ? 'true' : 'false'}
                     data-sl-no={entry.slNo || liveItem?.itemCode || fallbackItem?.itemCode || ''}

@@ -27,6 +27,7 @@ export interface QuoteEntry {
   itemNote?: string;
   material?: string;
   colour?: string;
+  finish?: string;
   slNo?: string;
   unitPrice?: number | null;
   restockInquiry?: boolean;
@@ -82,6 +83,7 @@ export function parseSavedQuoteEntries(raw: string | null): QuoteEntry[] {
       const safeSpec = typeof entry.sizeSpec === 'string' ? entry.sizeSpec.trim() : '';
       const safeMaterial = typeof entry.material === 'string' ? entry.material.trim() : '';
       const safeColour = typeof entry.colour === 'string' ? entry.colour.trim() : '';
+      const safeFinish = typeof entry.finish === 'string' ? entry.finish.trim() : '';
       const safeSlNo = typeof entry.slNo === 'string' ? entry.slNo.trim() : '';
       const safeSavedName = typeof entry.savedName === 'string' ? entry.savedName.trim() : '';
       const safeSavedBrand = typeof entry.savedBrand === 'string' ? entry.savedBrand.trim() : '';
@@ -94,6 +96,7 @@ export function parseSavedQuoteEntries(raw: string | null): QuoteEntry[] {
         ...(safeNote ? { itemNote: safeNote } : {}),
         ...(safeMaterial ? { material: safeMaterial } : {}),
         ...(safeColour ? { colour: safeColour } : {}),
+        ...(safeFinish ? { finish: safeFinish } : {}),
         ...(safeSlNo ? { slNo: safeSlNo } : {}),
         ...(entry.restockInquiry === true ? { restockInquiry: true } : {}),
         ...(safeSavedName ? { savedName: safeSavedName } : {}),
@@ -729,10 +732,13 @@ export function formatQuoteVariantLabel(entry: Pick<QuoteEntry, 'material' | 'co
 
 export function formatQuoteEntryNote(
   entry: Pick<QuoteEntry, 'material' | 'colour' | 'sizeSpec' | 'itemNote'>,
+  options?: { omitVariant?: boolean },
 ): string {
   const parts: string[] = [];
-  const variant = formatQuoteVariantLabel(entry);
-  if (variant) parts.push(variant);
+  if (!options?.omitVariant) {
+    const variant = formatQuoteVariantLabel(entry);
+    if (variant) parts.push(variant);
+  }
   const spec = normalizeSizeSpec(entry.sizeSpec);
   if (spec && !parts.some((p) => p.toLowerCase() === spec.toLowerCase())) {
     parts.push(spec);
@@ -774,13 +780,41 @@ export function formatCompactUnit(unit: UnitOption, qty: number): string {
   }
 }
 
+export function formatQuoteItemDisplayName(
+  baseName: string,
+  variant?: string | Pick<QuoteEntry, 'finish' | 'material' | 'colour'>,
+): string {
+  let detail = '';
+  if (typeof variant === 'string') {
+    detail = variant.trim();
+  } else if (variant) {
+    const parts: string[] = [];
+    const pushUnique = (val?: string) => {
+      const cleaned = (val ?? '').trim();
+      if (!cleaned) return;
+      if (!parts.some((p) => p.toLowerCase() === cleaned.toLowerCase())) {
+        parts.push(cleaned);
+      }
+    };
+    pushUnique(variant.material);
+    pushUnique(variant.colour);
+    pushUnique(variant.finish);
+    detail = parts.join(' / ');
+  }
+
+  if (!detail) return baseName;
+  if (baseName.toLowerCase().includes(detail.toLowerCase())) return baseName;
+  return `${baseName} — ${detail}`;
+}
+
 export function formatQuoteLine(
   index: number,
   item: Pick<CatalogItem, 'name' | 'isOutOfStock' | 'stockStatus'>,
   entry: QuoteEntry,
 ): string {
   const unitText = formatCompactUnit(entry.unit, entry.qty);
-  const noteText = formatQuoteEntryNote(entry);
+  const lineItemName = formatQuoteItemDisplayName(item.name, entry);
+  const noteText = formatQuoteEntryNote(entry, { omitVariant: true });
   const noteSuffix = noteText ? ` (note: ${noteText})` : '';
   const unlistedTag = entry.unlisted ? " [No longer listed, we'll confirm on WhatsApp]" : '';
   const restockTag =
@@ -788,12 +822,13 @@ export function formatQuoteLine(
     (entry.restockInquiry || item.isOutOfStock || item.stockStatus === 'Out of Stock')
       ? ' [STOCK REQUEST - CURRENTLY OUT OF STOCK]'
       : '';
-  return `${index + 1}. ${item.name}, ${entry.qty} ${unitText}${noteSuffix}${unlistedTag}${restockTag}`;
+  return `${index + 1}. ${lineItemName}, ${entry.qty} ${unitText}${noteSuffix}${unlistedTag}${restockTag}`;
 }
 
 export interface UpsertQuoteOptions {
   material?: string;
   colour?: string;
+  finish?: string;
   slNo?: string;
   unitPrice?: number | null;
   itemNote?: string;
@@ -815,6 +850,7 @@ export function upsertQuoteEntry(
   const cleanSpec = normalizeSizeSpec(sizeSpec);
   const cleanMaterial = normalizeVariantText(variantMeta?.material);
   const cleanColour = normalizeVariantText(variantMeta?.colour);
+  const cleanFinish = normalizeVariantText(variantMeta?.finish);
   const cleanSlNo = normalizeVariantText(variantMeta?.slNo);
   const cleanNote = (variantMeta?.itemNote ?? '').trim().slice(0, MAX_ITEM_NOTE_LENGTH);
   const cleanSavedName = (variantMeta?.savedName ?? '').trim();
@@ -827,7 +863,8 @@ export function upsertQuoteEntry(
       Boolean(entry.unlisted) === isUnlisted &&
       (!isUnlisted || (entry.savedName ?? '').trim().toLowerCase() === cleanSavedName.toLowerCase()) &&
       normalizeVariantText(entry.material) === cleanMaterial &&
-      normalizeVariantText(entry.colour) === cleanColour;
+      normalizeVariantText(entry.colour) === cleanColour &&
+      normalizeVariantText(entry.finish) === cleanFinish;
     if (!sameProductVariant) return false;
     if (!cleanSpec) return true;
     return entry.unit === unit && normalizeSizeSpec(entry.sizeSpec) === cleanSpec;
@@ -859,6 +896,7 @@ export function upsertQuoteEntry(
       ...(cleanNote ? { itemNote: cleanNote } : {}),
       ...(cleanMaterial ? { material: cleanMaterial } : {}),
       ...(cleanColour ? { colour: cleanColour } : {}),
+      ...(cleanFinish ? { finish: cleanFinish } : {}),
       ...(cleanSlNo ? { slNo: cleanSlNo } : {}),
       ...(restockInquiry ? { restockInquiry: true } : {}),
       ...(cleanSavedName ? { savedName: cleanSavedName } : {}),

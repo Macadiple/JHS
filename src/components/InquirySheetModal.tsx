@@ -5,6 +5,7 @@ import { SHOP_INFO } from '../data/shopInfo';
 import type { Language, Translations } from '../data/translations';
 import {
   formatQuoteEntryNote,
+  formatQuoteItemDisplayName,
   toBengaliDigits,
   type QuoteEntry,
 } from '../utils/catalogLogic';
@@ -69,8 +70,9 @@ function buildStandalonePrintableHtml({
       const liveItem = entry.unlisted ? undefined : catalogById[entry.itemId];
       const fallbackItem = liveItem ?? (entry.savedName ? undefined : CATALOG_BY_ID[entry.itemId]);
       const isUnlisted = Boolean(entry.unlisted || (!liveItem && entry.savedName));
-      const displayName = liveItem?.name ?? entry.savedName ?? fallbackItem?.name;
-      if (!displayName) return '';
+      const baseDisplayName = liveItem?.name ?? entry.savedName ?? fallbackItem?.name;
+      if (!baseDisplayName) return '';
+      const displayName = formatQuoteItemDisplayName(baseDisplayName, entry);
       const displayBrand = liveItem?.brand ?? entry.savedBrand ?? fallbackItem?.brand ?? '—';
       const isRestock =
         !isUnlisted &&
@@ -81,7 +83,7 @@ function buildStandalonePrintableHtml({
             fallbackItem?.isOutOfStock ||
             fallbackItem?.stockStatus === 'Out of Stock',
         );
-      const noteText = formatQuoteEntryNote(entry);
+      const noteText = formatQuoteEntryNote(entry, { omitVariant: true });
       const rowNumber = language === 'bn' ? toBengaliDigits(idx + 1) : String(idx + 1);
       const qtyDisplay = language === 'bn' ? toBengaliDigits(entry.qty) : String(entry.qty);
       const unitDisplay =
@@ -408,8 +410,9 @@ function InquirySheetDocument({
               const liveItem = entry.unlisted ? undefined : catalogById[entry.itemId];
               const fallbackItem = liveItem ?? (entry.savedName ? undefined : CATALOG_BY_ID[entry.itemId]);
               const isUnlisted = Boolean(entry.unlisted || (!liveItem && entry.savedName));
-              const displayName = liveItem?.name ?? entry.savedName ?? fallbackItem?.name;
-              if (!displayName) return null;
+              const baseDisplayName = liveItem?.name ?? entry.savedName ?? fallbackItem?.name;
+              if (!baseDisplayName) return null;
+              const displayName = formatQuoteItemDisplayName(baseDisplayName, entry);
               const displayBrand = liveItem?.brand ?? entry.savedBrand ?? fallbackItem?.brand ?? '—';
               const isRestock =
                 !isUnlisted &&
@@ -420,7 +423,7 @@ function InquirySheetDocument({
                     fallbackItem?.isOutOfStock ||
                     fallbackItem?.stockStatus === 'Out of Stock',
                 );
-              const noteText = formatQuoteEntryNote(entry);
+              const noteText = formatQuoteEntryNote(entry, { omitVariant: true });
               const rowNumber =
                 language === 'bn' ? toBengaliDigits(idx + 1) : String(idx + 1);
               const qtyDisplay =
@@ -432,7 +435,7 @@ function InquirySheetDocument({
 
               return (
                 <tr
-                  key={`${entry.itemId}-${entry.material ?? ''}-${entry.colour ?? ''}-${entry.unit}-${entry.sizeSpec ?? ''}-${idx}`}
+                  key={`${entry.itemId}-${entry.material ?? ''}-${entry.colour ?? ''}-${entry.finish ?? ''}-${entry.unit}-${entry.sizeSpec ?? ''}-${idx}`}
                   data-sl-no={entry.slNo || liveItem?.itemCode || fallbackItem?.itemCode || ''}
                   className="border-b border-[#DDD7C8]"
                 >

@@ -25,6 +25,7 @@ export interface SavedQuoteItem {
   itemNote?: string;
   material?: string;
   colour?: string;
+  finish?: string;
   slNo?: string;
   restockInquiry?: boolean;
 }
@@ -81,6 +82,7 @@ export function buildSavedQuoteItems(
         : {}),
       ...(entry.material?.trim() ? { material: entry.material.trim() } : {}),
       ...(entry.colour?.trim() ? { colour: entry.colour.trim() } : {}),
+      ...(entry.finish?.trim() ? { finish: entry.finish.trim() } : {}),
       ...(entry.slNo?.trim()
         ? { slNo: entry.slNo.trim() }
         : liveItem?.itemCode
@@ -108,6 +110,7 @@ export function computeSavedQuoteFingerprint(params: {
     itemNote: (it.itemNote ?? '').trim().toLowerCase(),
     material: (it.material ?? '').trim().toLowerCase(),
     colour: (it.colour ?? '').trim().toLowerCase(),
+    finish: (it.finish ?? '').trim().toLowerCase(),
   }));
 
   return JSON.stringify({
@@ -160,6 +163,7 @@ export function parseSavedQuotesStorage(raw: string | null): {
         const itemNote = normalizeText(rawItem.itemNote, MAX_ITEM_NOTE_LENGTH);
         const material = normalizeText(rawItem.material, 80);
         const colour = normalizeText(rawItem.colour, 80);
+        const finish = normalizeText(rawItem.finish, 80);
         const slNo = normalizeText(rawItem.slNo, 30);
 
         items.push({
@@ -172,6 +176,7 @@ export function parseSavedQuotesStorage(raw: string | null): {
           ...(itemNote ? { itemNote } : {}),
           ...(material ? { material } : {}),
           ...(colour ? { colour } : {}),
+          ...(finish ? { finish } : {}),
           ...(slNo ? { slNo } : {}),
           ...(rawItem.restockInquiry === true ? { restockInquiry: true } : {}),
         });
@@ -400,6 +405,7 @@ export function reconcileSavedQuoteItems(
         ...(saved.itemNote ? { itemNote: saved.itemNote } : {}),
         ...(saved.material ? { material: saved.material } : {}),
         ...(saved.colour ? { colour: saved.colour } : {}),
+        ...(saved.finish ? { finish: saved.finish } : {}),
         slNo: exactNameMatch.itemCode,
         ...(isOutOfStock ? { restockInquiry: true } : {}),
         savedName: exactNameMatch.name,
@@ -416,6 +422,7 @@ export function reconcileSavedQuoteItems(
       ...(saved.itemNote ? { itemNote: saved.itemNote } : {}),
       ...(saved.material ? { material: saved.material } : {}),
       ...(saved.colour ? { colour: saved.colour } : {}),
+      ...(saved.finish ? { finish: saved.finish } : {}),
       ...(saved.slNo ? { slNo: saved.slNo } : {}),
       savedName: saved.name,
       savedBrand: saved.brand,
@@ -440,6 +447,7 @@ export function mergeReconciledQuoteEntries(
         {
           material: entry.material,
           colour: entry.colour,
+          finish: entry.finish,
           slNo: entry.slNo,
           itemNote: entry.itemNote,
           savedName: entry.savedName,

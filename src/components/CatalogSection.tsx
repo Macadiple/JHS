@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  BellPlus,
   Camera,
   Check,
   ChevronDown,
@@ -30,7 +31,11 @@ import {
   type StockAvailabilityFilter,
 } from '../utils/catalogLogic';
 import { formatSyncTimestamp } from '../utils/dhakaHours';
-import { getPreferredVariant } from '../utils/productGrouping';
+import {
+  getGroupOverviewStockStatus,
+  getPreferredVariant,
+  getVariantDisplayDetail,
+} from '../utils/productGrouping';
 import type { CatalogSyncStatus } from '../utils/sheetSync';
 import { ProductBadgePill } from './ProductBadgePill';
 import { ProductImage } from './ProductImage';
@@ -65,6 +70,9 @@ interface CatalogSectionProps {
     sizeSpec?: string,
     variant?: ProductVariant,
   ) => void;
+  selectedVariantByGroup: Record<string, string | null>;
+  onSelectVariant: (groupId: string, variantId: string | null) => void;
+  onImageError?: (failedUrl: string) => void;
 }
 
 const DESKTOP_INITIAL_COUNT = 9;
@@ -99,11 +107,13 @@ export function CatalogSection({
   onRefreshCatalog,
   onOpenDetails,
   onAddToQuote,
+  selectedVariantByGroup,
+  onSelectVariant,
+  onImageError,
 }: CatalogSectionProps) {
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [initialLimit, setInitialLimit] = useState<number>(getInitialCountForViewport);
   const [visibleCount, setVisibleCount] = useState<number>(getInitialCountForViewport);
-  const [selectedVariantIds, setSelectedVariantIds] = useState<Record<string, string>>({});
   const [showAllBrands, setShowAllBrands] = useState(false);
   const [recentlyAddedIds, setRecentlyAddedIds] = useState<Record<string, boolean>>({});
   const addedTimersRef = useRef<Record<string, number>>({});
@@ -117,22 +127,22 @@ export function CatalogSection({
 
   const triggerAddWithFeedback = (
     item: CatalogItem,
-    variant: ProductVariant,
+    variant: ProductVariant | undefined,
+    feedbackKey: string,
   ) => {
-    onAddToQuote(item, 1, variant.defaultUnit, undefined, variant);
-    const key = variant.id;
-    if (addedTimersRef.current[key]) {
-      window.clearTimeout(addedTimersRef.current[key]);
+    onAddToQuote(item, 1, variant?.defaultUnit ?? item.defaultUnit, undefined, variant);
+    if (addedTimersRef.current[feedbackKey]) {
+      window.clearTimeout(addedTimersRef.current[feedbackKey]);
     }
-    setRecentlyAddedIds((prev) => ({ ...prev, [key]: true }));
-    addedTimersRef.current[key] = window.setTimeout(() => {
+    setRecentlyAddedIds((prev) => ({ ...prev, [feedbackKey]: true }));
+    addedTimersRef.current[feedbackKey] = window.setTimeout(() => {
       setRecentlyAddedIds((prev) => {
-        if (!prev[key]) return prev;
+        if (!prev[feedbackKey]) return prev;
         const next = { ...prev };
-        delete next[key];
+        delete next[feedbackKey];
         return next;
       });
-      delete addedTimersRef.current[key];
+      delete addedTimersRef.current[feedbackKey];
     }, 1500);
   };
 
@@ -196,46 +206,82 @@ export function CatalogSection({
     [lastSyncedAt, language],
   );
 
-  const getActiveVariant = (group: GroupedCatalogProduct): ProductVariant => {
-    const manualId = selectedVariantIds[group.groupId];
-    if (manualId) {
-      const found = group.variants.find((v) => v.id === manualId);
-      if (found) return found;
-    }
-    return getPreferredVariant(group, {
+  const resolveGroupState = (group: GroupedCatalogProduct) => {
+    const storedSelection = selectedVariantByGroup[group.groupId];
+    const hasOverview = Boolean(group.overviewImage && group.variants.length > 1);
+    const preferred = getPreferredVariant(group, {
       searchQuery,
       availability: availabilityFilter,
     });
-  };
+    const matchedStored =
+      typeof storedSelection === 'string'
+        ? group.variants.find((v) => v.id === storedSelection)
+        : undefined;
+    const activeVariant = matchedStored ?? preferred;
+    const isOverviewMode =
+      hasOverview &&
+      (storedSelection === null ||
+        (storedSelection === undefined &&
+          availabilityFilter === 'all' &&
+          !searchQuery.trim()));
 
-  const handleSelectVariant = (group: GroupedCatalogProduct, nextVariant: ProductVariant) => {
-    setSelectedVariantIds((prev) => ({ ...prev, [group.groupId]: nextVariant.id }));
+    const displayImage = isOverviewMode
+      ? group.overviewImage
+      : (activeVariant.image ?? group.overviewImage ?? group.image);
+    const displayStockStatus = isOverviewMode
+      ? getGroupOverviewStockStatus(group)
+      : activeVariant.stockStatus;
+    const isOutOfStock =
+      displayStockStatus === 'Out of Stock' ||
+      (!isOverviewMode && Boolean(activeVariant.isOutOfStock));
+    const selectedVariantDetail =
+      !isOverviewMode && group.variants.length > 1
+        ? getVariantDisplayDetail(group, activeVariant)
+        : undefined;
+    const showDetailInTitle = Boolean(
+      selectedVariantDetail &&
+        !group.name.toLowerCase().includes(selectedVariantDetail.toLowerCase()),
+    );
+    const displayProductTitle = showDetailInTitle
+      ? `${group.name} — ${selectedVariantDetail}`
+      : group.name;
+
+    const activeItem: CatalogItem = {
+      id: activeVariant.itemId,
+      itemCode: activeVariant.slNo,
+      name: isOverviewMode ? group.name : activeVariant.name,
+      brand: isOverviewMode ? group.brand : activeVariant.brand,
+      category: group.category,
+      defaultUnit: activeVariant.defaultUnit,
+      stockStatus: displayStockStatus,
+      isOutOfStock,
+      note: activeVariant.note ?? group.note,
+      image: displayImage,
+      imageUrl: displayImage ?? activeVariant.imageUrl ?? group.imageUrl,
+      material: isOverviewMode ? undefined : activeVariant.material,
+      colour: isOverviewMode ? undefined : activeVariant.colour,
+      currentStock: isOverviewMode ? null : activeVariant.currentStock,
+    };
+
+    const feedbackKey = isOverviewMode ? `${group.groupId}::overview` : activeVariant.id;
+
+    return {
+      activeVariant,
+      hasOverview,
+      isOverviewMode,
+      displayStockStatus,
+      isOutOfStock,
+      selectedVariantDetail: showDetailInTitle ? selectedVariantDetail : undefined,
+      displayProductTitle,
+      activeItem,
+      feedbackKey,
+    };
   };
 
   const formatPerUnit = (unit: UnitOption): string => {
     const localizedUnit = t.catalog.unitNames[unit] ?? unit.toLowerCase();
     return `${t.catalog.perPrefix} ${localizedUnit}`;
   };
-
-  const toCatalogItem = (
-    group: GroupedCatalogProduct,
-    variant: ProductVariant,
-  ): CatalogItem => ({
-    id: variant.itemId,
-    itemCode: variant.slNo,
-    name: variant.name,
-    brand: variant.brand,
-    category: group.category,
-    defaultUnit: variant.defaultUnit,
-    stockStatus: variant.stockStatus,
-    isOutOfStock: variant.isOutOfStock,
-    note: variant.note ?? group.note,
-    image: variant.image ?? group.image,
-    imageUrl: variant.imageUrl ?? group.imageUrl,
-    material: variant.material,
-    colour: variant.colour,
-    currentStock: variant.currentStock,
-  });
 
   const handleShowLess = () => {
     setVisibleCount(initialLimit);
@@ -653,7 +699,7 @@ export function CatalogSection({
           <h3 className="font-slab font-bold text-lg sm:text-xl text-[#161917] leading-snug">
             {normalizedQuery
               ? `${t.catalog.noMatchBefore}${normalizedQuery}${t.catalog.noMatchAfter}`
-              : t.catalog.emptyTitle}
+              : t.catalog.comingSoonTitle}
           </h3>
           <p className="text-sm text-[#161917]/70 mt-2 leading-relaxed">
             {t.catalog.emptySubtext}
@@ -695,12 +741,19 @@ export function CatalogSection({
           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"
         >
           {visibleGroups.map((group) => {
-            const activeVariant = getActiveVariant(group);
-            const isOutOfStock = Boolean(
-              activeVariant.isOutOfStock || activeVariant.stockStatus === 'Out of Stock',
-            );
-            const activeItem = toCatalogItem(group, activeVariant);
-            const isAdded = Boolean(recentlyAddedIds[activeVariant.id]);
+            const {
+              activeVariant,
+              hasOverview,
+              isOverviewMode,
+              displayStockStatus,
+              isOutOfStock,
+              selectedVariantDetail,
+              displayProductTitle,
+              activeItem,
+              feedbackKey,
+            } = resolveGroupState(group);
+            if (!activeItem.image) return null;
+            const isAdded = Boolean(recentlyAddedIds[feedbackKey]);
 
             return (
               <article
@@ -716,7 +769,7 @@ export function CatalogSection({
                   <button
                     type="button"
                     onClick={() => onOpenDetails(group, activeVariant.id)}
-                    aria-label={`View specifications for ${group.name}`}
+                    aria-label={`View specifications for ${displayProductTitle}`}
                     className="group/media relative block w-full mb-3.5 text-left rounded-lg cursor-pointer"
                   >
                     <ProductBadgePill
@@ -724,30 +777,43 @@ export function CatalogSection({
                       t={t}
                       className="absolute top-2 left-2 z-20 pointer-events-none shadow-sm"
                     />
-                    <ProductImage item={activeItem} variant="card" />
+                    <ProductImage
+                      item={{ ...activeItem, name: displayProductTitle }}
+                      variant="card"
+                      onImageError={onImageError}
+                    />
                   </button>
 
-                  {/* 1. Small Muted Brand + Clean Inline Stock Indicator (Call to Confirm omitted) */}
+                  {/* 1. Small Muted Brand + Clean Inline Stock Indicator */}
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium text-[#161917]/65 truncate">
-                      {activeVariant.brand}
+                      {activeItem.brand}
                     </span>
                     <StockStatusBadge
-                      status={activeVariant.stockStatus}
+                      status={displayStockStatus}
                       t={t}
                       variant="inline"
                       compact
                     />
                   </div>
 
-                  {/* 2. Prominent Product Name */}
+                  {/* 2. Prominent Product Name (updates with selected variant) */}
                   <h3 className="font-slab font-bold text-base text-[#161917] mt-1 leading-snug">
                     <button
                       type="button"
                       onClick={() => onOpenDetails(group, activeVariant.id)}
                       className="text-left hover:text-[#1B4332] hover:underline cursor-pointer"
                     >
-                      {group.name}
+                      <span>{group.name}</span>
+                      {selectedVariantDetail && (
+                        <span
+                          data-testid="card-selected-variant-title"
+                          className="text-[#1B4332]"
+                        >
+                          {' '}
+                          — {selectedVariantDetail}
+                        </span>
+                      )}
                     </button>
                   </h3>
 
@@ -764,11 +830,15 @@ export function CatalogSection({
                     </div>
                   )}
 
-                  {/* Interactive Material / Colour Variant Pills */}
+                  {/* Data-Driven Interactive Material / Colour Variant Pills */}
                   <VariantSelector
                     group={group}
                     activeVariant={activeVariant}
-                    onSelectVariant={(next) => handleSelectVariant(group, next)}
+                    isOverviewMode={isOverviewMode}
+                    onSelectVariant={(next) => onSelectVariant(group.groupId, next.id)}
+                    onResetOverview={
+                      hasOverview ? () => onSelectVariant(group.groupId, null) : undefined
+                    }
                     t={t}
                   />
                 </div>
@@ -779,26 +849,48 @@ export function CatalogSection({
                     type="button"
                     data-testid={isOutOfStock ? 'request-stock-btn' : 'add-to-quote-btn'}
                     data-added={isAdded ? 'true' : 'false'}
-                    onClick={() => triggerAddWithFeedback(activeItem, activeVariant)}
-                    aria-label={`${isAdded ? t.catalog.addedFeedback : t.catalog.requestPrice} for ${activeVariant.name}`}
+                    onClick={() =>
+                      triggerAddWithFeedback(
+                        activeItem,
+                        isOverviewMode ? undefined : activeVariant,
+                        feedbackKey,
+                      )
+                    }
+                    aria-label={`${
+                      isAdded
+                        ? t.catalog.addedFeedback
+                        : isOutOfStock
+                          ? t.catalog.requestStock
+                          : t.catalog.requestPrice
+                    } for ${displayProductTitle}`}
                     className={`cursor-hammer w-full min-h-[42px] px-4 text-xs sm:text-[13px] font-semibold rounded-md text-[#F7F4EC] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
                       isAdded
                         ? 'bg-[#265843]'
-                        : 'bg-[#1B4332] hover:bg-[#C1292E]'
+                        : isOutOfStock
+                          ? 'bg-[#C1292E] hover:bg-[#9E1E22]'
+                          : 'bg-[#1B4332] hover:bg-[#C1292E]'
                     }`}
                   >
                     {isAdded ? (
                       <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    ) : isOutOfStock ? (
+                      <BellPlus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     ) : (
                       <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     )}
-                    <span>{isAdded ? t.catalog.addedFeedback : t.catalog.requestPrice}</span>
+                    <span>
+                      {isAdded
+                        ? t.catalog.addedFeedback
+                        : isOutOfStock
+                          ? t.catalog.requestStock
+                          : t.catalog.requestPrice}
+                    </span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => onOpenDetails(group, activeVariant.id)}
-                    aria-label={`${t.catalog.details} for ${group.name}`}
+                    aria-label={`${t.catalog.details} for ${displayProductTitle}`}
                     className="min-h-[32px] px-2 text-xs font-medium text-[#161917]/70 hover:text-[#1B4332] underline-offset-4 hover:underline transition-colors cursor-pointer"
                   >
                     {t.catalog.details}
@@ -827,12 +919,19 @@ export function CatalogSection({
               </thead>
               <tbody className="divide-y divide-[#DDD7C8]/80">
                 {visibleGroups.map((group) => {
-                  const activeVariant = getActiveVariant(group);
-                  const isOutOfStock = Boolean(
-                    activeVariant.isOutOfStock || activeVariant.stockStatus === 'Out of Stock',
-                  );
-                  const activeItem = toCatalogItem(group, activeVariant);
-                  const isAdded = Boolean(recentlyAddedIds[activeVariant.id]);
+                  const {
+                    activeVariant,
+                    hasOverview,
+                    isOverviewMode,
+                    displayStockStatus,
+                    isOutOfStock,
+                    selectedVariantDetail,
+                    displayProductTitle,
+                    activeItem,
+                    feedbackKey,
+                  } = resolveGroupState(group);
+                  if (!activeItem.image) return null;
+                  const isAdded = Boolean(recentlyAddedIds[feedbackKey]);
 
                   return (
                     <tr
@@ -849,14 +948,18 @@ export function CatalogSection({
                           <button
                             type="button"
                             onClick={() => onOpenDetails(group, activeVariant.id)}
-                            aria-label={`View specifications for ${group.name}`}
+                            aria-label={`View specifications for ${displayProductTitle}`}
                             className="shrink-0 mt-0.5 rounded-md cursor-pointer"
                           >
-                            <ProductImage item={activeItem} variant="thumb" />
+                            <ProductImage
+                              item={{ ...activeItem, name: displayProductTitle }}
+                              variant="thumb"
+                              onImageError={onImageError}
+                            />
                           </button>
                           <div className="min-w-0">
                             <div className="text-[11px] font-medium text-[#161917]/65">
-                              {activeVariant.brand}
+                              {activeItem.brand}
                             </div>
                             <div className="flex flex-wrap items-center gap-1.5">
                               <button
@@ -864,7 +967,13 @@ export function CatalogSection({
                                 onClick={() => onOpenDetails(group, activeVariant.id)}
                                 className="font-semibold text-sm text-[#161917] hover:text-[#1B4332] hover:underline text-left cursor-pointer"
                               >
-                                {group.name}
+                                <span>{group.name}</span>
+                                {selectedVariantDetail && (
+                                  <span className="text-[#1B4332]">
+                                    {' '}
+                                    — {selectedVariantDetail}
+                                  </span>
+                                )}
                               </button>
                               <ProductBadgePill
                                 badge={activeVariant.badge ?? group.badge}
@@ -874,7 +983,15 @@ export function CatalogSection({
                             <VariantSelector
                               group={group}
                               activeVariant={activeVariant}
-                              onSelectVariant={(next) => handleSelectVariant(group, next)}
+                              isOverviewMode={isOverviewMode}
+                              onSelectVariant={(next) =>
+                                onSelectVariant(group.groupId, next.id)
+                              }
+                              onResetOverview={
+                                hasOverview
+                                  ? () => onSelectVariant(group.groupId, null)
+                                  : undefined
+                              }
                               t={t}
                               compact
                             />
@@ -886,7 +1003,7 @@ export function CatalogSection({
                       </td>
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <StockStatusBadge
-                          status={activeVariant.stockStatus}
+                          status={displayStockStatus}
                           t={t}
                           variant="inline"
                           compact
@@ -900,7 +1017,7 @@ export function CatalogSection({
                           <button
                             type="button"
                             onClick={() => onOpenDetails(group, activeVariant.id)}
-                            aria-label={`${t.catalog.details} for ${group.name}`}
+                            aria-label={`${t.catalog.details} for ${displayProductTitle}`}
                             className="text-xs font-medium text-[#161917]/75 hover:text-[#1B4332] hover:underline underline-offset-4 cursor-pointer"
                           >
                             {t.catalog.details}
@@ -909,20 +1026,42 @@ export function CatalogSection({
                             type="button"
                             data-testid={isOutOfStock ? 'request-stock-btn' : 'add-to-quote-btn'}
                             data-added={isAdded ? 'true' : 'false'}
-                            onClick={() => triggerAddWithFeedback(activeItem, activeVariant)}
-                            aria-label={`${isAdded ? t.catalog.addedFeedback : t.catalog.requestPrice} for ${activeVariant.name}`}
+                            onClick={() =>
+                              triggerAddWithFeedback(
+                                activeItem,
+                                isOverviewMode ? undefined : activeVariant,
+                                feedbackKey,
+                              )
+                            }
+                            aria-label={`${
+                              isAdded
+                                ? t.catalog.addedFeedback
+                                : isOutOfStock
+                                  ? t.catalog.requestStock
+                                  : t.catalog.requestPrice
+                            } for ${displayProductTitle}`}
                             className={`cursor-hammer h-9 px-3.5 text-xs font-semibold rounded-md text-[#F7F4EC] transition-colors inline-flex items-center gap-1 cursor-pointer ${
                               isAdded
                                 ? 'bg-[#265843]'
-                                : 'bg-[#1B4332] hover:bg-[#C1292E]'
+                                : isOutOfStock
+                                  ? 'bg-[#C1292E] hover:bg-[#9E1E22]'
+                                  : 'bg-[#1B4332] hover:bg-[#C1292E]'
                             }`}
                           >
                             {isAdded ? (
                               <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                            ) : isOutOfStock ? (
+                              <BellPlus className="w-3.5 h-3.5" aria-hidden="true" />
                             ) : (
                               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                             )}
-                            <span>{isAdded ? t.catalog.addedFeedback : t.catalog.requestPrice}</span>
+                            <span>
+                              {isAdded
+                                ? t.catalog.addedFeedback
+                                : isOutOfStock
+                                  ? t.catalog.requestStock
+                                  : t.catalog.requestPrice}
+                            </span>
                           </button>
                         </div>
                       </td>

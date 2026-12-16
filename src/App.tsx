@@ -12,7 +12,6 @@ import { TRANSLATIONS, type Language } from './data/translations';
 import {
   MAX_ITEM_NOTE_LENGTH,
   generateInquiryRef,
-  getCategoryCounts,
   normalizeSearchQuery,
   parseSavedQuoteEntries,
   trackAnalyticsEvent,
@@ -20,7 +19,12 @@ import {
   type QuoteEntry,
   type StockAvailabilityFilter,
 } from './utils/catalogLogic';
-import { filterGroupedProducts, groupCatalogProducts } from './utils/productGrouping';
+import {
+  filterGroupedProducts,
+  filterVisibleCatalogGroups,
+  getGroupedCategoryCounts,
+  groupCatalogProducts,
+} from './utils/productGrouping';
 import {
   SAVED_QUOTES_STORAGE_KEY,
   addOrUpdateSavedQuote,
@@ -32,7 +36,11 @@ import {
   reconcileSavedQuoteItems,
   type SavedQuote,
 } from './utils/savedQuotes';
-import { fetchLiveCatalog, type CatalogSyncStatus } from './utils/sheetSync';
+import {
+  fetchLiveCatalog,
+  filterStorefrontItemsWithImages,
+  type CatalogSyncStatus,
+} from './utils/sheetSync';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { SearchFilterBar } from './components/SearchFilterBar';
@@ -86,6 +94,9 @@ export default function App() {
     group: GroupedCatalogProduct;
     initialVariantId?: string;
   } | null>(null);
+  const [selectedVariantByGroup, setSelectedVariantByGroup] = useState<
+    Record<string, string | null>
+  >({});
   const [quoteDrawerOpen, setQuoteDrawerOpen] = useState(false);
   const [inquirySheetOpen, setInquirySheetOpen] = useState(false);
   const [quoteEntries, setQuoteEntries] = useState<QuoteEntry[]>(() => loadSavedQuote());
@@ -95,10 +106,20 @@ export default function App() {
   const [customerPhone, setCustomerPhone] = useState('');
   const [projectRef, setProjectRef] = useState('');
   const [quoteNotes, setQuoteNotes] = useState('');
+  const [brokenImageUrls, setBrokenImageUrls] = useState<Set<string>>(() => new Set());
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const lastTrackedEmptySearchRef = useRef<string>('');
 
   const t = TRANSLATIONS[language];
+
+  const handleImageError = useCallback((failedUrl: string) => {
+    setBrokenImageUrls((prev) => {
+      if (prev.has(failedUrl)) return prev;
+      const next = new Set(prev);
+      next.add(failedUrl);
+      return next;
+    });
+  }, []);
 
   const catalogById = useMemo(
     () => Object.fromEntries(catalogItems.map((item) => [item.id, item])),
@@ -106,14 +127,36 @@ export default function App() {
   );
 
   const groupedCatalog = useMemo(
-    () => groupCatalogProducts(catalogItems),
-    [catalogItems],
+    () =>
+      filterVisibleCatalogGroups(
+        groupCatalogProducts(filterStorefrontItemsWithImages(catalogItems)),
+        brokenImageUrls,
+      ),
+    [catalogItems, brokenImageUrls],
   );
 
+  const visibleCatalogItems = useMemo(() => {
+    const visibleItemIds = new Set(
+      groupedCatalog.flatMap((group) => group.variants.map((v) => v.itemId)),
+    );
+    return catalogItems.filter((item) => visibleItemIds.has(item.id));
+  }, [catalogItems, groupedCatalog]);
+
   const categoriesWithCounts = useMemo(
-    () => getCategoryCounts(catalogItems),
-    [catalogItems],
+    () => getGroupedCategoryCounts(groupedCatalog).filter((cat) => cat.count > 0),
+    [groupedCatalog],
   );
+
+  useEffect(() => {
+    if (
+      syncStatus !== 'syncing' &&
+      selectedCategory !== 'All' &&
+      categoriesWithCounts.length > 0 &&
+      !categoriesWithCounts.some((cat) => cat.name === selectedCategory)
+    ) {
+      setSelectedCategory('All');
+    }
+  }, [syncStatus, selectedCategory, categoriesWithCounts]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -177,7 +220,7 @@ export default function App() {
     if (!activeModalState) return null;
     return (
       groupedCatalog.find((g) => g.groupId === activeModalState.group.groupId) ??
-      activeModalState.group
+      null
     );
   }, [activeModalState, groupedCatalog]);
 
@@ -187,6 +230,10 @@ export default function App() {
     },
     [],
   );
+
+  const handleSelectVariant = useCallback((groupId: string, variantId: string | null) => {
+    setSelectedVariantByGroup((prev) => ({ ...prev, [groupId]: variantId }));
+  }, []);
 
   const showToast = useCallback((text: string) => {
     const id = Date.now() + Math.floor(Math.random() * 1000);
@@ -201,6 +248,7 @@ export default function App() {
       setSyncStatus('syncing');
       const result = await fetchLiveCatalog({ forceRefresh: true });
       setCatalogItems(result.items);
+      setBrokenImageUrls(new Set());
       setSyncStatus(result.source);
       if (result.source === 'live' && result.syncedAt) {
         setLastSyncedAt(result.syncedAt);
@@ -226,6 +274,7 @@ export default function App() {
       onBackgroundUpdate: (fresh) => {
         if (!active) return;
         setCatalogItems(fresh.items);
+        setBrokenImageUrls(new Set());
         setSyncStatus(fresh.source);
         if (fresh.source === 'live' && fresh.syncedAt) {
           setLastSyncedAt(fresh.syncedAt);
@@ -234,6 +283,7 @@ export default function App() {
     }).then((result) => {
       if (!active) return;
       setCatalogItems(result.items);
+      setBrokenImageUrls(new Set());
       setSyncStatus(result.source);
       if (result.source === 'live' && result.syncedAt) {
         setLastSyncedAt(result.syncedAt);
@@ -329,8 +379,8 @@ export default function App() {
     const isOutOfStock = Boolean(
       variant?.isOutOfStock ?? (item.isOutOfStock || item.stockStatus === 'Out of Stock'),
     );
-    const resolvedMaterial = variant?.material ?? item.material;
-    const resolvedColour = variant?.colour ?? item.colour;
+    const resolvedMaterial = variant ? variant.material : item.material;
+    const resolvedColour = variant ? variant.colour : item.colour;
     const resolvedSlNo = variant?.slNo ?? item.itemCode;
 
     setQuoteEntries((prev) =>
@@ -586,7 +636,7 @@ export default function App() {
         <CatalogSection
           t={t}
           language={language}
-          allItems={catalogItems}
+          allItems={visibleCatalogItems}
           categories={categoriesWithCounts}
           filteredGroups={filteredGroups}
           selectedCategory={selectedCategory}
@@ -605,6 +655,9 @@ export default function App() {
           onRefreshCatalog={() => syncLiveCatalog(true)}
           onOpenDetails={handleOpenGroupDetails}
           onAddToQuote={handleAddToQuote}
+          selectedVariantByGroup={selectedVariantByGroup}
+          onSelectVariant={handleSelectVariant}
+          onImageError={handleImageError}
         />
 
         {/* 3. Warm Cream Organisations We Have Supplied (below Catalogue, above Trade) */}
@@ -637,9 +690,14 @@ export default function App() {
         group={activeModalGroup}
         allGroups={groupedCatalog}
         initialVariantId={activeModalState?.initialVariantId}
+        selectedVariantId={
+          activeModalGroup ? selectedVariantByGroup[activeModalGroup.groupId] : undefined
+        }
+        onSelectVariant={handleSelectVariant}
         onClose={() => setActiveModalState(null)}
         onSelectRelated={handleOpenGroupDetails}
         onAddToQuote={handleAddToQuote}
+        onImageError={handleImageError}
       />
 
       <QuoteDrawer

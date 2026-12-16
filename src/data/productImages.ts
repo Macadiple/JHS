@@ -36,14 +36,16 @@ function normalizeGoogleDriveImageUrl(parsed: URL): string | null {
   return `https://drive.google.com/thumbnail?id=${fileId}&sz=w800`;
 }
 
+const MISSING_IMAGE_PLACEHOLDER = /^(?:n\/?a|none|null|-+|—+)$/i;
+
 /**
  * Accepts safe root-relative local image paths starting with `/`
  * (such as `/products/araldite.webp` or `/images/item.png`), while rejecting
  * protocol-relative URLs (`//...`), path traversal (`..`), and control characters.
  */
-export function normalizeLocalProductImage(rawPath?: string): string | undefined {
+export function normalizeLocalProductImage(rawPath?: string | null): string | undefined {
   const trimmed = (rawPath ?? '').trim();
-  if (!trimmed || trimmed.length < 2) return undefined;
+  if (!trimmed || trimmed.length < 2 || MISSING_IMAGE_PLACEHOLDER.test(trimmed)) return undefined;
   if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return undefined;
   if (trimmed.includes('..') || trimmed.includes('\\') || /[\r\n\t]/.test(trimmed)) {
     return undefined;
@@ -54,12 +56,13 @@ export function normalizeLocalProductImage(rawPath?: string): string | undefined
 /**
  * Accepts root-relative paths starting with `/` (e.g. `/products/araldite.webp`)
  * and safe external `http://` / `https://` image URLs from Google Sheets
- * (including automatic conversion of Google Drive share links). Rejects unsafe schemes
- * (`javascript:`, `data:`, `ftp:`, `blob:`), protocol-relative URLs (`//...`), and traversal.
+ * (including automatic conversion of Google Drive share links). Rejects blank values,
+ * null/undefined, `"N/A"`, `"none"`, `"-"`, unsafe schemes (`javascript:`, `data:`,
+ * `ftp:`, `blob:`), protocol-relative URLs (`//...`), and traversal.
  */
-export function normalizeProductImageUrl(rawUrl?: string): string | undefined {
+export function normalizeProductImageUrl(rawUrl?: string | null): string | undefined {
   const trimmed = (rawUrl ?? '').trim();
-  if (!trimmed) return undefined;
+  if (!trimmed || MISSING_IMAGE_PLACEHOLDER.test(trimmed)) return undefined;
 
   const localPath = normalizeLocalProductImage(trimmed);
   if (localPath) return localPath;
@@ -78,10 +81,14 @@ export function normalizeProductImageUrl(rawUrl?: string): string | undefined {
   }
 }
 
+export function isValidProductImageUrl(rawUrl?: string | null): boolean {
+  return Boolean(normalizeProductImageUrl(rawUrl));
+}
+
 /**
  * Resolves a product's image URL (from `item.image` or `item.imageUrl`, supporting
  * root-relative `/` paths as well as `http://` and `https://` URLs from Google Sheets).
- * Returns undefined when no valid product photo is configured so the UI renders the placeholder.
+ * Returns undefined when no valid product photo is configured.
  */
 export function getProductImageUrl(
   item: Pick<CatalogItem, 'image' | 'imageUrl'>,

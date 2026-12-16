@@ -1,15 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CATALOG_ITEMS } from '../data/catalog';
+import { CATALOG_ITEMS, getSizeSpecPresets } from '../data/catalog';
 import {
   extractSheetColours,
+  extractSheetMaterialSpecs,
   parseBdtPrice,
   parseGoogleSheetCsv,
 } from './sheetSync';
 import {
   filterGroupedProducts,
+  filterVisibleCatalogGroups,
   getGroupColourOptions,
   getGroupMaterialOptions,
+  getGroupOverviewStockStatus,
+  getGroupedCategoryCounts,
   getPreferredVariant,
   groupCatalogProducts,
   selectVariantByColour,
@@ -18,6 +22,7 @@ import {
 import {
   buildWhatsAppQuoteMessage,
   formatQuoteRequestText,
+  getOrderedBrands,
   upsertQuoteEntry,
 } from './catalogLogic';
 
@@ -148,12 +153,12 @@ test('quote entries keep different variants separate and include Material, Colou
     dateLabel: '14 Dec 2026',
     catalogById: byId,
   });
-  assert.ok(wa.includes('1. Ladder — Aluminium, 2 pcs (note: Aluminium)'));
+  assert.ok(wa.includes('1. Ladder — Aluminium, 2 pcs'));
   assert.ok(
-    wa.includes('2. Ladder — Stainless Steel, 1 pc (note: Stainless Steel) [STOCK REQUEST - CURRENTLY OUT OF STOCK]'),
+    wa.includes('2. Ladder — Stainless Steel, 1 pc [STOCK REQUEST - CURRENTLY OUT OF STOCK]'),
   );
-  assert.ok(wa.includes('3. Spray Paint Colour, 3 cans (note: Red)'));
-  assert.ok(wa.includes('4. Spray Paint Colour, 2 cans (note: Black)'));
+  assert.ok(wa.includes('3. Spray Paint Colour — Red, 3 cans'));
+  assert.ok(wa.includes('4. Spray Paint Colour — Black, 2 cans'));
   assert.ok(!wa.includes('৳'));
   assert.ok(!wa.includes('Estimated Subtotal'));
 
@@ -162,6 +167,125 @@ test('quote entries keep different variants separate and include Material, Colou
     referenceNumber: 'JHS-2026-4455',
     catalogById: byId,
   });
-  assert.ok(email.includes('1. Ladder — Aluminium, 2 pcs (note: Aluminium)'));
+  assert.ok(email.includes('1. Ladder — Aluminium, 2 pcs'));
+  assert.ok(email.includes('3. Spray Paint Colour — Red, 3 cans'));
   assert.ok(!email.includes('৳'));
 });
+
+test('data-driven Parent Product grouping swaps per-row images, stock status, overview image, and hides empty Material / Spec pickers', () => {
+  assert.deepEqual(extractSheetMaterialSpecs(''), {});
+  assert.deepEqual(extractSheetMaterialSpecs('-'), {});
+  assert.deepEqual(extractSheetMaterialSpecs('N/A'), {});
+  assert.deepEqual(extractSheetMaterialSpecs('Stainless Steel 4" (3mm)'), {
+    material: 'Stainless Steel 4" (3mm)',
+  });
+  assert.deepEqual(extractSheetMaterialSpecs('32mm, 50mm, 63mm'), {
+    materialOptions: ['32mm', '50mm', '63mm'],
+  });
+
+  const csv = [
+    'SL No,Category,Product Name,Unit,Current Stock,Status,Parent Product,Material / Spec,Colour,Image URL',
+    '01,"Locks, Latches & Security Hardware",Albion Door Cylinder Lock,Piece,12,In Stock,Albion Door Cylinder Lock,,,/products/albion-cylindrical-lock.jpg',
+    '01A,"Locks, Latches & Security Hardware",Albion Door Cylinder Lock,Piece,10,In Stock,Albion Door Cylinder Lock,,Polished Chrome,/products/albion-lock-chrome.jpg',
+    '01B,"Locks, Latches & Security Hardware",Albion Door Cylinder Lock,Piece,3,Low Stock,Albion Door Cylinder Lock,,Polished Brass,/products/albion-lock-brass.jpg',
+    '01C,"Locks, Latches & Security Hardware",Albion Door Cylinder Lock,Piece,0,Out of Stock,Albion Door Cylinder Lock,,Antique Copper,/products/albion-lock-copper.jpg',
+    '08,"Hand Tools, Welding, Ladders & Plumbing/Misc",Bucket,Piece,15,In Stock,,,,',
+    '47A,"Locks, Latches & Security Hardware",Guli Dead Bolt Lock,Piece,8,In Stock,Guli Dead Bolt Lock,,Brass,/products/guli-deadbolt-lock-brass.webp',
+    '47B,"Locks, Latches & Security Hardware",Guli Dead Bolt Lock,Piece,0,Out of Stock,Guli Dead Bolt Lock,,Stainless Steel,/products/guli-deadbolt-lock-ss.webp',
+    '51,"Door, Window & Furniture Fittings",Hinges 4" Stainless Steel (3mm),Pair,20,In Stock,Door & Window Hinges,"Stainless Steel 4"" (3mm)",,/products/hinges-ss.jpg',
+    '54,"Door, Window & Furniture Fittings",Hinges (Brass),Pair,10,In Stock,Door & Window Hinges,Brass,,/products/hinges-brass.jpg',
+  ].join('\n');
+
+  const items = parseGoogleSheetCsv(csv, CATALOG_ITEMS);
+  const groups = groupCatalogProducts(items);
+  assert.equal(groups.length, 4);
+
+  // 1. Multi-row Albion with overview row: extracts overviewImage, no bogus blank variant, no Material / Spec
+  const albion = groups[0];
+  assert.equal(albion.name, 'Albion Door Cylinder Lock');
+  assert.equal(albion.overviewImage, '/products/albion-cylindrical-lock.jpg');
+  assert.equal(albion.variants.length, 3);
+  assert.equal(albion.hasMultipleColours, true);
+  assert.equal(albion.hasMultipleMaterials, false);
+  assert.deepEqual(getGroupColourOptions(albion), [
+    'Polished Chrome',
+    'Polished Brass',
+    'Antique Copper',
+  ]);
+  assert.equal(getGroupOverviewStockStatus(albion), 'In Stock');
+  assert.equal(selectVariantByColour(albion, 'Polished Brass').image, '/products/albion-lock-brass.jpg');
+  assert.equal(selectVariantByColour(albion, 'Antique Copper').isOutOfStock, true);
+  assert.deepEqual(getSizeSpecPresets(items[1], albion), []);
+
+  // 2. Bucket with blank Material / Spec: zero fallback presets (no Standard / Medium / Heavy Duty)
+  const bucketGroup = groups[1];
+  assert.equal(bucketGroup.name, 'Bucket');
+  assert.equal(bucketGroup.variants.length, 1);
+  assert.equal(bucketGroup.hasMultipleMaterials, false);
+  assert.deepEqual(getGroupMaterialOptions(bucketGroup), []);
+  assert.deepEqual(getSizeSpecPresets(items[4], bucketGroup), []);
+
+  // 3. Multi-row Guli without overview row: swaps image & stock, zero Material / Spec fallbacks
+  const guli = groups[2];
+  assert.equal(guli.name, 'Guli Dead Bolt Lock');
+  assert.equal(guli.overviewImage, undefined);
+  assert.equal(guli.variants.length, 2);
+  assert.equal(guli.hasMultipleMaterials, false);
+  assert.equal(selectVariantByColour(guli, 'Stainless Steel').image, '/products/guli-deadbolt-lock-ss.webp');
+  assert.equal(selectVariantByColour(guli, 'Stainless Steel').isOutOfStock, true);
+  assert.deepEqual(getSizeSpecPresets(items[5], guli), []);
+
+  // 4. Multi-row Hinges with populated Material / Spec: preserves exact sheet Material / Spec values
+  const hinges = groups[3];
+  assert.equal(hinges.name, 'Door & Window Hinges');
+  assert.equal(hinges.hasMultipleMaterials, true);
+  assert.deepEqual(getGroupMaterialOptions(hinges), ['Stainless Steel 4" (3mm)', 'Brass']);
+  assert.deepEqual(getSizeSpecPresets(items[7], hinges), ['Stainless Steel 4" (3mm)', 'Brass']);
+});
+
+test('filterVisibleCatalogGroups hides missing/broken-image cards and keeps category counts and brand pills synced', () => {
+  const csv = [
+    'SL No,Category,Product Name,Unit,Current Stock,Status,Parent Product,Material / Spec,Colour,Image URL',
+    '01A,"Locks, Latches & Security Hardware",Albion Door Cylinder Lock,Piece,10,In Stock,Albion Door Cylinder Lock,,Polished Chrome,/products/albion-lock-chrome.jpg',
+    '01B,"Locks, Latches & Security Hardware",Albion Door Cylinder Lock,Piece,5,In Stock,Albion Door Cylinder Lock,,Polished Brass,/products/broken-brass.jpg',
+    '34,"Adhesives, Sealants, Waterproofing & Finishes",Fevicol-SH Glue,Tin,15,In Stock,,,,/products/broken-fevicol.jpg',
+    '08,"Hand Tools, Welding, Ladders & Plumbing/Misc",Bucket,Piece,10,In Stock,,,,',
+  ].join('\n');
+
+  const items = parseGoogleSheetCsv(csv, CATALOG_ITEMS);
+  const allGroups = groupCatalogProducts(items);
+  assert.equal(allGroups.length, 3);
+
+  // Before any runtime image errors, Bucket (blank Image URL) is hidden, Albion & Fevicol are visible
+  const initialVisible = filterVisibleCatalogGroups(allGroups);
+  assert.equal(initialVisible.length, 2);
+  const initialCats = getGroupedCategoryCounts(initialVisible).filter((c) => c.count > 0);
+  assert.deepEqual(
+    initialCats.map((c) => ({ name: c.name, count: c.count })),
+    [
+      { name: 'Locks, Latches & Security Hardware', count: 1 },
+      { name: 'Adhesives, Sealants, Waterproofing & Finishes', count: 1 },
+    ],
+  );
+
+  // After 404 errors on broken-brass.jpg and broken-fevicol.jpg:
+  // - Fevicol card disappears completely (and its category count drops to 0 / hidden)
+  // - Albion stays visible because Polished Chrome still has a working image, and Polished Brass falls back to it
+  const broken = new Set(['/products/broken-brass.jpg', '/products/broken-fevicol.jpg']);
+  const afterErrors = filterVisibleCatalogGroups(allGroups, broken);
+  assert.equal(afterErrors.length, 1);
+  assert.equal(afterErrors[0].name, 'Albion Door Cylinder Lock');
+  assert.equal(afterErrors[0].variants[1].image, '/products/albion-lock-chrome.jpg');
+
+  const updatedCats = getGroupedCategoryCounts(afterErrors).filter((c) => c.count > 0);
+  assert.deepEqual(
+    updatedCats.map((c) => ({ name: c.name, count: c.count })),
+    [{ name: 'Locks, Latches & Security Hardware', count: 1 }],
+  );
+
+  const visibleIds = new Set(afterErrors.flatMap((g) => g.variants.map((v) => v.itemId)));
+  const visibleBrands = getOrderedBrands(items.filter((i) => visibleIds.has(i.id)));
+  assert.deepEqual(visibleBrands, ['All Brands', 'Albion']);
+});
+
+

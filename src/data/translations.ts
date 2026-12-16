@@ -64,6 +64,7 @@ export interface Translations {
     tableView: string;
     allCategoriesOption: string;
     emptyTitle: string;
+    comingSoonTitle: string;
     emptySubtext: string;
     emptyWhatsAppCta: string;
     noMatchBefore: string;
@@ -103,6 +104,7 @@ export interface Translations {
     popularFilterChip: string;
     materialLabel: string;
     colourLabel: string;
+    resetVariant: string;
     rateOnQuote: string;
     optionsSuffix: string;
     perPrefix: string;
@@ -359,6 +361,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       tableView: 'Table View',
       allCategoriesOption: 'All Categories',
       emptyTitle: 'No exact match. Send us a quote request with the item name and we will find it',
+      comingSoonTitle: 'More items coming soon',
       emptySubtext:
         'Our Karwan Bazar shop stocks additional sizes and fittings beyond the online list. Message us on WhatsApp with the item name or reset your filters.',
       emptyWhatsAppCta: 'Send Item Name on WhatsApp',
@@ -402,6 +405,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       popularFilterChip: 'Popular',
       materialLabel: 'Material / Spec:',
       colourLabel: 'Colour:',
+      resetVariant: 'Reset / All',
       rateOnQuote: 'Confirm via Quote / WhatsApp',
       optionsSuffix: 'options',
       perPrefix: 'per',
@@ -685,6 +689,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       tableView: 'টেবিল ভিউ',
       allCategoriesOption: 'সব ক্যাটাগরি',
       emptyTitle: 'সরাসরি মিল পাওয়া যায়নি। পণ্যের নাম লিখে আমাদের কোটেশন অনুরোধ পাঠান—আমরা খুঁজে দেব',
+      comingSoonTitle: 'শীঘ্রই আরও পণ্য যুক্ত হচ্ছে',
       emptySubtext:
         'অনলাইন তালিকার বাইরেও আমাদের কারওয়ান বাজারের দোকানে আরও অনেক সাইজ ও ফিটিংস স্টকে থাকে। পণ্যের নাম লিখে হোয়াটসঅ্যাপ করুন অথবা ফিল্টার রিসেট করুন।',
       emptyWhatsAppCta: 'হোয়াটসঅ্যাপে পণ্যের নাম পাঠান',
@@ -728,6 +733,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       popularFilterChip: 'জনপ্রিয়',
       materialLabel: 'উপাদান / স্পেক:',
       colourLabel: 'রং:',
+      resetVariant: 'সব দেখুন',
       rateOnQuote: 'কোটেশন বা হোয়াটসঅ্যাপে দর জানুন',
       optionsSuffix: 'টি অপশন',
       perPrefix: 'প্রতি',

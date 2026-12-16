@@ -10,7 +10,11 @@ import {
   type UnitOption,
 } from '../data/catalog';
 import type { Language, Translations } from '../data/translations';
-import { getRelatedGroupedProducts } from '../utils/productGrouping';
+import {
+  getGroupOverviewStockStatus,
+  getRelatedGroupedProducts,
+  getVariantDisplayDetail,
+} from '../utils/productGrouping';
 import { ProductBadgePill } from './ProductBadgePill';
 import { ProductImage } from './ProductImage';
 import { StockStatusBadge } from './StockStatusBadge';
@@ -22,6 +26,8 @@ interface ProductModalProps {
   group: GroupedCatalogProduct | null;
   allGroups: GroupedCatalogProduct[];
   initialVariantId?: string;
+  selectedVariantId?: string | null;
+  onSelectVariant: (groupId: string, variantId: string | null) => void;
   onClose: () => void;
   onSelectRelated: (group: GroupedCatalogProduct, initialVariantId?: string) => void;
   onAddToQuote: (
@@ -31,6 +37,7 @@ interface ProductModalProps {
     sizeSpec?: string,
     variant?: ProductVariant,
   ) => void;
+  onImageError?: (failedUrl: string) => void;
 }
 
 export function ProductModal({
@@ -39,11 +46,13 @@ export function ProductModal({
   group,
   allGroups,
   initialVariantId,
+  selectedVariantId,
+  onSelectVariant,
   onClose,
   onSelectRelated,
   onAddToQuote,
+  onImageError,
 }: ProductModalProps) {
-  const [selectedVariantId, setSelectedVariantId] = useState<string>('');
   const [qty, setQty] = useState(1);
   const [unit, setUnit] = useState<UnitOption>('Piece');
   const [selectedPreset, setSelectedPreset] = useState<string>('');
@@ -57,39 +66,63 @@ export function ProductModal({
     };
   }, []);
 
+  const hasOverview = Boolean(group?.overviewImage && group.variants.length > 1);
+  const isOverviewMode =
+    hasOverview && (selectedVariantId === null || selectedVariantId === undefined);
+
   const activeVariant = useMemo(() => {
     if (!group) return null;
+    if (typeof selectedVariantId === 'string') {
+      const matched = group.variants.find((v) => v.id === selectedVariantId);
+      if (matched) return matched;
+    }
     return (
-      group.variants.find((v) => v.id === selectedVariantId) ??
       group.variants.find((v) => v.id === initialVariantId) ??
       group.variants[0]
     );
   }, [group, selectedVariantId, initialVariantId]);
 
+  const displayStockStatus = useMemo(() => {
+    if (!group || !activeVariant) return 'Call to Confirm' as const;
+    return isOverviewMode ? getGroupOverviewStockStatus(group) : activeVariant.stockStatus;
+  }, [group, activeVariant, isOverviewMode]);
+
+  const isOutOfStock =
+    displayStockStatus === 'Out of Stock' ||
+    (!isOverviewMode && Boolean(activeVariant?.isOutOfStock));
+
   const activeCatalogItem = useMemo<CatalogItem | null>(() => {
     if (!group || !activeVariant) return null;
+    const resolvedImage = isOverviewMode
+      ? group.overviewImage
+      : (activeVariant.image ?? group.overviewImage ?? group.image);
     return {
       id: activeVariant.itemId,
       itemCode: activeVariant.slNo,
-      name: activeVariant.name,
-      brand: activeVariant.brand,
+      name: isOverviewMode ? group.name : activeVariant.name,
+      brand: isOverviewMode ? group.brand : activeVariant.brand,
       category: group.category,
       defaultUnit: activeVariant.defaultUnit,
-      stockStatus: activeVariant.stockStatus,
-      isOutOfStock: activeVariant.isOutOfStock,
+      stockStatus: displayStockStatus,
+      isOutOfStock,
       note: activeVariant.note ?? group.note,
-      image: activeVariant.image ?? group.image,
-      imageUrl: activeVariant.imageUrl ?? group.imageUrl,
-      material: activeVariant.material,
-      colour: activeVariant.colour,
-      currentStock: activeVariant.currentStock,
+      image: resolvedImage,
+      imageUrl: resolvedImage ?? activeVariant.imageUrl ?? group.imageUrl,
+      material: isOverviewMode ? undefined : activeVariant.material,
+      sizeSpecOptions: activeVariant.sizeSpecOptions,
+      colour: isOverviewMode ? undefined : activeVariant.colour,
+      currentStock: isOverviewMode ? null : activeVariant.currentStock,
     };
-  }, [group, activeVariant]);
+  }, [group, activeVariant, isOverviewMode, displayStockStatus, isOutOfStock]);
 
-  const presets = useMemo(
-    () => (activeCatalogItem ? getSizeSpecPresets(activeCatalogItem) : []),
-    [activeCatalogItem],
-  );
+  const presets = useMemo(() => {
+    if (!activeCatalogItem || !group) return [];
+    // Multi-material groups already render their sheet Material / Spec buttons in VariantSelector above.
+    if (group.hasMultipleMaterials) {
+      return activeCatalogItem.sizeSpecOptions ?? [];
+    }
+    return getSizeSpecPresets(activeCatalogItem, group);
+  }, [activeCatalogItem, group]);
 
   const relatedSuggestions = useMemo(() => {
     if (!group) return [];
@@ -99,13 +132,16 @@ export function ProductModal({
   useEffect(() => {
     if (group) {
       const startVariant =
-        group.variants.find((v) => v.id === initialVariantId) ?? group.variants[0];
-      setSelectedVariantId(startVariant.id);
+        (typeof selectedVariantId === 'string'
+          ? group.variants.find((v) => v.id === selectedVariantId)
+          : undefined) ??
+        group.variants.find((v) => v.id === initialVariantId) ??
+        group.variants[0];
       setQty(1);
       setUnit(startVariant.defaultUnit);
       setSelectedPreset('');
     }
-  }, [group, initialVariantId]);
+  }, [group, initialVariantId, selectedVariantId]);
 
   useEffect(() => {
     if (!group) return;
@@ -155,25 +191,27 @@ export function ProductModal({
     }, 1500);
   };
 
-  const isOutOfStock = Boolean(
-    activeVariant.isOutOfStock || activeVariant.stockStatus === 'Out of Stock',
-  );
   const resolvedSpec = selectedPreset;
 
   const handleVariantChange = (nextVariant: ProductVariant) => {
-    setSelectedVariantId(nextVariant.id);
+    onSelectVariant(group.groupId, nextVariant.id);
     setUnit(nextVariant.defaultUnit);
     if (selectedPreset) {
-      const nextPresets = getSizeSpecPresets({
-        ...activeCatalogItem,
-        id: nextVariant.itemId,
-        itemCode: nextVariant.slNo,
-        name: nextVariant.name,
-        brand: nextVariant.brand,
-        defaultUnit: nextVariant.defaultUnit,
-        material: nextVariant.material,
-        colour: nextVariant.colour,
-      });
+      const nextPresets = group.hasMultipleMaterials
+        ? (activeCatalogItem.sizeSpecOptions ?? [])
+        : getSizeSpecPresets(
+            {
+              ...activeCatalogItem,
+              id: nextVariant.itemId,
+              itemCode: nextVariant.slNo,
+              name: nextVariant.name,
+              brand: nextVariant.brand,
+              defaultUnit: nextVariant.defaultUnit,
+              material: nextVariant.material,
+              colour: nextVariant.colour,
+            },
+            group,
+          );
       if (!nextPresets.includes(selectedPreset)) {
         setSelectedPreset('');
       }
@@ -187,10 +225,20 @@ export function ProductModal({
       Math.max(1, qty),
       unit,
       resolvedSpec || undefined,
-      activeVariant,
+      isOverviewMode ? undefined : activeVariant,
     );
     onClose();
   };
+
+  const selectedVariantDetail =
+    !isOverviewMode && group.variants.length > 1
+      ? getVariantDisplayDetail(group, activeVariant)
+      : undefined;
+  const modalDisplayTitle =
+    selectedVariantDetail &&
+    !group.name.toLowerCase().includes(selectedVariantDetail.toLowerCase())
+      ? `${group.name} — ${selectedVariantDetail}`
+      : group.name;
 
   return (
     <div
@@ -217,7 +265,7 @@ export function ProductModal({
                 id="product-modal-title"
                 className="font-slab font-bold text-xl sm:text-2xl text-white leading-snug"
               >
-                {group.name}
+                {modalDisplayTitle}
               </h3>
               <ProductBadgePill
                 badge={activeVariant.badge ?? group.badge}
@@ -225,18 +273,15 @@ export function ProductModal({
                 onDarkHeader
               />
             </div>
-            {group.variants.length > 1 && (
-              <p className="text-xs text-[#F7F4EC]/80 mt-0.5">
-                {[activeVariant.material, activeVariant.colour].filter(Boolean).join(' · ') ||
-                  activeVariant.label}
-              </p>
+            {group.variants.length > 1 && selectedVariantDetail && (
+              <p className="text-xs text-[#F7F4EC]/80 mt-0.5">{selectedVariantDetail}</p>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close product specification modal"
-            className="p-2 min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-md text-[#F7F4EC]/80 hover:text-white hover:bg-[#122D21] transition-colors shrink-0"
+            className="p-2 min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-md text-[#F7F4EC]/80 hover:text-white hover:bg-[#122D21] transition-colors shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -244,15 +289,23 @@ export function ProductModal({
 
         {/* Body */}
         <div className="p-5 sm:p-6 space-y-5 overflow-y-auto">
-          <ProductImage item={activeCatalogItem} variant="modal" />
+          <ProductImage
+            item={{ ...activeCatalogItem, name: modalDisplayTitle }}
+            variant="modal"
+            onImageError={onImageError}
+          />
 
-          {/* Interactive Material / Colour Variant Selector */}
+          {/* Data-Driven Material / Colour Variant Selector (synced with Catalogue Card) */}
           {group.variants.length > 1 && (
-            <div className="bg-white border border-[#DDD7C8] rounded-lg px-4 py-3">
+            <div className="bg-white border border-[#DDD7C8] rounded-lg px-4 py-3.5">
               <VariantSelector
                 group={group}
                 activeVariant={activeVariant}
+                isOverviewMode={isOverviewMode}
                 onSelectVariant={handleVariantChange}
+                onResetOverview={
+                  hasOverview ? () => onSelectVariant(group.groupId, null) : undefined
+                }
                 t={t}
                 borderless
               />
@@ -273,7 +326,7 @@ export function ProductModal({
               <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#161917]/55">
                 {t.modal.brandType}
               </dt>
-              <dd className="font-medium text-[#1B4332] mt-1">{activeVariant.brand}</dd>
+              <dd className="font-medium text-[#1B4332] mt-1">{activeCatalogItem.brand}</dd>
             </div>
 
             <div className="bg-white border border-[#DDD7C8] rounded-lg p-3.5">
@@ -288,7 +341,7 @@ export function ProductModal({
                 {t.modal.pricingAvailability}
               </dt>
               <dd className="mt-1.5 flex flex-wrap items-center gap-2">
-                <StockStatusBadge status={activeVariant.stockStatus} t={t} variant="pill" compact />
+                <StockStatusBadge status={displayStockStatus} t={t} variant="pill" compact />
                 <span className="text-xs font-medium text-[#161917]/75">
                   {t.modal.pricingValue}
                 </span>
@@ -358,7 +411,11 @@ export function ProductModal({
             )}
 
             {/* Quantity & Unit */}
-            <div className="grid grid-cols-2 gap-3 pt-1 border-t border-[#DDD7C8]/75">
+            <div
+              className={`grid grid-cols-2 gap-3 ${
+                presets.length > 0 ? 'pt-1 border-t border-[#DDD7C8]/75' : ''
+              }`}
+            >
               <div>
                 <label
                   htmlFor="modal-qty-input"

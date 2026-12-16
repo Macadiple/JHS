@@ -8,7 +8,13 @@ import {
   type StockStatus,
   type UnitOption,
 } from '../data/catalog';
-import { normalizeProductImageUrl } from '../data/productImages';
+import {
+  isValidProductImageUrl,
+  normalizeProductImageUrl,
+  normalizeSlKey,
+} from '../data/productImages';
+
+export { isValidProductImageUrl };
 
 export type CatalogSyncStatus = 'syncing' | 'live' | 'offline';
 
@@ -367,7 +373,13 @@ function titleCaseColour(token: string): string {
   return token
     .trim()
     .split(/\s+/)
-    .map((word) => (word ? word[0].toUpperCase() + word.slice(1).toLowerCase() : ''))
+    .map((word) => {
+      if (!word) return '';
+      if (word.length <= 4 && word === word.toUpperCase() && /^[A-Z0-9]+$/.test(word)) {
+        return word;
+      }
+      return word[0].toUpperCase() + word.slice(1).toLowerCase();
+    })
     .join(' ');
 }
 
@@ -419,6 +431,70 @@ export function extractSheetColours(
   return {};
 }
 
+const EMPTY_SPEC_PLACEHOLDER = /^(?:-+|—+|n\/?a|none|null)$/i;
+
+/**
+ * Extracts explicit non-empty Material / Spec values from the sheet.
+ * Supports single values (e.g. `Stainless Steel 4" (3mm)`) or comma/pipe-separated
+ * lists (e.g. `32mm, 50mm, 63mm`). Returns `{}` when blank or placeholder-only.
+ */
+export function extractSheetMaterialSpecs(rawMaterial?: string): {
+  material?: string;
+  materialOptions?: string[];
+} {
+  const trimmed = (rawMaterial ?? '').trim();
+  if (!trimmed || EMPTY_SPEC_PLACEHOLDER.test(trimmed)) {
+    return {};
+  }
+
+  const parts = trimmed
+    .split(/\s*[,|]\s*/)
+    .map((p) => p.trim())
+    .filter((p) => Boolean(p) && !EMPTY_SPEC_PLACEHOLDER.test(p));
+
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const part of parts) {
+    const key = part.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      unique.push(part);
+    }
+  }
+
+  if (unique.length === 1) {
+    return { material: unique[0] };
+  }
+  if (unique.length > 1) {
+    return { materialOptions: unique };
+  }
+  return {};
+}
+
+export function extractSheetSizeSpecs(rawSizeSpec?: string): string[] | undefined {
+  const trimmed = (rawSizeSpec ?? '').trim();
+  if (!trimmed || EMPTY_SPEC_PLACEHOLDER.test(trimmed)) {
+    return undefined;
+  }
+
+  const parts = trimmed
+    .split(/\s*[,|]\s*/)
+    .map((p) => p.trim())
+    .filter((p) => Boolean(p) && !EMPTY_SPEC_PLACEHOLDER.test(p));
+
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const part of parts) {
+    const key = part.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      unique.push(part);
+    }
+  }
+
+  return unique.length > 0 ? unique : undefined;
+}
+
 function normalizeHeader(header: string): string {
   return header.trim().toLowerCase().replace(/\s+/g, ' ');
 }
@@ -440,6 +516,7 @@ interface HeaderColumnMap {
   currentStockIdx: number;
   reorderLevelIdx: number;
   imageUrlIdx: number;
+  overviewImageIdx: number;
   parentProductIdx: number;
   materialIdx: number;
   colourIdx: number;
@@ -521,6 +598,19 @@ function detectHeaderColumns(rows: string[][]): HeaderColumnMap | null {
           h === 'picture' ||
           h === 'img url',
       );
+      const overviewImageIdx = normalized.findIndex(
+        (h) =>
+          h === 'overview image' ||
+          h === 'overview image url' ||
+          h === 'overview_image' ||
+          h === 'group image' ||
+          h === 'group image url' ||
+          h === 'group_image' ||
+          h === 'default image' ||
+          h === 'default image url' ||
+          h === 'parent image' ||
+          h === 'parent image url',
+      );
       const parentProductIdx = normalized.findIndex(
         (h) =>
           h === 'parent product' ||
@@ -536,7 +626,12 @@ function detectHeaderColumns(rows: string[][]): HeaderColumnMap | null {
           h === 'material spec' ||
           h === 'material' ||
           h === 'material / type' ||
-          h === 'material/type',
+          h === 'material/type' ||
+          h === 'material / variety' ||
+          h === 'material/variety' ||
+          h === 'variety' ||
+          h === 'variant' ||
+          h === 'type / spec',
       );
       const colourIdx = normalized.findIndex(
         (h) =>
@@ -544,6 +639,9 @@ function detectHeaderColumns(rows: string[][]): HeaderColumnMap | null {
           h === 'color' ||
           h === 'colours' ||
           h === 'colors' ||
+          h === 'colour / finish' ||
+          h === 'color / finish' ||
+          h === 'finish' ||
           h === 'shade',
       );
       const priceIdx = normalized.findIndex(
@@ -592,6 +690,7 @@ function detectHeaderColumns(rows: string[][]): HeaderColumnMap | null {
         currentStockIdx,
         reorderLevelIdx,
         imageUrlIdx,
+        overviewImageIdx,
         parentProductIdx,
         materialIdx,
         colourIdx,
@@ -688,14 +787,19 @@ export function parseGoogleSheetCsv(
     const note = cleanCustomerNote(rawNote) ?? matchedSeed?.note;
 
     const rawImageUrl = cols.imageUrlIdx >= 0 ? row[cols.imageUrlIdx] : undefined;
-    const image = normalizeProductImageUrl(rawImageUrl) ?? matchedSeed?.image;
+    const image = normalizeProductImageUrl(rawImageUrl);
+
+    const rawOverviewImage =
+      cols.overviewImageIdx >= 0 ? row[cols.overviewImageIdx] : undefined;
+    const overviewImage = normalizeProductImageUrl(rawOverviewImage);
 
     const parentProduct =
       cols.parentProductIdx >= 0 ? (row[cols.parentProductIdx] ?? '').trim() || undefined : undefined;
-    const material =
-      cols.materialIdx >= 0 ? (row[cols.materialIdx] ?? '').trim() || undefined : undefined;
+    const rawMaterial = cols.materialIdx >= 0 ? row[cols.materialIdx] : undefined;
+    const { material, materialOptions } = extractSheetMaterialSpecs(rawMaterial);
     const rawColour = cols.colourIdx >= 0 ? row[cols.colourIdx] : undefined;
     const rawSizeSpec = cols.sizeSpecIdx >= 0 ? row[cols.sizeSpecIdx] : undefined;
+    const sizeSpecOptions = extractSheetSizeSpecs(rawSizeSpec);
     const isColourCapable =
       itemCode === '70' ||
       itemCode === '71' ||
@@ -739,17 +843,102 @@ export function parseGoogleSheetCsv(
       ...(ledgerPage ? { ledgerPage } : {}),
       ...(note ? { note } : {}),
       ...(image ? { image, imageUrl: image } : {}),
+      ...(overviewImage ? { overviewImage } : {}),
       ...(mergedKeywords.length > 0 ? { keywords: mergedKeywords } : {}),
       ...(related.length > 0 ? { related } : {}),
       ...(badge ? { badge } : {}),
       ...(parentProduct ? { parentProduct } : {}),
       ...(material ? { material } : {}),
+      ...(materialOptions ? { materialOptions } : {}),
+      ...(sizeSpecOptions ? { sizeSpecOptions } : {}),
       ...(colour ? { colour } : {}),
       ...(colourOptions ? { colourOptions } : {}),
     });
   }
 
   return parsedItems;
+}
+
+function getAutoGroupImageKey(item: CatalogItem): string | null {
+  const sl = normalizeSlKey(item.itemCode);
+  const lower = item.name.trim().toLowerCase();
+  if (sl === '57' || sl === '58' || /^ladder\s*[-–—]\s*(alumini?um|stainless\s*steel)$/i.test(lower)) {
+    return 'auto::ladder';
+  }
+  if (sl === '78' || sl === '79' || sl === '80' || /^tower\s*bolt\s*\((stainless\s*steel|brass|salam)\)$/i.test(lower)) {
+    return 'auto::tower-bolt';
+  }
+  if (
+    sl === '51' ||
+    sl === '52' ||
+    sl === '53' ||
+    sl === '54' ||
+    /^hinges\s*(?:4"\s*stainless\s*steel\s*\((?:3|4)mm\)|5"\s*stainless\s*steel|\(brass\))$/i.test(lower)
+  ) {
+    return 'auto::door-window-hinges';
+  }
+  return null;
+}
+
+function resolveItemValidImage(item: CatalogItem): string | undefined {
+  return (
+    normalizeProductImageUrl(item.image) ??
+    normalizeProductImageUrl(item.imageUrl) ??
+    normalizeProductImageUrl(item.overviewImage)
+  );
+}
+
+/**
+ * Filters parsed catalogue items for the public storefront so only items with a
+ * valid `Image URL` (`/` or `http://` / `https://`) are shown:
+ * - Single-row products without a valid `Image URL` are excluded.
+ * - Grouped `Parent Product` items (and auto-grouped variants) stay visible if
+ *   at least one row in the group has a valid `Image URL`, using that image as
+ *   fallback for sibling rows whose own `Image URL` is blank.
+ * - If none of the rows in a group have a valid `Image URL`, the entire group
+ *   is hidden until at least one photo is added in the Google Sheet.
+ */
+export function filterStorefrontItemsWithImages(items: CatalogItem[]): CatalogItem[] {
+  const groupFallbackImage = new Map<string, string>();
+
+  for (const item of items) {
+    const validImage = resolveItemValidImage(item);
+    if (!validImage) continue;
+
+    const explicitParent = item.parentProduct?.trim();
+    const groupKey = explicitParent
+      ? `parent::${explicitParent.toLowerCase()}`
+      : getAutoGroupImageKey(item);
+    if (groupKey && !groupFallbackImage.has(groupKey)) {
+      groupFallbackImage.set(groupKey, validImage);
+    }
+  }
+
+  const visible: CatalogItem[] = [];
+  for (const item of items) {
+    const ownValidImage = resolveItemValidImage(item);
+    const explicitParent = item.parentProduct?.trim();
+    const groupKey = explicitParent
+      ? `parent::${explicitParent.toLowerCase()}`
+      : getAutoGroupImageKey(item);
+    const groupImage = groupKey ? groupFallbackImage.get(groupKey) : undefined;
+
+    if (!ownValidImage && !groupImage) {
+      continue;
+    }
+
+    const resolvedImage = ownValidImage ?? groupImage!;
+    visible.push({
+      ...item,
+      image: resolvedImage,
+      imageUrl: resolvedImage,
+      ...(item.overviewImage && isValidProductImageUrl(item.overviewImage)
+        ? { overviewImage: normalizeProductImageUrl(item.overviewImage) }
+        : {}),
+    });
+  }
+
+  return visible;
 }
 
 export const SHEET_CACHE_TTL_MS = 5 * 60 * 1000;

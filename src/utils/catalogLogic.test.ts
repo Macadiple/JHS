@@ -211,8 +211,16 @@ test('getOrderedBrands dynamically orders All Brands, Guli, Yale, Albion first f
 });
 
 test('size/spec presets, bulk parser, project bundles, and Bengali digit formatter work accurately', () => {
+  const bucket = CATALOG_ITEMS.find((i) => i.name === 'Bucket')!;
   const padlock = CATALOG_ITEMS.find((i) => i.name === 'Padlock - Tri-Circle (Original)')!;
-  assert.deepEqual(getSizeSpecPresets(padlock), ['32mm', '50mm', '63mm']);
+  const albionLock = CATALOG_ITEMS.find((i) => i.name === 'Albion Door Cylinder Lock')!;
+  assert.deepEqual(getSizeSpecPresets(bucket), []);
+  assert.deepEqual(getSizeSpecPresets(padlock), []);
+  assert.deepEqual(getSizeSpecPresets(albionLock), []);
+  assert.deepEqual(
+    getSizeSpecPresets({ ...padlock, materialOptions: ['32mm', '50mm', '63mm'] }),
+    ['32mm', '50mm', '63mm'],
+  );
 
   const rows = parseBulkMaterialList(`${SAMPLE_BULK_LIST}\nhaturi x3\nUnicorn Flux Capacitor x2`);
   assert.equal(rows.length, 7);

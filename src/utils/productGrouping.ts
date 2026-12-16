@@ -1,4 +1,5 @@
 import {
+  CATEGORIES,
   PROJECT_BUNDLES,
   type BrandFilter,
   type CatalogItem,
@@ -6,11 +7,13 @@ import {
   type GroupedCatalogProduct,
   type ProductBadge,
   type ProductVariant,
+  type StockStatus,
 } from '../data/catalog';
-import { normalizeSlKey } from '../data/productImages';
+import { normalizeProductImageUrl, normalizeSlKey } from '../data/productImages';
 import {
   matchesBrandFilter,
   matchesForgivingSearch,
+  type CategoryWithCount,
   type StockAvailabilityFilter,
 } from './catalogLogic';
 
@@ -166,8 +169,16 @@ interface PendingGroup {
   category: CategoryName;
   defaultUnit: CatalogItem['defaultUnit'];
   note?: string;
+  overviewImage?: string;
+  extraKeywords: string[];
+  extraRelated: string[];
+  extraBadges: ProductBadge[];
   isAutoGroup: boolean;
-  entries: Array<{ variant: ProductVariant; sortOrder: number }>;
+  entries: Array<{
+    variant: ProductVariant;
+    sortOrder: number;
+    isPotentialOverviewRow?: boolean;
+  }>;
 }
 
 /**
@@ -186,7 +197,11 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
     groupName: string,
     groupBrand: string,
     item: CatalogItem,
-    variants: Array<{ variant: ProductVariant; sortOrder: number }>,
+    variants: Array<{
+      variant: ProductVariant;
+      sortOrder: number;
+      isPotentialOverviewRow?: boolean;
+    }>,
     isAutoGroup: boolean,
   ) => {
     let group = groupsByKey.get(groupKey);
@@ -199,13 +214,22 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
         category: item.category,
         defaultUnit: item.defaultUnit,
         note: item.note,
+        overviewImage: item.overviewImage,
+        extraKeywords: [],
+        extraRelated: [],
+        extraBadges: [],
         isAutoGroup,
         entries: [],
       };
       groupsByKey.set(groupKey, group);
       orderedKeys.push(groupKey);
-    } else if (!group.note && item.note) {
-      group.note = item.note;
+    } else {
+      if (!group.note && item.note) {
+        group.note = item.note;
+      }
+      if (!group.overviewImage && item.overviewImage) {
+        group.overviewImage = item.overviewImage;
+      }
     }
 
     group.entries.push(...variants);
@@ -216,47 +240,73 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
     if (explicitParent) {
       const groupKey = `parent::${explicitParent.toLowerCase()}`;
       const groupId = `group-${slugifyToken(explicitParent) || item.id}`;
+      const materialsToExpand =
+        item.materialOptions && item.materialOptions.length > 1
+          ? item.materialOptions
+          : [item.material];
       const coloursToExpand =
         item.colourOptions && item.colourOptions.length > 1 ? item.colourOptions : [item.colour];
+      const isPotentialOverviewRow =
+        !item.material?.trim() &&
+        !(item.materialOptions && item.materialOptions.length > 0) &&
+        !item.colour?.trim() &&
+        !(item.colourOptions && item.colourOptions.length > 0) &&
+        normalizeLookupName(item.name) === normalizeLookupName(explicitParent);
 
-      const builtVariants = coloursToExpand.map((colourOpt, cIdx) => {
-        const material = item.material?.trim() || undefined;
-        const colour = colourOpt?.trim() || undefined;
-        const label =
-          material && colour
-            ? `${material} · ${colour}`
-            : material || colour || deriveFallbackVariantLabel(item, explicitParent);
+      const builtVariants: Array<{
+        variant: ProductVariant;
+        sortOrder: number;
+        isPotentialOverviewRow?: boolean;
+      }> = [];
 
-        const variantId =
-          coloursToExpand.length > 1 && colour
-            ? `${item.id}::colour-${slugifyToken(colour)}`
-            : item.id;
+      let comboIdx = 0;
+      for (const matOpt of materialsToExpand) {
+        for (const colourOpt of coloursToExpand) {
+          const material = matOpt?.trim() || undefined;
+          const colour = colourOpt?.trim() || undefined;
+          const label =
+            material && colour
+              ? `${material} · ${colour}`
+              : material || colour || deriveFallbackVariantLabel(item, explicitParent);
 
-        return {
-          sortOrder: index * 100 + cIdx,
-          variant: {
-            id: variantId,
-            itemId: item.id,
-            slNo: item.itemCode,
-            name: item.name,
-            brand: item.brand,
-            material,
-            colour,
-            label,
-            defaultUnit: item.defaultUnit,
-            price: item.price ?? null,
-            currentStock: item.currentStock ?? null,
-            stockStatus: item.stockStatus,
-            isOutOfStock: Boolean(item.isOutOfStock || item.stockStatus === 'Out of Stock'),
-            image: item.image ?? item.imageUrl,
-            imageUrl: item.image ?? item.imageUrl,
-            keywords: item.keywords,
-            related: item.related,
-            badge: item.badge,
-            note: item.note,
-          },
-        };
-      });
+          const idParts = [item.id];
+          if (materialsToExpand.length > 1 && material) {
+            idParts.push(`mat-${slugifyToken(material)}`);
+          }
+          if (coloursToExpand.length > 1 && colour) {
+            idParts.push(`colour-${slugifyToken(colour)}`);
+          }
+          const variantId = idParts.join('::');
+
+          builtVariants.push({
+            sortOrder: index * 100 + comboIdx,
+            isPotentialOverviewRow,
+            variant: {
+              id: variantId,
+              itemId: item.id,
+              slNo: item.itemCode,
+              name: item.name,
+              brand: item.brand,
+              material,
+              ...(item.sizeSpecOptions ? { sizeSpecOptions: item.sizeSpecOptions } : {}),
+              colour,
+              label,
+              defaultUnit: item.defaultUnit,
+              price: item.price ?? null,
+              currentStock: item.currentStock ?? null,
+              stockStatus: item.stockStatus,
+              isOutOfStock: Boolean(item.isOutOfStock || item.stockStatus === 'Out of Stock'),
+              image: item.image ?? item.imageUrl,
+              imageUrl: item.image ?? item.imageUrl,
+              keywords: item.keywords,
+              related: item.related,
+              badge: item.badge,
+              note: item.note,
+            },
+          });
+          comboIdx += 1;
+        }
+      }
 
       pushToGroup(groupKey, groupId, explicitParent, item.brand, item, builtVariants, false);
       return;
@@ -273,6 +323,7 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
         name: item.name,
         brand: item.brand,
         material,
+        ...(item.sizeSpecOptions ? { sizeSpecOptions: item.sizeSpecOptions } : {}),
         colour,
         label: colour ? `${material} · ${colour}` : material,
         defaultUnit: item.defaultUnit,
@@ -299,32 +350,57 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
       return;
     }
 
-    // Standalone item (with optional sheet-defined colourOptions expansion)
-    if (item.colourOptions && item.colourOptions.length > 1) {
-      const builtVariants = item.colourOptions.map((colourOpt, cIdx) => ({
-        sortOrder: cIdx,
-        variant: {
-          id: `${item.id}::colour-${slugifyToken(colourOpt)}`,
-          itemId: item.id,
-          slNo: item.itemCode,
-          name: item.name,
-          brand: item.brand,
-          material: item.material?.trim() || undefined,
-          colour: colourOpt,
-          label: colourOpt,
-          defaultUnit: item.defaultUnit,
-          price: item.price ?? null,
-          currentStock: item.currentStock ?? null,
-          stockStatus: item.stockStatus,
-          isOutOfStock: Boolean(item.isOutOfStock || item.stockStatus === 'Out of Stock'),
-          image: item.image ?? item.imageUrl,
-          imageUrl: item.image ?? item.imageUrl,
-          keywords: item.keywords,
-          related: item.related,
-          badge: item.badge,
-          note: item.note,
-        },
-      }));
+    // Standalone item (with optional sheet-defined materialOptions and/or colourOptions expansion)
+    const hasMultiMaterials = Boolean(item.materialOptions && item.materialOptions.length > 1);
+    const hasMultiColours = Boolean(item.colourOptions && item.colourOptions.length > 1);
+    if (hasMultiMaterials || hasMultiColours) {
+      const materialsToExpand = hasMultiMaterials ? item.materialOptions! : [item.material];
+      const coloursToExpand = hasMultiColours ? item.colourOptions! : [item.colour];
+      const builtVariants: Array<{ variant: ProductVariant; sortOrder: number }> = [];
+      let comboIdx = 0;
+
+      for (const matOpt of materialsToExpand) {
+        for (const colourOpt of coloursToExpand) {
+          const material = matOpt?.trim() || undefined;
+          const colour = colourOpt?.trim() || undefined;
+          const label =
+            material && colour ? `${material} · ${colour}` : material || colour || item.name;
+          const idParts = [item.id];
+          if (hasMultiMaterials && material) {
+            idParts.push(`mat-${slugifyToken(material)}`);
+          }
+          if (hasMultiColours && colour) {
+            idParts.push(`colour-${slugifyToken(colour)}`);
+          }
+          builtVariants.push({
+            sortOrder: comboIdx,
+            variant: {
+              id: idParts.join('::'),
+              itemId: item.id,
+              slNo: item.itemCode,
+              name: item.name,
+              brand: item.brand,
+              material,
+              ...(item.sizeSpecOptions ? { sizeSpecOptions: item.sizeSpecOptions } : {}),
+              colour,
+              label,
+              defaultUnit: item.defaultUnit,
+              price: item.price ?? null,
+              currentStock: item.currentStock ?? null,
+              stockStatus: item.stockStatus,
+              isOutOfStock: Boolean(item.isOutOfStock || item.stockStatus === 'Out of Stock'),
+              image: item.image ?? item.imageUrl,
+              imageUrl: item.image ?? item.imageUrl,
+              keywords: item.keywords,
+              related: item.related,
+              badge: item.badge,
+              note: item.note,
+            },
+          });
+          comboIdx += 1;
+        }
+      }
+
       pushToGroup(`single::${item.id}`, item.id, item.name, item.brand, item, builtVariants, false);
       return;
     }
@@ -336,6 +412,7 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
       name: item.name,
       brand: item.brand,
       material: item.material?.trim() || undefined,
+      ...(item.sizeSpecOptions ? { sizeSpecOptions: item.sizeSpecOptions } : {}),
       colour: item.colour?.trim() || undefined,
       label: item.material?.trim() || item.colour?.trim() || item.name,
       defaultUnit: item.defaultUnit,
@@ -368,21 +445,50 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
       ? [...g.entries].sort((a, b) => a.sortOrder - b.sortOrder)
       : g.entries;
 
-    const rawVariants = sortedEntries.map((e) => e.variant);
-    const parentImage = rawVariants.find((v) => Boolean(v.image ?? v.imageUrl));
-    const parentImageUrl = parentImage?.image ?? parentImage?.imageUrl;
+    // If a Parent Product group includes a bare overview row (no material/colour, same name as parent)
+    // alongside real variant rows, extract its image & metadata as the group's overviewImage.
+    const hasExplicitVariantEntries = sortedEntries.some(
+      (e) => !e.isPotentialOverviewRow && Boolean(e.variant.material || e.variant.colour),
+    );
+    const overviewRows = hasExplicitVariantEntries
+      ? sortedEntries.filter((e) => e.isPotentialOverviewRow)
+      : [];
+    const activeEntries =
+      overviewRows.length > 0
+        ? sortedEntries.filter((e) => !e.isPotentialOverviewRow)
+        : sortedEntries;
+
+    let resolvedOverviewImage = g.overviewImage;
+    for (const ov of overviewRows) {
+      if (!resolvedOverviewImage && (ov.variant.image ?? ov.variant.imageUrl)) {
+        resolvedOverviewImage = ov.variant.image ?? ov.variant.imageUrl;
+      }
+      if (ov.variant.keywords) g.extraKeywords.push(...ov.variant.keywords);
+      if (ov.variant.related) g.extraRelated.push(...ov.variant.related);
+      if (ov.variant.badge) g.extraBadges.push(ov.variant.badge);
+    }
+
+    const rawVariants = activeEntries.map((e) => e.variant);
+    const firstVariantWithImage = rawVariants.find((v) => Boolean(v.image ?? v.imageUrl));
+    const parentImageUrl =
+      resolvedOverviewImage ?? firstVariantWithImage?.image ?? firstVariantWithImage?.imageUrl;
+
     const combinedKeywords = Array.from(
-      new Set(rawVariants.flatMap((v) => v.keywords ?? [])),
+      new Set([...g.extraKeywords, ...rawVariants.flatMap((v) => v.keywords ?? [])]),
     );
     const combinedRelated = Array.from(
-      new Set(rawVariants.flatMap((v) => v.related ?? [])),
+      new Set([...g.extraRelated, ...rawVariants.flatMap((v) => v.related ?? [])]),
     );
-    const hasPopularBadge = rawVariants.some((v) => v.badge === 'popular');
+    const allBadges = [
+      ...g.extraBadges,
+      ...rawVariants.map((v) => v.badge).filter((b): b is ProductBadge => Boolean(b)),
+    ];
+    const hasPopularBadge = allBadges.includes('popular');
     const resolvedBadge: ProductBadge | undefined = hasPopularBadge
       ? 'popular'
-      : rawVariants.find((v) => v.badge)?.badge;
+      : allBadges[0];
 
-    // Ensure every variant falls back to parentImageUrl if it has no separate local photo
+    // Ensure every variant falls back to parentImageUrl if it has no separate row image
     const variants: ProductVariant[] = rawVariants.map((v) => ({
       ...v,
       image: v.image ?? parentImageUrl,
@@ -405,6 +511,9 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
     const resolvedName =
       g.isAutoGroup && variants.length === 1 ? variants[0].name : g.name;
 
+    // Only expose overviewImage when the group has multiple selectable variants
+    const finalOverviewImage = variants.length > 1 ? resolvedOverviewImage : undefined;
+
     return {
       groupId: g.groupId,
       name: resolvedName,
@@ -413,6 +522,7 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
       defaultUnit: variants[0]?.defaultUnit ?? g.defaultUnit,
       ...(g.note ? { note: g.note } : {}),
       ...(parentImageUrl ? { image: parentImageUrl, imageUrl: parentImageUrl } : {}),
+      ...(finalOverviewImage ? { overviewImage: finalOverviewImage } : {}),
       ...(combinedKeywords.length > 0 ? { keywords: combinedKeywords } : {}),
       ...(combinedRelated.length > 0 ? { related: combinedRelated } : {}),
       ...(resolvedBadge ? { badge: resolvedBadge } : {}),
@@ -529,7 +639,10 @@ export function filterGroupedProducts(
     if (!options.searchQuery.trim()) return true;
 
     const variantText = group.variants
-      .map((v) => `${v.name} ${v.brand} ${v.slNo} ${v.material ?? ''} ${v.colour ?? ''} ${v.note ?? ''}`)
+      .map(
+        (v) =>
+          `${v.name} ${v.brand} ${v.slNo} ${v.material ?? ''} ${v.colour ?? ''} ${v.label} ${v.note ?? ''}`,
+      )
       .join(' ');
     const productText = `${group.name} ${group.brand} ${group.note ?? ''} ${variantText}`;
 
@@ -686,3 +799,106 @@ export function getPreferredVariant(
 
   return pool[0] ?? group.variants[0];
 }
+
+export function getGroupOverviewStockStatus(group: GroupedCatalogProduct): StockStatus {
+  if (group.variants.length === 0) return 'Call to Confirm';
+  if (group.variants.every((v) => v.isOutOfStock || v.stockStatus === 'Out of Stock')) {
+    return 'Out of Stock';
+  }
+  if (group.variants.some((v) => v.stockStatus === 'In Stock')) {
+    return 'In Stock';
+  }
+  if (group.variants.some((v) => v.stockStatus === 'Low Stock')) {
+    return 'Low Stock';
+  }
+  return group.variants[0].stockStatus;
+}
+
+export function getVariantDisplayDetail(
+  group: GroupedCatalogProduct,
+  variant: ProductVariant,
+): string | undefined {
+  const parts = [variant.material?.trim(), variant.colour?.trim()].filter(
+    (p): p is string => Boolean(p),
+  );
+  if (parts.length > 0) {
+    return parts.join(' / ');
+  }
+  if (
+    group.variants.length > 1 &&
+    variant.label.trim() &&
+    variant.label.trim().toLowerCase() !== group.name.trim().toLowerCase()
+  ) {
+    return variant.label.trim();
+  }
+  return undefined;
+}
+
+/**
+ * Filters grouped catalogue products for the storefront:
+ * - Excludes any product group where neither `overviewImage` nor any variant
+ *   has a valid, non-broken image URL.
+ * - When a variant's own image is missing or failed to load (404), falls back
+ *   to another valid non-broken image within the same `Parent Product` group.
+ */
+export function filterVisibleCatalogGroups(
+  groups: GroupedCatalogProduct[],
+  brokenImageUrls?: ReadonlySet<string>,
+): GroupedCatalogProduct[] {
+  const resolveUsable = (rawUrl?: string | null): string | undefined => {
+    const normalized = normalizeProductImageUrl(rawUrl);
+    if (!normalized) return undefined;
+    if (brokenImageUrls?.has(normalized)) return undefined;
+    return normalized;
+  };
+
+  const visibleGroups: GroupedCatalogProduct[] = [];
+
+  for (const group of groups) {
+    const usableOverview = resolveUsable(group.overviewImage);
+    const usableVariantImages = group.variants
+      .map((v) => resolveUsable(v.image ?? v.imageUrl))
+      .filter((u): u is string => Boolean(u));
+    const usableGroupImage = resolveUsable(group.image ?? group.imageUrl);
+
+    const fallbackImage = usableOverview ?? usableVariantImages[0] ?? usableGroupImage;
+    if (!fallbackImage) {
+      continue;
+    }
+
+    const updatedVariants: ProductVariant[] = group.variants.map((v) => {
+      const ownUsable = resolveUsable(v.image ?? v.imageUrl);
+      const resolved = ownUsable ?? fallbackImage;
+      return {
+        ...v,
+        image: resolved,
+        imageUrl: resolved,
+      };
+    });
+
+    visibleGroups.push({
+      ...group,
+      image: fallbackImage,
+      imageUrl: fallbackImage,
+      overviewImage: updatedVariants.length > 1 ? usableOverview : undefined,
+      variants: updatedVariants,
+    });
+  }
+
+  return visibleGroups;
+}
+
+/**
+ * Computes category item counts strictly from the currently visible grouped
+ * products so filter counts match the exact number of rendered cards.
+ */
+export function getGroupedCategoryCounts(
+  groups: GroupedCatalogProduct[],
+): CategoryWithCount[] {
+  return CATEGORIES.map((def) => ({
+    ...def,
+    count: groups.filter((g) => g.category === def.name).length,
+  }));
+}
+
+
