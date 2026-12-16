@@ -1,9 +1,11 @@
-import type {
-  BrandFilter,
-  CatalogItem,
-  CategoryName,
-  GroupedCatalogProduct,
-  ProductVariant,
+import {
+  PROJECT_BUNDLES,
+  type BrandFilter,
+  type CatalogItem,
+  type CategoryName,
+  type GroupedCatalogProduct,
+  type ProductBadge,
+  type ProductVariant,
 } from '../data/catalog';
 import { normalizeSlKey } from '../data/productImages';
 import {
@@ -249,6 +251,8 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
             image: item.image ?? item.imageUrl,
             imageUrl: item.image ?? item.imageUrl,
             keywords: item.keywords,
+            related: item.related,
+            badge: item.badge,
             note: item.note,
           },
         };
@@ -279,6 +283,8 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
         image: item.image ?? item.imageUrl,
         imageUrl: item.image ?? item.imageUrl,
         keywords: item.keywords,
+        related: item.related,
+        badge: item.badge,
         note: item.note,
       };
       pushToGroup(
@@ -314,6 +320,8 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
           image: item.image ?? item.imageUrl,
           imageUrl: item.image ?? item.imageUrl,
           keywords: item.keywords,
+          related: item.related,
+          badge: item.badge,
           note: item.note,
         },
       }));
@@ -338,6 +346,8 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
       image: item.image ?? item.imageUrl,
       imageUrl: item.image ?? item.imageUrl,
       keywords: item.keywords,
+      related: item.related,
+      badge: item.badge,
       note: item.note,
     };
 
@@ -364,6 +374,13 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
     const combinedKeywords = Array.from(
       new Set(rawVariants.flatMap((v) => v.keywords ?? [])),
     );
+    const combinedRelated = Array.from(
+      new Set(rawVariants.flatMap((v) => v.related ?? [])),
+    );
+    const hasPopularBadge = rawVariants.some((v) => v.badge === 'popular');
+    const resolvedBadge: ProductBadge | undefined = hasPopularBadge
+      ? 'popular'
+      : rawVariants.find((v) => v.badge)?.badge;
 
     // Ensure every variant falls back to parentImageUrl if it has no separate local photo
     const variants: ProductVariant[] = rawVariants.map((v) => ({
@@ -397,6 +414,9 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
       ...(g.note ? { note: g.note } : {}),
       ...(parentImageUrl ? { image: parentImageUrl, imageUrl: parentImageUrl } : {}),
       ...(combinedKeywords.length > 0 ? { keywords: combinedKeywords } : {}),
+      ...(combinedRelated.length > 0 ? { related: combinedRelated } : {}),
+      ...(resolvedBadge ? { badge: resolvedBadge } : {}),
+      ...(hasPopularBadge ? { hasPopularBadge: true } : {}),
       variants,
       hasMultipleMaterials: distinctMaterials.size > 1,
       hasMultipleColours: distinctColours.size > 1,
@@ -463,13 +483,19 @@ export function filterGroupedProducts(
     searchQuery: string;
     brand?: BrandFilter;
     availability?: StockAvailabilityFilter;
+    popularOnly?: boolean;
   },
 ): GroupedCatalogProduct[] {
   const brand = options.brand ?? 'All Brands';
   const availability = options.availability ?? 'all';
+  const popularOnly = Boolean(options.popularOnly);
 
   return groups.filter((group) => {
     if (options.category !== 'All' && group.category !== options.category) {
+      return false;
+    }
+
+    if (popularOnly && !group.hasPopularBadge && group.badge !== 'popular') {
       return false;
     }
 
@@ -513,6 +539,115 @@ export function filterGroupedProducts(
       keywords: group.keywords,
     });
   });
+}
+
+function normalizeLookupName(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function normalizeSlRef(raw: string): string {
+  const stripped = raw.trim().replace(/^sl\s*#?\s*/i, '');
+  return normalizeSlKey(stripped);
+}
+
+/**
+ * Resolves up to `maxCount` (default 3) "Often bought with" related products for a group:
+ * 1. Explicit `related` column from Google Sheet (accepts product IDs, SL numbers, or exact names).
+ * 2. Fallback to sibling items from `PROJECT_BUNDLES` when `related` is empty.
+ * Excludes self/unknowns, deduplicates groups, and sorts in-stock items before out-of-stock ones.
+ */
+export function getRelatedGroupedProducts(
+  targetGroup: GroupedCatalogProduct,
+  allGroups: GroupedCatalogProduct[],
+  activeVariant?: ProductVariant,
+  maxCount = 3,
+): Array<{ group: GroupedCatalogProduct; variant: ProductVariant }> {
+  const byId = new Map<string, { group: GroupedCatalogProduct; variant: ProductVariant }>();
+  const bySl = new Map<string, { group: GroupedCatalogProduct; variant: ProductVariant }>();
+  const byName = new Map<string, { group: GroupedCatalogProduct; variant: ProductVariant }>();
+
+  for (const group of allGroups) {
+    const defaultVariant =
+      group.variants.find((v) => !v.isOutOfStock) ?? group.variants[0];
+    if (!defaultVariant) continue;
+
+    const groupNameKey = normalizeLookupName(group.name);
+    if (groupNameKey && !byName.has(groupNameKey)) {
+      byName.set(groupNameKey, { group, variant: defaultVariant });
+    }
+    byId.set(group.groupId.toLowerCase(), { group, variant: defaultVariant });
+
+    for (const v of group.variants) {
+      byId.set(v.itemId.toLowerCase(), { group, variant: v });
+      const slKey = normalizeSlRef(v.slNo);
+      if (slKey && !bySl.has(slKey)) {
+        bySl.set(slKey, { group, variant: v });
+      }
+      const varNameKey = normalizeLookupName(v.name);
+      if (varNameKey && !byName.has(varNameKey)) {
+        byName.set(varNameKey, { group, variant: v });
+      }
+    }
+  }
+
+  const explicitRefs =
+    activeVariant?.related && activeVariant.related.length > 0
+      ? activeVariant.related
+      : (targetGroup.related ?? []);
+
+  const candidates: Array<{ group: GroupedCatalogProduct; variant: ProductVariant }> = [];
+  const seenGroupIds = new Set<string>([targetGroup.groupId]);
+
+  const tryAddRef = (rawRef: string) => {
+    const trimmed = rawRef.trim();
+    if (!trimmed) return;
+    const lower = trimmed.toLowerCase();
+    const slKey = normalizeSlRef(trimmed);
+    const nameKey = normalizeLookupName(trimmed);
+
+    const found =
+      byId.get(lower) ??
+      (slKey ? bySl.get(slKey) : undefined) ??
+      byName.get(nameKey);
+
+    if (!found || seenGroupIds.has(found.group.groupId)) return;
+    seenGroupIds.add(found.group.groupId);
+    candidates.push(found);
+  };
+
+  if (explicitRefs.length > 0) {
+    for (const ref of explicitRefs) {
+      tryAddRef(ref);
+    }
+  } else {
+    // Fallback to sibling items from PROJECT_BUNDLES if this product is in one
+    const targetIds = new Set(targetGroup.variants.map((v) => v.itemId.toLowerCase()));
+    const targetSls = new Set(
+      targetGroup.variants.map((v) => normalizeSlRef(v.slNo)).filter(Boolean),
+    );
+
+    for (const bundle of PROJECT_BUNDLES) {
+      const inBundle =
+        bundle.itemIds.some((id) => targetIds.has(id.toLowerCase())) ||
+        bundle.itemCodes.some((code) => targetSls.has(normalizeSlRef(code)));
+      if (!inBundle) continue;
+
+      for (const code of bundle.itemCodes) {
+        tryAddRef(code);
+      }
+      for (const id of bundle.itemIds) {
+        tryAddRef(id);
+      }
+    }
+  }
+
+  // Sort in-stock items before out-of-stock / unavailable items (stable order otherwise)
+  const isAvailable = (entry: { group: GroupedCatalogProduct; variant: ProductVariant }) =>
+    !entry.variant.isOutOfStock && entry.variant.stockStatus !== 'Out of Stock';
+
+  return candidates
+    .sort((a, b) => Number(isAvailable(b)) - Number(isAvailable(a)))
+    .slice(0, maxCount);
 }
 
 /**

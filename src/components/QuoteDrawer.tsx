@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  BookmarkPlus,
+  Camera,
   ChevronDown,
   ChevronUp,
   Copy,
@@ -23,6 +25,7 @@ import type { Language, Translations } from '../data/translations';
 import {
   MAX_ITEM_NOTE_LENGTH,
   buildMailtoQuoteHref,
+  buildSendPhotoWhatsAppUrl,
   buildWhatsAppQuoteMessage,
   buildWhatsAppUrl,
   formatQuoteVariantLabel,
@@ -30,6 +33,11 @@ import {
   trackAnalyticsEvent,
   type QuoteEntry,
 } from '../utils/catalogLogic';
+import {
+  formatDefaultSavedQuoteLabel,
+  type SavedQuote,
+} from '../utils/savedQuotes';
+import { SavedQuotesPanel } from './SavedQuotesPanel';
 
 interface QuoteDrawerProps {
   t: Translations;
@@ -56,6 +64,14 @@ interface QuoteDrawerProps {
   onClearAll: () => void;
   onCopyText: (text: string, successMessage: string) => void;
   onOpenInquirySheet: () => void;
+  savedQuotes: SavedQuote[];
+  onSaveCurrentQuote: (label: string) => void;
+  onAutoSaveSentQuote: () => void;
+  onReorderSavedQuote: (quote: SavedQuote, mode: 'replace' | 'merge') => void;
+  onRenameSavedQuote: (id: string, nextLabel: string) => void;
+  onDeleteSavedQuote: (id: string) => void;
+  onClearAllSavedQuotes: () => void;
+  searchQuery?: string;
   onNotify: (message: string) => void;
 }
 
@@ -84,17 +100,28 @@ export function QuoteDrawer({
   onClearAll,
   onCopyText,
   onOpenInquirySheet,
+  savedQuotes,
+  onSaveCurrentQuote,
+  onAutoSaveSentQuote,
+  onReorderSavedQuote,
+  onRenameSavedQuote,
+  onDeleteSavedQuote,
+  onClearAllSavedQuotes,
+  searchQuery = '',
   onNotify,
 }: QuoteDrawerProps) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [qtyDrafts, setQtyDrafts] = useState<Record<number, string>>({});
+  const [saveFormOpen, setSaveFormOpen] = useState(false);
+  const [saveLabelDraft, setSaveLabelDraft] = useState('');
   const clearTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!isOpen) {
       setConfirmClear(false);
       setQtyDrafts({});
+      setSaveFormOpen(false);
       if (clearTimerRef.current) {
         window.clearTimeout(clearTimerRef.current);
         clearTimerRef.current = null;
@@ -162,7 +189,25 @@ export function QuoteDrawer({
       onNotify(t.drawer.emptyActionToast);
       return;
     }
+    onAutoSaveSentQuote();
     onOpenInquirySheet();
+  };
+
+  const handleOpenSaveForm = () => {
+    if (entries.length === 0) {
+      onNotify(t.drawer.emptyActionToast);
+      return;
+    }
+    setSaveLabelDraft(formatDefaultSavedQuoteLabel(referenceNumber, language));
+    setSaveFormOpen(true);
+  };
+
+  const handleConfirmSaveQuote = (e: React.FormEvent) => {
+    e.preventDefault();
+    const label =
+      saveLabelDraft.trim() || formatDefaultSavedQuoteLabel(referenceNumber, language);
+    onSaveCurrentQuote(label);
+    setSaveFormOpen(false);
   };
 
   const handleClearClick = () => {
@@ -262,7 +307,7 @@ export function QuoteDrawer({
             </div>
           ) : (
             <>
-              <div className="flex items-center justify-between text-xs pb-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs pb-1">
                 <span className="font-medium text-[#161917]/70 tabular-nums">
                   {formattedCount}{' '}
                   {entries.length === 1
@@ -270,30 +315,95 @@ export function QuoteDrawer({
                     : t.drawer.lineItemPlural}{' '}
                   {t.drawer.selectedWord}
                 </span>
-                <button
-                  type="button"
-                  data-testid="quote-clear-all-btn"
-                  data-confirming={confirmClear ? 'true' : 'false'}
-                  onClick={handleClearClick}
-                  className={`font-semibold transition-colors cursor-pointer rounded px-2 py-1 ${
-                    confirmClear
-                      ? 'bg-[#C1292E] text-white'
-                      : 'text-[#C1292E] hover:underline'
-                  }`}
-                >
-                  {confirmClear ? t.drawer.clearAllConfirm : t.drawer.clearAll}
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="quote-save-btn"
+                    onClick={handleOpenSaveForm}
+                    className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1 font-semibold text-[#1B4332] hover:underline px-2 py-1 rounded cursor-pointer"
+                  >
+                    <BookmarkPlus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{t.drawer.saveThisQuote}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="quote-clear-all-btn"
+                    data-confirming={confirmClear ? 'true' : 'false'}
+                    onClick={handleClearClick}
+                    className={`min-h-[44px] sm:min-h-[36px] font-semibold transition-colors cursor-pointer rounded px-2 py-1 ${
+                      confirmClear
+                        ? 'bg-[#C1292E] text-white'
+                        : 'text-[#C1292E] hover:underline'
+                    }`}
+                  >
+                    {confirmClear ? t.drawer.clearAllConfirm : t.drawer.clearAll}
+                  </button>
+                </div>
               </div>
 
+              {saveFormOpen && (
+                <form
+                  onSubmit={handleConfirmSaveQuote}
+                  data-testid="save-quote-form"
+                  className="bg-white border border-[#1B4332]/35 rounded-lg p-3 space-y-2"
+                >
+                  <label
+                    htmlFor="save-quote-label-input"
+                    className="block text-[11px] font-semibold text-[#1B4332]"
+                  >
+                    {t.drawer.saveThisQuote}
+                  </label>
+                  <input
+                    id="save-quote-label-input"
+                    type="text"
+                    maxLength={120}
+                    value={saveLabelDraft}
+                    onChange={(e) => setSaveLabelDraft(e.target.value)}
+                    placeholder={t.drawer.saveLabelPlaceholder}
+                    className="w-full min-h-[44px] bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-3 text-xs text-[#161917] focus:outline-none focus:border-[#1B4332]"
+                  />
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="submit"
+                      data-testid="confirm-save-quote-btn"
+                      className="min-h-[44px] px-3.5 rounded-md bg-[#1B4332] hover:bg-[#122D21] text-white text-xs font-semibold cursor-pointer"
+                    >
+                      {t.drawer.saveBtn}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSaveFormOpen(false)}
+                      className="min-h-[44px] px-3 rounded-md bg-[#EFECE2] hover:bg-[#DDD7C8] text-[#161917] text-xs font-medium cursor-pointer"
+                    >
+                      {t.drawer.cancelBtn}
+                    </button>
+                  </div>
+                </form>
+              )}
+
               {entries.map((entry, idx) => {
-                const item = catalogById[entry.itemId] ?? CATALOG_BY_ID[entry.itemId];
-                if (!item) return null;
-                const presets = getSizeSpecPresets(item);
+                const liveItem = entry.unlisted ? undefined : catalogById[entry.itemId];
+                const fallbackItem = liveItem ?? (entry.savedName ? undefined : CATALOG_BY_ID[entry.itemId]);
+                const isUnlisted = Boolean(entry.unlisted || (!liveItem && entry.savedName));
+                const displayName = liveItem?.name ?? entry.savedName ?? fallbackItem?.name;
+                if (!displayName) return null;
+                const displayBrand = liveItem?.brand ?? entry.savedBrand ?? fallbackItem?.brand ?? '';
+                const presets = liveItem
+                  ? getSizeSpecPresets(liveItem)
+                  : fallbackItem
+                    ? getSizeSpecPresets(fallbackItem)
+                    : [];
                 const currentSpec = entry.sizeSpec ?? '';
                 const selectValue = presets.includes(currentSpec) ? currentSpec : '';
-                const isRestock = Boolean(
-                  entry.restockInquiry || item.isOutOfStock || item.stockStatus === 'Out of Stock',
-                );
+                const isRestock =
+                  !isUnlisted &&
+                  Boolean(
+                    entry.restockInquiry ||
+                      liveItem?.isOutOfStock ||
+                      liveItem?.stockStatus === 'Out of Stock' ||
+                      fallbackItem?.isOutOfStock ||
+                      fallbackItem?.stockStatus === 'Out of Stock',
+                  );
                 const variantLabel = formatQuoteVariantLabel(entry);
                 const displayedQty = qtyDrafts[idx] ?? String(entry.qty);
 
@@ -301,18 +411,25 @@ export function QuoteDrawer({
                   <div
                     key={`${entry.itemId}-${entry.material ?? ''}-${entry.colour ?? ''}-${entry.sizeSpec ?? ''}-${idx}`}
                     data-testid="quote-drawer-item"
-                    data-sl-no={entry.slNo || item.itemCode}
+                    data-unlisted={isUnlisted ? 'true' : 'false'}
+                    data-sl-no={entry.slNo || liveItem?.itemCode || fallbackItem?.itemCode || ''}
                     className={`bg-white border rounded-lg p-3.5 space-y-2.5 ${
-                      isRestock ? 'border-[#C1292E]/40' : 'border-[#DDD7C8]'
+                      isUnlisted
+                        ? 'border-[#7A5410]/45'
+                        : isRestock
+                          ? 'border-[#C1292E]/40'
+                          : 'border-[#DDD7C8]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="text-[11px] font-medium text-[#1B4332]">
-                          {item.brand}
-                        </div>
+                        {displayBrand && (
+                          <div className="text-[11px] font-medium text-[#1B4332]">
+                            {displayBrand}
+                          </div>
+                        )}
                         <div className="font-semibold text-sm text-[#161917] mt-0.5 leading-snug">
-                          {item.name}
+                          {displayName}
                         </div>
                         {variantLabel && (
                           <div
@@ -332,6 +449,14 @@ export function QuoteDrawer({
                             )}
                           </div>
                         )}
+                        {isUnlisted && (
+                          <span
+                            data-testid="drawer-unlisted-note"
+                            className="inline-flex items-center mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#7A5410]/12 text-[#7A5410] border border-[#7A5410]/30"
+                          >
+                            {t.drawer.unlistedItemTag}
+                          </span>
+                        )}
                         {isRestock && (
                           <span
                             data-testid="drawer-restock-note"
@@ -348,9 +473,9 @@ export function QuoteDrawer({
                           setQtyDrafts({});
                           onRemoveItem(idx);
                         }}
-                        aria-label={`${t.drawer.removeItem} ${item.name}`}
+                        aria-label={`${t.drawer.removeItem} ${displayName}`}
                         title={t.drawer.removeItem}
-                        className="p-2 text-[#C1292E]/80 hover:text-[#C1292E] hover:bg-[#C1292E]/8 rounded-md transition-colors shrink-0 cursor-pointer"
+                        className="p-2 min-w-[40px] min-h-[40px] inline-flex items-center justify-center text-[#C1292E]/80 hover:text-[#C1292E] hover:bg-[#C1292E]/8 rounded-md transition-colors shrink-0 cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -367,7 +492,7 @@ export function QuoteDrawer({
                         </label>
                         <select
                           id={`drawer-spec-select-${idx}`}
-                          aria-label={`${t.drawer.sizeLabel} — ${item.name}`}
+                          aria-label={`${t.drawer.sizeLabel} — ${displayName}`}
                           value={selectValue}
                           onChange={(e) => onUpdateSizeSpec(idx, e.target.value)}
                           className="h-9 max-w-[205px] bg-[#F7F4EC]/80 border border-[#DDD7C8] rounded-md px-2 text-xs font-medium text-[#161917] focus:outline-none focus:border-[#1B4332]"
@@ -403,7 +528,7 @@ export function QuoteDrawer({
                             });
                             onUpdateQty(idx, -1);
                           }}
-                          aria-label={`${t.drawer.decreaseQtyAria} — ${item.name}`}
+                          aria-label={`${t.drawer.decreaseQtyAria} — ${displayName}`}
                           className="w-9 h-9 inline-flex items-center justify-center hover:text-[#1B4332] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
                         >
                           <Minus className="w-3.5 h-3.5" />
@@ -413,7 +538,7 @@ export function QuoteDrawer({
                           inputMode="numeric"
                           pattern="[0-9]*"
                           data-testid="quote-qty-input"
-                          aria-label={`${t.drawer.qtyInputAria} — ${item.name}`}
+                          aria-label={`${t.drawer.qtyInputAria} — ${displayName}`}
                           value={displayedQty}
                           onChange={(e) => handleQtyInputChange(idx, e.target.value)}
                           onBlur={() => handleQtyInputBlur(idx, entry.qty)}
@@ -429,7 +554,7 @@ export function QuoteDrawer({
                             });
                             onUpdateQty(idx, 1);
                           }}
-                          aria-label={`${t.drawer.increaseQtyAria} — ${item.name}`}
+                          aria-label={`${t.drawer.increaseQtyAria} — ${displayName}`}
                           className="w-9 h-9 inline-flex items-center justify-center hover:text-[#1B4332] transition-colors cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
@@ -446,7 +571,7 @@ export function QuoteDrawer({
                         {STANDARD_UNITS.length > 1 ? (
                           <select
                             id={`drawer-unit-select-${idx}`}
-                            aria-label={`${t.drawer.unitLabel} — ${item.name}`}
+                            aria-label={`${t.drawer.unitLabel} — ${displayName}`}
                             value={entry.unit}
                             onChange={(e) => onUpdateUnit(idx, e.target.value as UnitOption)}
                             className="h-9 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-2.5 text-xs font-medium text-[#161917] focus:outline-none focus:border-[#1B4332]"
@@ -466,7 +591,7 @@ export function QuoteDrawer({
                     {/* Optional short per-item note (max 100 chars) */}
                     <div>
                       <label htmlFor={`drawer-item-note-${idx}`} className="sr-only">
-                        {t.drawer.itemNoteLabel} — {item.name}
+                        {t.drawer.itemNoteLabel} — {displayName}
                       </label>
                       <input
                         id={`drawer-item-note-${idx}`}
@@ -484,6 +609,18 @@ export function QuoteDrawer({
               })}
             </>
           )}
+
+          {/* Collapsible Saved Quotes Section (closed by default; works even when live list is empty) */}
+          <SavedQuotesPanel
+            t={t}
+            language={language}
+            savedQuotes={savedQuotes}
+            currentEntryCount={entries.length}
+            onReorderQuote={onReorderSavedQuote}
+            onRenameQuote={onRenameSavedQuote}
+            onDeleteQuote={onDeleteSavedQuote}
+            onClearAllSaved={onClearAllSavedQuotes}
+          />
         </div>
 
         {/* Footer Controls & Export Actions */}
@@ -558,6 +695,7 @@ export function QuoteDrawer({
                 rel="noopener noreferrer"
                 data-testid="whatsapp-direct-send-link"
                 onClick={() => {
+                  onAutoSaveSentQuote();
                   trackAnalyticsEvent('send_quote_whatsapp');
                   onNotify(t.drawer.openingWhatsAppToast);
                 }}
@@ -585,6 +723,7 @@ export function QuoteDrawer({
                   href={mailtoHref}
                   data-testid="quote-email-btn"
                   onClick={() => {
+                    onAutoSaveSentQuote();
                     trackAnalyticsEvent('send_quote_email');
                     onNotify(t.drawer.openingEmailToast);
                   }}
@@ -628,10 +767,20 @@ export function QuoteDrawer({
               </button>
             </div>
 
-            {/* Small muted assurance line under buttons */}
-            <p className="text-[11px] text-center text-[#161917]/60 pt-0.5">
-              {t.drawer.replyRatesNote}
-            </p>
+            {/* Small muted assurance line + quiet Send a Photo link at bottom of Quote List */}
+            <div className="pt-0.5 text-center space-y-1">
+              <p className="text-[11px] text-[#161917]/60">{t.drawer.replyRatesNote}</p>
+              <a
+                href={buildSendPhotoWhatsAppUrl(language, searchQuery)}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="drawer-send-photo-link"
+                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 text-xs font-medium text-[#1B4332] hover:text-[#122D21] hover:underline underline-offset-4 transition-colors px-2"
+              >
+                <Camera className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{t.catalog.sendPhotoCta}</span>
+              </a>
+            </div>
           </div>
         </div>
       </div>

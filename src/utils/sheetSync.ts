@@ -4,6 +4,7 @@ import {
   STANDARD_UNITS,
   type CatalogItem,
   type CategoryName,
+  type ProductBadge,
   type StockStatus,
   type UnitOption,
 } from '../data/catalog';
@@ -292,6 +293,30 @@ export function cleanCustomerNote(rawNote?: string): string | undefined {
   return cleaned;
 }
 
+export function parseSheetBadge(rawBadge?: string): ProductBadge | undefined {
+  const cleaned = (rawBadge ?? '').trim().toLowerCase();
+  if (cleaned === 'new') return 'new';
+  if (cleaned === 'popular') return 'popular';
+  return undefined;
+}
+
+export function parseRelatedRefs(rawRelated?: string): string[] {
+  const cleaned = (rawRelated ?? '').trim();
+  if (!cleaned) return [];
+  const seen = new Set<string>();
+  const refs: string[] = [];
+  for (const part of cleaned.split(/[,،]+/)) {
+    const token = part.trim().replace(/\s+/g, ' ');
+    if (!token) continue;
+    const key = token.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      refs.push(token);
+    }
+  }
+  return refs;
+}
+
 /**
  * Parses an optional BDT price cell (e.g. "৳ 4,500", "4500", "BDT 3,200.50").
  * Returns null if blank or non-numeric so the store never invents prices.
@@ -421,6 +446,8 @@ interface HeaderColumnMap {
   priceIdx: number;
   sizeSpecIdx: number;
   aliasesIdx: number;
+  relatedIdx: number;
+  badgeIdx: number;
 }
 
 function detectHeaderColumns(rows: string[][]): HeaderColumnMap | null {
@@ -541,6 +568,16 @@ function detectHeaderColumns(rows: string[][]): HeaderColumnMap | null {
           h === 'keywords' ||
           h === 'tags',
       );
+      const relatedIdx = normalized.findIndex(
+        (h) =>
+          h === 'related' ||
+          h === 'related products' ||
+          h === 'related items' ||
+          h === 'often bought with',
+      );
+      const badgeIdx = normalized.findIndex(
+        (h) => h === 'badge' || h === 'badges' || h === 'product badge',
+      );
 
       return {
         headerRowIndex: r,
@@ -561,6 +598,8 @@ function detectHeaderColumns(rows: string[][]): HeaderColumnMap | null {
         priceIdx,
         sizeSpecIdx,
         aliasesIdx,
+        relatedIdx,
+        badgeIdx,
       };
     }
   }
@@ -679,6 +718,12 @@ export function parseGoogleSheetCsv(
       new Set([...(matchedSeed?.keywords ?? []), ...sheetAliases]),
     );
 
+    const rawRelated = cols.relatedIdx >= 0 ? row[cols.relatedIdx] : undefined;
+    const related = parseRelatedRefs(rawRelated);
+
+    const rawBadge = cols.badgeIdx >= 0 ? row[cols.badgeIdx] : undefined;
+    const badge = parseSheetBadge(rawBadge);
+
     parsedItems.push({
       id: `item-${paddedIndex}`,
       itemCode,
@@ -695,6 +740,8 @@ export function parseGoogleSheetCsv(
       ...(note ? { note } : {}),
       ...(image ? { image, imageUrl: image } : {}),
       ...(mergedKeywords.length > 0 ? { keywords: mergedKeywords } : {}),
+      ...(related.length > 0 ? { related } : {}),
+      ...(badge ? { badge } : {}),
       ...(parentProduct ? { parentProduct } : {}),
       ...(material ? { material } : {}),
       ...(colour ? { colour } : {}),

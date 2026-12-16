@@ -37,6 +37,8 @@ export const STANDARD_UNITS: UnitOption[] = [
 
 export type StockStatus = 'In Stock' | 'Low Stock' | 'Out of Stock' | 'Call to Confirm';
 
+export type ProductBadge = 'new' | 'popular';
+
 export interface CatalogItem {
   id: string;
   itemCode: string;
@@ -52,6 +54,10 @@ export interface CatalogItem {
   imageUrl?: string;
   /** Optional search keywords (English, Bangla, Banglish, abbreviations) */
   keywords?: string[];
+  /** Optional related product refs (IDs, SL numbers, or exact names) from Google Sheet */
+  related?: string[];
+  /** Optional merchandising badge ("new" or "popular") from Google Sheet */
+  badge?: ProductBadge;
   parentProduct?: string;
   material?: string;
   colour?: string;
@@ -81,6 +87,8 @@ export interface ProductVariant {
   image?: string;
   imageUrl?: string;
   keywords?: string[];
+  related?: string[];
+  badge?: ProductBadge;
   note?: string;
 }
 
@@ -94,6 +102,9 @@ export interface GroupedCatalogProduct {
   image?: string;
   imageUrl?: string;
   keywords?: string[];
+  related?: string[];
+  badge?: ProductBadge;
+  hasPopularBadge?: boolean;
   variants: ProductVariant[];
   hasMultipleMaterials: boolean;
   hasMultipleColours: boolean;

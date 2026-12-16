@@ -97,6 +97,10 @@ export interface Translations {
     availabilityAll: string;
     availabilityInStock: string;
     availabilityOutOfStock: string;
+    sendPhotoCta: string;
+    badgeNew: string;
+    badgePopular: string;
+    popularFilterChip: string;
     materialLabel: string;
     colourLabel: string;
     rateOnQuote: string;
@@ -119,6 +123,10 @@ export interface Translations {
     unit: string;
     requestPriceBtn: string;
     walkInPickupPrefix: string;
+    oftenBoughtWith: string;
+    relatedInStock: string;
+    relatedAddBtn: string;
+    relatedAddedBtn: string;
   };
   trade: {
     kitsEyebrow: string;
@@ -186,6 +194,31 @@ export interface Translations {
     emailQuote: string;
     printInquirySheet: string;
     replyRatesNote: string;
+    unlistedItemTag: string;
+    saveThisQuote: string;
+    saveLabelPlaceholder: string;
+    saveBtn: string;
+    cancelBtn: string;
+    savedQuotesToggle: string;
+    savedOnDeviceNote: string;
+    noSavedQuotes: string;
+    sentTag: string;
+    reorderBtn: string;
+    renameBtn: string;
+    deleteBtn: string;
+    tapAgainConfirm: string;
+    replaceOrAddPrompt: string;
+    replaceListBtn: string;
+    addToListBtn: string;
+    clearAllSavedBtn: string;
+    quoteSavedToast: string;
+    quoteDuplicateToast: string;
+    quoteLimitEvictedToast: string;
+    quoteLoadedToast: string;
+    quoteMergedToast: string;
+    quoteRenamedToast: string;
+    quoteDeletedToast: string;
+    savedQuotesClearedToast: string;
   };
   inquirySheet: {
     previewTitle: string;
@@ -363,6 +396,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       availabilityAll: 'All',
       availabilityInStock: 'In Stock',
       availabilityOutOfStock: 'Out of Stock',
+      sendPhotoCta: "Don't know the name? Send us a photo",
+      badgeNew: 'New',
+      badgePopular: 'Popular',
+      popularFilterChip: 'Popular',
       materialLabel: 'Material / Spec:',
       colourLabel: 'Colour:',
       rateOnQuote: 'Confirm via Quote / WhatsApp',
@@ -402,6 +439,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       unit: 'Unit',
       requestPriceBtn: 'Request Price',
       walkInPickupPrefix: 'Stocked at',
+      oftenBoughtWith: 'Often bought with',
+      relatedInStock: 'In stock',
+      relatedAddBtn: 'Add',
+      relatedAddedBtn: 'Added',
     },
     trade: {
       kitsEyebrow: 'Trade & Contractor Kits',
@@ -477,6 +518,31 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       emailQuote: 'Email Quote Request',
       printInquirySheet: 'Print / Save as PDF',
       replyRatesNote: "We'll reply with current rates on WhatsApp.",
+      unlistedItemTag: "No longer listed, we'll confirm on WhatsApp",
+      saveThisQuote: 'Save this quote',
+      saveLabelPlaceholder: 'Quote label (e.g. Gulshan site)',
+      saveBtn: 'Save',
+      cancelBtn: 'Cancel',
+      savedQuotesToggle: 'Saved quotes',
+      savedOnDeviceNote: 'Saved on this device only.',
+      noSavedQuotes: 'No saved quotes yet.',
+      sentTag: 'Sent',
+      reorderBtn: 'Reorder',
+      renameBtn: 'Rename',
+      deleteBtn: 'Delete',
+      tapAgainConfirm: 'Tap again to confirm',
+      replaceOrAddPrompt: 'Replace current list or add to it?',
+      replaceListBtn: 'Replace',
+      addToListBtn: 'Add to list',
+      clearAllSavedBtn: 'Clear all saved quotes',
+      quoteSavedToast: 'Quote saved on this device.',
+      quoteDuplicateToast: 'This quote is already saved.',
+      quoteLimitEvictedToast: 'Quote saved. Oldest saved quote removed (max 10).',
+      quoteLoadedToast: 'Saved quote loaded.',
+      quoteMergedToast: 'Added saved quote items to your current list.',
+      quoteRenamedToast: 'Saved quote renamed.',
+      quoteDeletedToast: 'Saved quote deleted.',
+      savedQuotesClearedToast: 'All saved quotes cleared.',
     },
     inquirySheet: {
       previewTitle: 'Printable Quote Sheet',
@@ -656,6 +722,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       availabilityAll: 'সব',
       availabilityInStock: 'স্টকে আছে',
       availabilityOutOfStock: 'স্টকে নেই',
+      sendPhotoCta: 'নাম জানেন না? ছবি পাঠান',
+      badgeNew: 'নতুন',
+      badgePopular: 'জনপ্রিয়',
+      popularFilterChip: 'জনপ্রিয়',
       materialLabel: 'উপাদান / স্পেক:',
       colourLabel: 'রং:',
       rateOnQuote: 'কোটেশন বা হোয়াটসঅ্যাপে দর জানুন',
@@ -695,6 +765,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       unit: 'একক',
       requestPriceBtn: 'দর জানতে চান',
       walkInPickupPrefix: 'দোকানের ঠিকানা:',
+      oftenBoughtWith: 'এর সাথে প্রায়ই কেনা হয়',
+      relatedInStock: 'স্টকে আছে',
+      relatedAddBtn: 'যোগ করুন',
+      relatedAddedBtn: 'যুক্ত হয়েছে',
     },
     trade: {
       kitsEyebrow: 'ট্রেড ও কন্ট্রাক্টর কিট',
@@ -770,6 +844,31 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       emailQuote: 'ইমেইলে কোটেশন পাঠান',
       printInquirySheet: 'প্রিন্ট / PDF সংরক্ষণ',
       replyRatesNote: 'আমরা হোয়াটসঅ্যাপে বর্তমান দর জানিয়ে দেব।',
+      unlistedItemTag: 'তালিকায় আর নেই, হোয়াটসঅ্যাপে নিশ্চিত করব',
+      saveThisQuote: 'এই কোটেশন সংরক্ষণ করুন',
+      saveLabelPlaceholder: 'কোটেশনের নাম (যেমন: গুলশান সাইট)',
+      saveBtn: 'সংরক্ষণ',
+      cancelBtn: 'বাতিল',
+      savedQuotesToggle: 'সংরক্ষিত কোটেশন',
+      savedOnDeviceNote: 'শুধুমাত্র এই ডিভাইসে সংরক্ষিত।',
+      noSavedQuotes: 'এখনো কোনো সংরক্ষিত কোটেশন নেই।',
+      sentTag: 'পাঠানো',
+      reorderBtn: 'পুনরায় অর্ডার',
+      renameBtn: 'নাম বদলান',
+      deleteBtn: 'মুছুন',
+      tapAgainConfirm: 'নিশ্চিত করতে আবার ট্যাপ করুন',
+      replaceOrAddPrompt: 'বর্তমান তালিকা বদলাবেন নাকি এতে যোগ করবেন?',
+      replaceListBtn: 'বদলান',
+      addToListBtn: 'তালিকায় যোগ করুন',
+      clearAllSavedBtn: 'সব সংরক্ষিত কোটেশন মুছুন',
+      quoteSavedToast: 'কোটেশন এই ডিভাইসে সংরক্ষিত হয়েছে।',
+      quoteDuplicateToast: 'এই কোটেশনটি ইতিমধ্যে সংরক্ষিত আছে।',
+      quoteLimitEvictedToast: 'কোটেশন সংরক্ষিত হয়েছে। সবচেয়ে পুরোনোটি মুছে ফেলা হয়েছে (সর্বোচ্চ ১০টি)।',
+      quoteLoadedToast: 'সংরক্ষিত কোটেশন লোড হয়েছে।',
+      quoteMergedToast: 'সংরক্ষিত কোটেশনের পণ্য বর্তমান তালিকায় যুক্ত হয়েছে।',
+      quoteRenamedToast: 'সংরক্ষিত কোটেশনের নাম পরিবর্তন হয়েছে।',
+      quoteDeletedToast: 'সংরক্ষিত কোটেশন মুছে ফেলা হয়েছে।',
+      savedQuotesClearedToast: 'সব সংরক্ষিত কোটেশন মুছে ফেলা হয়েছে।',
     },
     inquirySheet: {
       previewTitle: 'প্রিন্টযোগ্য কোটেশন শিট',

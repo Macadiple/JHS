@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { BellPlus, MapPin, Minus, Plus, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { BellPlus, Check, MapPin, Minus, Plus, X } from 'lucide-react';
 import {
   STANDARD_UNITS,
   STORE_INFO,
@@ -10,6 +10,8 @@ import {
   type UnitOption,
 } from '../data/catalog';
 import type { Language, Translations } from '../data/translations';
+import { getRelatedGroupedProducts } from '../utils/productGrouping';
+import { ProductBadgePill } from './ProductBadgePill';
 import { ProductImage } from './ProductImage';
 import { StockStatusBadge } from './StockStatusBadge';
 import { VariantSelector } from './VariantSelector';
@@ -18,8 +20,10 @@ interface ProductModalProps {
   t: Translations;
   language: Language;
   group: GroupedCatalogProduct | null;
+  allGroups: GroupedCatalogProduct[];
   initialVariantId?: string;
   onClose: () => void;
+  onSelectRelated: (group: GroupedCatalogProduct, initialVariantId?: string) => void;
   onAddToQuote: (
     item: CatalogItem,
     qty: number,
@@ -33,14 +37,25 @@ export function ProductModal({
   t,
   language,
   group,
+  allGroups,
   initialVariantId,
   onClose,
+  onSelectRelated,
   onAddToQuote,
 }: ProductModalProps) {
   const [selectedVariantId, setSelectedVariantId] = useState<string>('');
   const [qty, setQty] = useState(1);
   const [unit, setUnit] = useState<UnitOption>('Piece');
   const [selectedPreset, setSelectedPreset] = useState<string>('');
+  const [addedRelatedIds, setAddedRelatedIds] = useState<Record<string, boolean>>({});
+  const relatedTimersRef = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    const timers = relatedTimersRef.current;
+    return () => {
+      Object.values(timers).forEach((id) => window.clearTimeout(id));
+    };
+  }, []);
 
   const activeVariant = useMemo(() => {
     if (!group) return null;
@@ -76,6 +91,11 @@ export function ProductModal({
     [activeCatalogItem],
   );
 
+  const relatedSuggestions = useMemo(() => {
+    if (!group) return [];
+    return getRelatedGroupedProducts(group, allGroups, activeVariant ?? undefined, 3);
+  }, [group, allGroups, activeVariant]);
+
   useEffect(() => {
     if (group) {
       const startVariant =
@@ -99,6 +119,41 @@ export function ProductModal({
   }, [group, onClose]);
 
   if (!group || !activeVariant || !activeCatalogItem) return null;
+
+  const handleAddRelated = (relGroup: GroupedCatalogProduct, relVariant: ProductVariant) => {
+    const relItem: CatalogItem = {
+      id: relVariant.itemId,
+      itemCode: relVariant.slNo,
+      name: relVariant.name,
+      brand: relVariant.brand,
+      category: relGroup.category,
+      defaultUnit: relVariant.defaultUnit,
+      stockStatus: relVariant.stockStatus,
+      isOutOfStock: relVariant.isOutOfStock,
+      note: relVariant.note ?? relGroup.note,
+      image: relVariant.image ?? relGroup.image,
+      imageUrl: relVariant.imageUrl ?? relGroup.imageUrl,
+      material: relVariant.material,
+      colour: relVariant.colour,
+      currentStock: relVariant.currentStock,
+    };
+    onAddToQuote(relItem, 1, relVariant.defaultUnit, undefined, relVariant);
+
+    const key = relVariant.id;
+    if (relatedTimersRef.current[key]) {
+      window.clearTimeout(relatedTimersRef.current[key]);
+    }
+    setAddedRelatedIds((prev) => ({ ...prev, [key]: true }));
+    relatedTimersRef.current[key] = window.setTimeout(() => {
+      setAddedRelatedIds((prev) => {
+        if (!prev[key]) return prev;
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      delete relatedTimersRef.current[key];
+    }, 1500);
+  };
 
   const isOutOfStock = Boolean(
     activeVariant.isOutOfStock || activeVariant.stockStatus === 'Out of Stock',
@@ -157,12 +212,19 @@ export function ProductModal({
             >
               {t.modal.stockCatalogPrefix}
             </p>
-            <h3
-              id="product-modal-title"
-              className="font-slab font-bold text-xl sm:text-2xl text-white mt-1 leading-snug"
-            >
-              {group.name}
-            </h3>
+            <div className="flex flex-wrap items-center gap-2 mt-1">
+              <h3
+                id="product-modal-title"
+                className="font-slab font-bold text-xl sm:text-2xl text-white leading-snug"
+              >
+                {group.name}
+              </h3>
+              <ProductBadgePill
+                badge={activeVariant.badge ?? group.badge}
+                t={t}
+                onDarkHeader
+              />
+            </div>
             {group.variants.length > 1 && (
               <p className="text-xs text-[#F7F4EC]/80 mt-0.5">
                 {[activeVariant.material, activeVariant.colour].filter(Boolean).join(' · ') ||
@@ -370,6 +432,78 @@ export function ProductModal({
               <span>{isOutOfStock ? t.catalog.requestStock : t.modal.requestPriceBtn}</span>
             </button>
           </form>
+
+          {/* Often Bought With (hidden completely when no related items exist) */}
+          {relatedSuggestions.length > 0 && (
+            <section
+              data-testid="often-bought-with-section"
+              aria-labelledby="often-bought-with-heading"
+              className="bg-white border border-[#DDD7C8] rounded-lg p-3.5 space-y-2"
+            >
+              <h4
+                id="often-bought-with-heading"
+                className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#1B4332]"
+              >
+                {t.modal.oftenBoughtWith}
+              </h4>
+              <div className="divide-y divide-[#DDD7C8]/75">
+                {relatedSuggestions.map(({ group: relGroup, variant: relVariant }) => {
+                  const isAvailable =
+                    !relVariant.isOutOfStock && relVariant.stockStatus !== 'Out of Stock';
+                  const isAdded = Boolean(addedRelatedIds[relVariant.id]);
+                  return (
+                    <div
+                      key={relGroup.groupId}
+                      data-testid="related-product-row"
+                      className="py-2 first:pt-1 last:pb-0 flex items-center justify-between gap-2.5"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onSelectRelated(relGroup, relVariant.id)}
+                        className="flex-1 min-w-0 min-h-[44px] text-left rounded-md px-1.5 py-1 hover:bg-[#F7F4EC] transition-colors cursor-pointer"
+                      >
+                        <div className="text-xs sm:text-[13px] font-semibold text-[#161917] leading-snug truncate">
+                          {relGroup.name}
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#161917]/65">
+                          <span className="truncate">{relVariant.brand}</span>
+                          {isAvailable && (
+                            <span className="inline-flex items-center gap-1 text-[#1B4332] font-medium shrink-0">
+                              <span
+                                className="w-1.5 h-1.5 rounded-full bg-[#1B4332]"
+                                aria-hidden="true"
+                              />
+                              <span>{t.modal.relatedInStock}</span>
+                            </span>
+                          )}
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        data-testid="related-add-btn"
+                        data-added={isAdded ? 'true' : 'false'}
+                        onClick={() => handleAddRelated(relGroup, relVariant)}
+                        aria-label={`${isAdded ? t.modal.relatedAddedBtn : t.modal.relatedAddBtn} ${relGroup.name}`}
+                        className={`shrink-0 min-h-[44px] min-w-[74px] px-3 rounded-md text-xs font-semibold transition-colors inline-flex items-center justify-center gap-1 cursor-pointer ${
+                          isAdded
+                            ? 'bg-[#265843] text-[#F7F4EC]'
+                            : 'bg-[#EFECE2] hover:bg-[#1B4332] text-[#161917] hover:text-[#F7F4EC] border border-[#DDD7C8] hover:border-[#1B4332]'
+                        }`}
+                      >
+                        {isAdded ? (
+                          <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        )}
+                        <span>{isAdded ? t.modal.relatedAddedBtn : t.modal.relatedAddBtn}</span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
           <p className="flex items-start gap-2 text-xs text-[#161917]/65">
             <MapPin className="w-4 h-4 text-[#1B4332] shrink-0 mt-0.5" aria-hidden="true" />

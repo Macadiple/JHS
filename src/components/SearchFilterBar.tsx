@@ -1,10 +1,11 @@
-import { ArrowRight, Search, X } from 'lucide-react';
+import { ArrowRight, Camera, Search, X } from 'lucide-react';
 import { QUICK_SEARCH_CHIPS, type CategoryName } from '../data/catalog';
-import type { Translations } from '../data/translations';
-import type { CategoryWithCount } from '../utils/catalogLogic';
+import type { Language, Translations } from '../data/translations';
+import { buildSendPhotoWhatsAppUrl, type CategoryWithCount } from '../utils/catalogLogic';
 
 interface SearchFilterBarProps {
   t: Translations;
+  language: Language;
   searchQuery: string;
   onSearchChange: (query: string) => void;
   onImmediateSearch?: (query: string) => void;
@@ -16,6 +17,7 @@ interface SearchFilterBarProps {
 
 export function SearchFilterBar({
   t,
+  language,
   searchQuery,
   onSearchChange,
   onImmediateSearch,
@@ -158,6 +160,20 @@ export function SearchFilterBar({
               </button>
             );
           })}
+        </div>
+
+        {/* Quiet "Send a photo" WhatsApp link directly below the search bar */}
+        <div className="mt-2 pt-2 border-t border-[#DDD7C8]/60 flex items-center justify-start">
+          <a
+            href={buildSendPhotoWhatsAppUrl(language, searchQuery)}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="search-send-photo-link"
+            className="min-h-[44px] inline-flex items-center gap-2 text-xs sm:text-[13px] font-medium text-[#1B4332] hover:text-[#122D21] hover:underline underline-offset-4 transition-colors py-1"
+          >
+            <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{t.catalog.sendPhotoCta}</span>
+          </a>
         </div>
       </form>
     </div>

@@ -66,11 +66,21 @@ function buildStandalonePrintableHtml({
 
   const rowsHtml = entries
     .map((entry, idx) => {
-      const item = catalogById[entry.itemId] ?? CATALOG_BY_ID[entry.itemId];
-      if (!item) return '';
-      const isRestock = Boolean(
-        entry.restockInquiry || item.isOutOfStock || item.stockStatus === 'Out of Stock',
-      );
+      const liveItem = entry.unlisted ? undefined : catalogById[entry.itemId];
+      const fallbackItem = liveItem ?? (entry.savedName ? undefined : CATALOG_BY_ID[entry.itemId]);
+      const isUnlisted = Boolean(entry.unlisted || (!liveItem && entry.savedName));
+      const displayName = liveItem?.name ?? entry.savedName ?? fallbackItem?.name;
+      if (!displayName) return '';
+      const displayBrand = liveItem?.brand ?? entry.savedBrand ?? fallbackItem?.brand ?? '—';
+      const isRestock =
+        !isUnlisted &&
+        Boolean(
+          entry.restockInquiry ||
+            liveItem?.isOutOfStock ||
+            liveItem?.stockStatus === 'Out of Stock' ||
+            fallbackItem?.isOutOfStock ||
+            fallbackItem?.stockStatus === 'Out of Stock',
+        );
       const noteText = formatQuoteEntryNote(entry);
       const rowNumber = language === 'bn' ? toBengaliDigits(idx + 1) : String(idx + 1);
       const qtyDisplay = language === 'bn' ? toBengaliDigits(entry.qty) : String(entry.qty);
@@ -80,10 +90,11 @@ function buildStandalonePrintableHtml({
       return `<tr>
         <td class="num">${escapeHtml(rowNumber)}</td>
         <td class="item">
-          <div>${escapeHtml(item.name)}</div>
+          <div>${escapeHtml(displayName)}</div>
+          ${isUnlisted ? `<div class="restock">[${escapeHtml(t.drawer.unlistedItemTag)}]</div>` : ''}
           ${isRestock ? `<div class="restock">[${escapeHtml(t.catalog.stockRequestTag)}]</div>` : ''}
         </td>
-        <td>${escapeHtml(item.brand)}</td>
+        <td>${escapeHtml(displayBrand)}</td>
         <td class="qty">${escapeHtml(qtyDisplay)}</td>
         <td>${escapeHtml(unitDisplay)}</td>
         <td class="note">${escapeHtml(noteText || '—')}</td>
@@ -394,11 +405,21 @@ function InquirySheetDocument({
           </thead>
           <tbody>
             {entries.map((entry, idx) => {
-              const item = catalogById[entry.itemId] ?? CATALOG_BY_ID[entry.itemId];
-              if (!item) return null;
-              const isRestock = Boolean(
-                entry.restockInquiry || item.isOutOfStock || item.stockStatus === 'Out of Stock',
-              );
+              const liveItem = entry.unlisted ? undefined : catalogById[entry.itemId];
+              const fallbackItem = liveItem ?? (entry.savedName ? undefined : CATALOG_BY_ID[entry.itemId]);
+              const isUnlisted = Boolean(entry.unlisted || (!liveItem && entry.savedName));
+              const displayName = liveItem?.name ?? entry.savedName ?? fallbackItem?.name;
+              if (!displayName) return null;
+              const displayBrand = liveItem?.brand ?? entry.savedBrand ?? fallbackItem?.brand ?? '—';
+              const isRestock =
+                !isUnlisted &&
+                Boolean(
+                  entry.restockInquiry ||
+                    liveItem?.isOutOfStock ||
+                    liveItem?.stockStatus === 'Out of Stock' ||
+                    fallbackItem?.isOutOfStock ||
+                    fallbackItem?.stockStatus === 'Out of Stock',
+                );
               const noteText = formatQuoteEntryNote(entry);
               const rowNumber =
                 language === 'bn' ? toBengaliDigits(idx + 1) : String(idx + 1);
@@ -412,14 +433,22 @@ function InquirySheetDocument({
               return (
                 <tr
                   key={`${entry.itemId}-${entry.material ?? ''}-${entry.colour ?? ''}-${entry.unit}-${entry.sizeSpec ?? ''}-${idx}`}
-                  data-sl-no={entry.slNo || item.itemCode}
+                  data-sl-no={entry.slNo || liveItem?.itemCode || fallbackItem?.itemCode || ''}
                   className="border-b border-[#DDD7C8]"
                 >
                   <td className="py-2 px-2.5 tabular-nums font-medium text-[#161917]/70 whitespace-nowrap align-top">
                     {rowNumber}
                   </td>
                   <td className="py-2 px-2.5 font-semibold text-[#161917] align-top">
-                    <div>{item.name}</div>
+                    <div>{displayName}</div>
+                    {isUnlisted && (
+                      <div
+                        data-testid="sheet-unlisted-tag"
+                        className="text-[10px] font-semibold text-[#7A5410] mt-0.5"
+                      >
+                        [{t.drawer.unlistedItemTag}]
+                      </div>
+                    )}
                     {isRestock && (
                       <div
                         data-testid="sheet-stock-request-tag"
@@ -429,7 +458,7 @@ function InquirySheetDocument({
                       </div>
                     )}
                   </td>
-                  <td className="py-2 px-2.5 text-[#161917]/80 align-top">{item.brand}</td>
+                  <td className="py-2 px-2.5 text-[#161917]/80 align-top">{displayBrand}</td>
                   <td className="py-2 px-2.5 text-right tabular-nums font-semibold align-top">
                     {qtyDisplay}
                   </td>

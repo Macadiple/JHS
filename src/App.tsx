@@ -21,6 +21,17 @@ import {
   type StockAvailabilityFilter,
 } from './utils/catalogLogic';
 import { filterGroupedProducts, groupCatalogProducts } from './utils/productGrouping';
+import {
+  SAVED_QUOTES_STORAGE_KEY,
+  addOrUpdateSavedQuote,
+  buildSavedQuoteItems,
+  formatSentSavedQuoteLabel,
+  loadSavedQuotesFromStorage,
+  mergeReconciledQuoteEntries,
+  persistSavedQuotesToStorage,
+  reconcileSavedQuoteItems,
+  type SavedQuote,
+} from './utils/savedQuotes';
 import { fetchLiveCatalog, type CatalogSyncStatus } from './utils/sheetSync';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
@@ -70,6 +81,7 @@ export default function App() {
   const [selectedCategory, setSelectedCategory] = useState<CategoryName | 'All'>('All');
   const [selectedBrand, setSelectedBrand] = useState<BrandFilter>('All Brands');
   const [availabilityFilter, setAvailabilityFilter] = useState<StockAvailabilityFilter>('all');
+  const [popularOnly, setPopularOnly] = useState(false);
   const [activeModalState, setActiveModalState] = useState<{
     group: GroupedCatalogProduct;
     initialVariantId?: string;
@@ -77,6 +89,7 @@ export default function App() {
   const [quoteDrawerOpen, setQuoteDrawerOpen] = useState(false);
   const [inquirySheetOpen, setInquirySheetOpen] = useState(false);
   const [quoteEntries, setQuoteEntries] = useState<QuoteEntry[]>(() => loadSavedQuote());
+  const [savedQuotes, setSavedQuotes] = useState<SavedQuote[]>(() => loadSavedQuotesFromStorage());
   const [referenceNumber, setReferenceNumber] = useState<string>(() => generateInquiryRef());
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -114,6 +127,17 @@ export default function App() {
     setDebouncedSearchQuery(normalizeSearchQuery(query));
   }, []);
 
+  const hasAnyPopularBadge = useMemo(
+    () => groupedCatalog.some((g) => g.hasPopularBadge || g.badge === 'popular'),
+    [groupedCatalog],
+  );
+
+  useEffect(() => {
+    if (!hasAnyPopularBadge && popularOnly) {
+      setPopularOnly(false);
+    }
+  }, [hasAnyPopularBadge, popularOnly]);
+
   const filteredGroups = useMemo(
     () =>
       filterGroupedProducts(groupedCatalog, {
@@ -121,8 +145,17 @@ export default function App() {
         brand: selectedBrand,
         searchQuery: debouncedSearchQuery,
         availability: availabilityFilter,
+        popularOnly: popularOnly && hasAnyPopularBadge,
       }),
-    [groupedCatalog, selectedCategory, selectedBrand, debouncedSearchQuery, availabilityFilter],
+    [
+      groupedCatalog,
+      selectedCategory,
+      selectedBrand,
+      debouncedSearchQuery,
+      availabilityFilter,
+      popularOnly,
+      hasAnyPopularBadge,
+    ],
   );
 
   useEffect(() => {
@@ -220,6 +253,23 @@ export default function App() {
   }, [quoteEntries]);
 
   useEffect(() => {
+    persistSavedQuotesToStorage(savedQuotes);
+  }, [savedQuotes]);
+
+  // Cross-tab sync for Saved Quotes and live Quote List
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === SAVED_QUOTES_STORAGE_KEY) {
+        setSavedQuotes(loadSavedQuotesFromStorage());
+      } else if (event.key === QUOTE_STORAGE_KEY) {
+        setQuoteEntries(loadSavedQuote());
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
+  useEffect(() => {
     try {
       localStorage.setItem(LANG_STORAGE_KEY, language);
     } catch {
@@ -288,6 +338,8 @@ export default function App() {
         material: resolvedMaterial,
         colour: resolvedColour,
         slNo: resolvedSlNo,
+        savedName: item.name,
+        savedBrand: item.brand,
       }),
     );
 
@@ -323,6 +375,8 @@ export default function App() {
               material: entry.item.material,
               colour: entry.item.colour,
               slNo: entry.item.itemCode,
+              savedName: entry.item.name,
+              savedBrand: entry.item.brand,
             },
           ),
         prev,
@@ -385,11 +439,95 @@ export default function App() {
     showToast(language === 'bn' ? 'কোটেশন লিস্ট খালি করা হয়েছে' : 'Quote List cleared');
   };
 
+  const handleSaveCurrentQuote = (label: string) => {
+    const items = buildSavedQuoteItems(quoteEntries, catalogById);
+    if (items.length === 0) {
+      showToast(t.drawer.emptyActionToast);
+      return;
+    }
+    const result = addOrUpdateSavedQuote(savedQuotes, {
+      label,
+      sent: false,
+      items,
+      customerName,
+      customerPhone,
+      projectRef,
+      notes: quoteNotes,
+    });
+    if (result.status === 'duplicate') {
+      showToast(t.drawer.quoteDuplicateToast);
+      return;
+    }
+    setSavedQuotes(result.quotes);
+    showToast(
+      result.evicted ? t.drawer.quoteLimitEvictedToast : t.drawer.quoteSavedToast,
+    );
+  };
+
+  const handleAutoSaveSentQuote = () => {
+    const items = buildSavedQuoteItems(quoteEntries, catalogById);
+    if (items.length === 0) return;
+    const result = addOrUpdateSavedQuote(savedQuotes, {
+      label: formatSentSavedQuoteLabel(language),
+      sent: true,
+      items,
+      customerName,
+      customerPhone,
+      projectRef,
+      notes: quoteNotes,
+    });
+    if (result.status === 'duplicate') return;
+    setSavedQuotes(result.quotes);
+    if (result.evicted) {
+      showToast(t.drawer.quoteLimitEvictedToast);
+    }
+  };
+
+  const handleReorderSavedQuote = (quote: SavedQuote, mode: 'replace' | 'merge') => {
+    const reconciled = reconcileSavedQuoteItems(quote.items, catalogItems);
+    if (mode === 'replace') {
+      setQuoteEntries(reconciled);
+      setCustomerName(quote.customerName ?? '');
+      setCustomerPhone(quote.customerPhone ?? '');
+      setProjectRef(quote.projectRef ?? '');
+      setQuoteNotes(quote.notes ?? '');
+      setReferenceNumber(generateInquiryRef());
+      showToast(t.drawer.quoteLoadedToast);
+    } else {
+      setQuoteEntries((prev) => mergeReconciledQuoteEntries(prev, reconciled));
+      if (!customerName && quote.customerName) setCustomerName(quote.customerName);
+      if (!customerPhone && quote.customerPhone) setCustomerPhone(quote.customerPhone);
+      if (!projectRef && quote.projectRef) setProjectRef(quote.projectRef);
+      if (!quoteNotes && quote.notes) setQuoteNotes(quote.notes);
+      showToast(t.drawer.quoteMergedToast);
+    }
+  };
+
+  const handleRenameSavedQuote = (id: string, nextLabel: string) => {
+    const trimmed = nextLabel.trim().slice(0, 120);
+    if (!trimmed) return;
+    setSavedQuotes((prev) =>
+      prev.map((q) => (q.id === id ? { ...q, label: trimmed } : q)),
+    );
+    showToast(t.drawer.quoteRenamedToast);
+  };
+
+  const handleDeleteSavedQuote = (id: string) => {
+    setSavedQuotes((prev) => prev.filter((q) => q.id !== id));
+    showToast(t.drawer.quoteDeletedToast);
+  };
+
+  const handleClearAllSavedQuotes = () => {
+    setSavedQuotes([]);
+    showToast(t.drawer.savedQuotesClearedToast);
+  };
+
   const handleClearFilters = () => {
     applyImmediateSearch('');
     setSelectedCategory('All');
     setSelectedBrand('All Brands');
     setAvailabilityFilter('all');
+    setPopularOnly(false);
   };
 
   const scrollToCatalog = () => {
@@ -401,6 +539,7 @@ export default function App() {
       applyImmediateSearch('');
       setSelectedCategory('All');
       setAvailabilityFilter('all');
+      setPopularOnly(false);
     }
     setSelectedBrand(brand);
     scrollToCatalog();
@@ -425,6 +564,7 @@ export default function App() {
         <Hero t={t}>
           <SearchFilterBar
             t={t}
+            language={language}
             searchQuery={searchInput}
             onSearchChange={setSearchInput}
             onImmediateSearch={applyImmediateSearch}
@@ -455,6 +595,9 @@ export default function App() {
           onSelectBrand={setSelectedBrand}
           availabilityFilter={availabilityFilter}
           onSelectAvailability={setAvailabilityFilter}
+          popularOnly={popularOnly}
+          onTogglePopularOnly={() => setPopularOnly((prev) => !prev)}
+          hasAnyPopularBadge={hasAnyPopularBadge}
           searchQuery={debouncedSearchQuery}
           onClearFilters={handleClearFilters}
           syncStatus={syncStatus}
@@ -492,8 +635,10 @@ export default function App() {
         t={t}
         language={language}
         group={activeModalGroup}
+        allGroups={groupedCatalog}
         initialVariantId={activeModalState?.initialVariantId}
         onClose={() => setActiveModalState(null)}
+        onSelectRelated={handleOpenGroupDetails}
         onAddToQuote={handleAddToQuote}
       />
 
@@ -525,6 +670,14 @@ export default function App() {
           setQuoteDrawerOpen(false);
           setInquirySheetOpen(true);
         }}
+        savedQuotes={savedQuotes}
+        onSaveCurrentQuote={handleSaveCurrentQuote}
+        onAutoSaveSentQuote={handleAutoSaveSentQuote}
+        onReorderSavedQuote={handleReorderSavedQuote}
+        onRenameSavedQuote={handleRenameSavedQuote}
+        onDeleteSavedQuote={handleDeleteSavedQuote}
+        onClearAllSavedQuotes={handleClearAllSavedQuotes}
+        searchQuery={debouncedSearchQuery}
         onNotify={showToast}
       />
 

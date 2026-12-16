@@ -30,6 +30,10 @@ export interface QuoteEntry {
   slNo?: string;
   unitPrice?: number | null;
   restockInquiry?: boolean;
+  /** Snapshot fields so saved/reloaded quotes remain readable if removed or renamed in Sheet */
+  savedName?: string;
+  savedBrand?: string;
+  unlisted?: boolean;
 }
 
 export type AnalyticsEventName =
@@ -79,6 +83,8 @@ export function parseSavedQuoteEntries(raw: string | null): QuoteEntry[] {
       const safeMaterial = typeof entry.material === 'string' ? entry.material.trim() : '';
       const safeColour = typeof entry.colour === 'string' ? entry.colour.trim() : '';
       const safeSlNo = typeof entry.slNo === 'string' ? entry.slNo.trim() : '';
+      const safeSavedName = typeof entry.savedName === 'string' ? entry.savedName.trim() : '';
+      const safeSavedBrand = typeof entry.savedBrand === 'string' ? entry.savedBrand.trim() : '';
 
       cleaned.push({
         itemId,
@@ -90,6 +96,9 @@ export function parseSavedQuoteEntries(raw: string | null): QuoteEntry[] {
         ...(safeColour ? { colour: safeColour } : {}),
         ...(safeSlNo ? { slNo: safeSlNo } : {}),
         ...(entry.restockInquiry === true ? { restockInquiry: true } : {}),
+        ...(safeSavedName ? { savedName: safeSavedName } : {}),
+        ...(safeSavedBrand ? { savedBrand: safeSavedBrand } : {}),
+        ...(entry.unlisted === true ? { unlisted: true } : {}),
       });
     }
 
@@ -767,17 +776,19 @@ export function formatCompactUnit(unit: UnitOption, qty: number): string {
 
 export function formatQuoteLine(
   index: number,
-  item: CatalogItem,
+  item: Pick<CatalogItem, 'name' | 'isOutOfStock' | 'stockStatus'>,
   entry: QuoteEntry,
 ): string {
   const unitText = formatCompactUnit(entry.unit, entry.qty);
   const noteText = formatQuoteEntryNote(entry);
   const noteSuffix = noteText ? ` (note: ${noteText})` : '';
+  const unlistedTag = entry.unlisted ? " [No longer listed, we'll confirm on WhatsApp]" : '';
   const restockTag =
-    entry.restockInquiry || item.isOutOfStock || item.stockStatus === 'Out of Stock'
+    !entry.unlisted &&
+    (entry.restockInquiry || item.isOutOfStock || item.stockStatus === 'Out of Stock')
       ? ' [STOCK REQUEST - CURRENTLY OUT OF STOCK]'
       : '';
-  return `${index + 1}. ${item.name}, ${entry.qty} ${unitText}${noteSuffix}${restockTag}`;
+  return `${index + 1}. ${item.name}, ${entry.qty} ${unitText}${noteSuffix}${unlistedTag}${restockTag}`;
 }
 
 export interface UpsertQuoteOptions {
@@ -786,6 +797,9 @@ export interface UpsertQuoteOptions {
   slNo?: string;
   unitPrice?: number | null;
   itemNote?: string;
+  savedName?: string;
+  savedBrand?: string;
+  unlisted?: boolean;
 }
 
 export function upsertQuoteEntry(
@@ -803,10 +817,15 @@ export function upsertQuoteEntry(
   const cleanColour = normalizeVariantText(variantMeta?.colour);
   const cleanSlNo = normalizeVariantText(variantMeta?.slNo);
   const cleanNote = (variantMeta?.itemNote ?? '').trim().slice(0, MAX_ITEM_NOTE_LENGTH);
+  const cleanSavedName = (variantMeta?.savedName ?? '').trim();
+  const cleanSavedBrand = (variantMeta?.savedBrand ?? '').trim();
+  const isUnlisted = Boolean(variantMeta?.unlisted);
 
   const existingIndex = current.findIndex((entry) => {
     const sameProductVariant =
       entry.itemId === itemId &&
+      Boolean(entry.unlisted) === isUnlisted &&
+      (!isUnlisted || (entry.savedName ?? '').trim().toLowerCase() === cleanSavedName.toLowerCase()) &&
       normalizeVariantText(entry.material) === cleanMaterial &&
       normalizeVariantText(entry.colour) === cleanColour;
     if (!sameProductVariant) return false;
@@ -823,6 +842,8 @@ export function upsertQuoteEntry(
             ...(cleanSlNo ? { slNo: cleanSlNo } : {}),
             ...(cleanNote && !entry.itemNote ? { itemNote: cleanNote } : {}),
             ...(restockInquiry ? { restockInquiry: true } : {}),
+            ...(cleanSavedName ? { savedName: cleanSavedName } : {}),
+            ...(cleanSavedBrand ? { savedBrand: cleanSavedBrand } : {}),
           }
         : entry,
     );
@@ -840,6 +861,9 @@ export function upsertQuoteEntry(
       ...(cleanColour ? { colour: cleanColour } : {}),
       ...(cleanSlNo ? { slNo: cleanSlNo } : {}),
       ...(restockInquiry ? { restockInquiry: true } : {}),
+      ...(cleanSavedName ? { savedName: cleanSavedName } : {}),
+      ...(cleanSavedBrand ? { savedBrand: cleanSavedBrand } : {}),
+      ...(isUnlisted ? { unlisted: true } : {}),
     },
   ];
 }
@@ -897,9 +921,23 @@ export function buildWhatsAppQuoteMessage(params: {
   lines.push('');
 
   entries.forEach((entry, index) => {
-    const item = catalogById[entry.itemId] ?? CATALOG_BY_ID[entry.itemId];
-    if (!item) return;
-    lines.push(formatQuoteLine(index, item, entry));
+    const liveItem = entry.unlisted ? undefined : catalogById[entry.itemId];
+    const resolvedItem = liveItem
+      ? liveItem
+      : entry.savedName
+        ? {
+            name: entry.savedName,
+            isOutOfStock: false,
+            stockStatus: 'Call to Confirm' as const,
+          }
+        : CATALOG_BY_ID[entry.itemId];
+    if (!resolvedItem) return;
+    lines.push(
+      formatQuoteLine(index, resolvedItem, {
+        ...entry,
+        ...(entry.unlisted || (!liveItem && Boolean(entry.savedName)) ? { unlisted: true } : {}),
+      }),
+    );
   });
 
   lines.push('');
@@ -916,6 +954,33 @@ export function buildWhatsAppUrl(
   const digitsOnly = whatsappNumber.replace(/[^\d]/g, '');
   if (!digitsOnly) return null;
   return buildShopWhatsAppUrl(message, digitsOnly);
+}
+
+export function buildSendPhotoWhatsAppMessage(
+  language: 'en' | 'bn',
+  searchQuery?: string,
+): string {
+  const term = normalizeSearchQuery(searchQuery ?? '');
+  if (language === 'bn') {
+    if (term) {
+      return `হ্যালো জনতা হার্ডওয়্যার, একটি পার্টস চিনতে আমার সাহায্য দরকার (খুঁজেছি: "${term}")। আমি এখন ছবি পাঠাচ্ছি। (ঐচ্ছিক: কিসের জন্য দরকার: ...)`;
+    }
+    return 'হ্যালো জনতা হার্ডওয়্যার, একটি পার্টস চিনতে আমার সাহায্য দরকার। আমি এখন ছবি পাঠাচ্ছি। (ঐচ্ছিক: কিসের জন্য দরকার: ...)';
+  }
+  if (term) {
+    return `Hello Janata Hardware, I need help identifying a part (searched: "${term}"). I'm sending a photo now. (Optional: what it's for: ...)`;
+  }
+  return "Hello Janata Hardware, I need help identifying a part. I'm sending a photo now. (Optional: what it's for: ...)";
+}
+
+export function buildSendPhotoWhatsAppUrl(
+  language: 'en' | 'bn',
+  searchQuery?: string,
+): string {
+  return buildShopWhatsAppUrl(
+    buildSendPhotoWhatsAppMessage(language, searchQuery),
+    SHOP_INFO.whatsappNumber,
+  );
 }
 
 export function formatQuoteRequestText(params: {
@@ -961,9 +1026,23 @@ export function formatQuoteRequestText(params: {
   lines.push('----------------------------------------');
 
   entries.forEach((entry, index) => {
-    const item = catalogById[entry.itemId] ?? CATALOG_BY_ID[entry.itemId];
-    if (!item) return;
-    lines.push(formatQuoteLine(index, item, entry));
+    const liveItem = entry.unlisted ? undefined : catalogById[entry.itemId];
+    const resolvedItem = liveItem
+      ? liveItem
+      : entry.savedName
+        ? {
+            name: entry.savedName,
+            isOutOfStock: false,
+            stockStatus: 'Call to Confirm' as const,
+          }
+        : CATALOG_BY_ID[entry.itemId];
+    if (!resolvedItem) return;
+    lines.push(
+      formatQuoteLine(index, resolvedItem, {
+        ...entry,
+        ...(entry.unlisted || (!liveItem && Boolean(entry.savedName)) ? { unlisted: true } : {}),
+      }),
+    );
   });
 
   lines.push('----------------------------------------');

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  Camera,
   Check,
   ChevronDown,
   ChevronUp,
@@ -21,6 +22,7 @@ import {
 import { buildShopWhatsAppUrl } from '../data/shopInfo';
 import type { Language, Translations } from '../data/translations';
 import {
+  buildSendPhotoWhatsAppUrl,
   getOrderedBrands,
   normalizeSearchQuery,
   toBengaliDigits,
@@ -30,6 +32,7 @@ import {
 import { formatSyncTimestamp } from '../utils/dhakaHours';
 import { getPreferredVariant } from '../utils/productGrouping';
 import type { CatalogSyncStatus } from '../utils/sheetSync';
+import { ProductBadgePill } from './ProductBadgePill';
 import { ProductImage } from './ProductImage';
 import { StockStatusBadge } from './StockStatusBadge';
 import { VariantSelector } from './VariantSelector';
@@ -46,6 +49,9 @@ interface CatalogSectionProps {
   onSelectBrand: (brand: BrandFilter) => void;
   availabilityFilter: StockAvailabilityFilter;
   onSelectAvailability: (filter: StockAvailabilityFilter) => void;
+  popularOnly: boolean;
+  onTogglePopularOnly: () => void;
+  hasAnyPopularBadge: boolean;
   searchQuery: string;
   onClearFilters: () => void;
   syncStatus: CatalogSyncStatus;
@@ -83,6 +89,9 @@ export function CatalogSection({
   onSelectBrand,
   availabilityFilter,
   onSelectAvailability,
+  popularOnly,
+  onTogglePopularOnly,
+  hasAnyPopularBadge,
   searchQuery,
   onClearFilters,
   syncStatus,
@@ -143,7 +152,7 @@ export function CatalogSection({
   // Reset pagination whenever filters or search query change
   useEffect(() => {
     setVisibleCount(initialLimit);
-  }, [selectedCategory, selectedBrand, availabilityFilter, searchQuery, initialLimit]);
+  }, [selectedCategory, selectedBrand, availabilityFilter, popularOnly, searchQuery, initialLimit]);
 
   const orderedBrands = useMemo(() => getOrderedBrands(allItems), [allItems]);
 
@@ -164,6 +173,7 @@ export function CatalogSection({
     selectedCategory !== 'All' ||
     selectedBrand !== 'All Brands' ||
     availabilityFilter !== 'all' ||
+    popularOnly ||
     searchQuery.trim().length > 0;
 
   const visibleGroups = useMemo(
@@ -245,6 +255,7 @@ export function CatalogSection({
       : t.floating.whatsappGreeting,
   );
 
+  const sendPhotoWhatsAppHref = buildSendPhotoWhatsAppUrl(language, normalizedQuery);
   const generalWhatsAppHref = buildShopWhatsAppUrl(t.floating.whatsappGreeting);
 
   return (
@@ -388,6 +399,23 @@ export function CatalogSection({
             );
           })}
         </div>
+
+        {/* Optional "Popular" Quick Filter Chip (hidden automatically if no product has Popular badge) */}
+        {hasAnyPopularBadge && (
+          <button
+            type="button"
+            data-testid="popular-filter-chip"
+            aria-pressed={popularOnly}
+            onClick={onTogglePopularOnly}
+            className={`min-h-[44px] sm:min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-md border transition-colors whitespace-nowrap cursor-pointer shrink-0 ${
+              popularOnly
+                ? 'bg-[#7A5410] text-white border-[#7A5410]'
+                : 'bg-[#F7F4EC] text-[#161917] border-[#DDD7C8] hover:border-[#7A5410] hover:text-[#7A5410]'
+            }`}
+          >
+            {t.catalog.popularFilterChip}
+          </button>
+        )}
 
         {/* Grid / Table View Toggle */}
         <div
@@ -630,7 +658,7 @@ export function CatalogSection({
           <p className="text-sm text-[#161917]/70 mt-2 leading-relaxed">
             {t.catalog.emptySubtext}
           </p>
-          <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+          <div className="mt-6 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3">
             <a
               href={emptySearchWhatsAppHref}
               target="_blank"
@@ -640,6 +668,16 @@ export function CatalogSection({
             >
               <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{normalizedQuery ? t.catalog.askOnWhatsApp : t.catalog.emptyWhatsAppCta}</span>
+            </a>
+            <a
+              href={sendPhotoWhatsAppHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="empty-search-send-photo-link"
+              className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 bg-white hover:bg-[#F7F4EC] text-[#1B4332] border border-[#1B4332]/35 text-sm font-semibold px-4 py-2.5 rounded-md transition-colors"
+            >
+              <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{t.catalog.sendPhotoCta}</span>
             </a>
             <button
               type="button"
@@ -679,8 +717,13 @@ export function CatalogSection({
                     type="button"
                     onClick={() => onOpenDetails(group, activeVariant.id)}
                     aria-label={`View specifications for ${group.name}`}
-                    className="group/media block w-full mb-3.5 text-left rounded-lg cursor-pointer"
+                    className="group/media relative block w-full mb-3.5 text-left rounded-lg cursor-pointer"
                   >
+                    <ProductBadgePill
+                      badge={activeVariant.badge ?? group.badge}
+                      t={t}
+                      className="absolute top-2 left-2 z-20 pointer-events-none shadow-sm"
+                    />
                     <ProductImage item={activeItem} variant="card" />
                   </button>
 
@@ -815,13 +858,19 @@ export function CatalogSection({
                             <div className="text-[11px] font-medium text-[#161917]/65">
                               {activeVariant.brand}
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => onOpenDetails(group, activeVariant.id)}
-                              className="font-semibold text-sm text-[#161917] hover:text-[#1B4332] hover:underline text-left cursor-pointer"
-                            >
-                              {group.name}
-                            </button>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => onOpenDetails(group, activeVariant.id)}
+                                className="font-semibold text-sm text-[#161917] hover:text-[#1B4332] hover:underline text-left cursor-pointer"
+                              >
+                                {group.name}
+                              </button>
+                              <ProductBadgePill
+                                badge={activeVariant.badge ?? group.badge}
+                                t={t}
+                              />
+                            </div>
                             <VariantSelector
                               group={group}
                               activeVariant={activeVariant}
