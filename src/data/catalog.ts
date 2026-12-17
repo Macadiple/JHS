@@ -148,6 +148,7 @@ export interface VerifiedClient {
   sector: string;
   monogram: string;
   logo: string;
+  compactLogo?: boolean;
 }
 
 export { STORE_INFO };
@@ -207,6 +208,34 @@ export const VERIFIED_CLIENTS: VerifiedClient[] = [
     sector: 'Healthcare & Diagnostics',
     monogram: 'PD',
     logo: '/logos/popular.png',
+  },
+  {
+    id: 'square-group',
+    index: '05',
+    name: 'Square Group',
+    legalName: 'Square Group',
+    sector: 'Pharmaceuticals & Healthcare',
+    monogram: 'SQ',
+    logo: '/logos/square_banner.jpg',
+  },
+  {
+    id: 'assurance-developments',
+    index: '06',
+    name: 'Assurance Developments',
+    legalName: 'Assurance Developments Ltd.',
+    sector: 'Real Estate & Construction',
+    monogram: 'AD',
+    logo: '/logos/assurance.png',
+    compactLogo: true,
+  },
+  {
+    id: 'asset-developments',
+    index: '07',
+    name: 'Asset Developments',
+    legalName: 'Asset Developments & Holdings Ltd.',
+    sector: 'Real Estate & Construction',
+    monogram: 'AS',
+    logo: '/logos/asset.png',
   },
 ];
 

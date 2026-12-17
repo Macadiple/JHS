@@ -13,7 +13,7 @@ export function ClientPlaques({ t }: ClientPlaquesProps) {
     <section
       id="clients"
       data-testid="clients-section"
-      className="cv-auto scroll-mt-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 border-t border-[#DDD7C8]"
+      className="cv-auto scroll-mt-32 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 border-t border-[#DDD7C8]"
     >
       <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 mb-5">
         <h2 className="font-slab font-bold text-[22px] sm:text-[28px] text-[#161917] tracking-tight">
@@ -24,14 +24,14 @@ export function ClientPlaques({ t }: ClientPlaquesProps) {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 sm:gap-5">
+      <div className="flex flex-wrap justify-center gap-3.5 sm:gap-5">
         {VERIFIED_CLIENTS.map((client) => {
           const logoFailed = Boolean(failedLogos[client.id]);
           return (
             <div
               key={client.id}
               data-testid="client-logo-item"
-              className="group bg-white/80 hover:bg-white border border-[#DDD7C8]/85 hover:border-[#1B4332]/45 rounded-lg px-4 py-3.5 flex flex-col items-center justify-center text-center transition-colors duration-200"
+              className="group w-[calc((100%-0.875rem)/2)] sm:w-[calc((100%-1.25rem)/2)] md:w-[calc((100%-3.75rem)/4)] bg-white/80 hover:bg-white border border-[#DDD7C8]/85 hover:border-[#1B4332]/45 rounded-lg px-4 py-3.5 flex flex-col items-center justify-center text-center transition-colors duration-200"
             >
               <div className="h-12 w-full flex items-center justify-center overflow-hidden">
                 {!logoFailed ? (
@@ -47,7 +47,11 @@ export function ClientPlaques({ t }: ClientPlaquesProps) {
                         prev[client.id] ? prev : { ...prev, [client.id]: true },
                       )
                     }
-                    className="max-h-11 max-w-[140px] w-auto h-auto object-contain grayscale opacity-80 transition-all duration-200 group-hover:grayscale-0 group-hover:opacity-100"
+                    className={`${
+                      client.compactLogo
+                        ? 'max-h-8 max-w-[128px]'
+                        : 'max-h-11 max-w-[140px]'
+                    } w-auto h-auto object-contain mix-blend-multiply transition-transform duration-200 group-hover:scale-[1.03]`}
                   />
                 ) : (
                   <span className="font-slab font-bold text-sm tracking-wide text-[#1B4332]">
