@@ -51,7 +51,7 @@ import {
 } from './utils/sheetSync';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
-import { SearchFilterBar } from './components/SearchFilterBar';
+import { CompactStickySearchBar, SearchFilterBar } from './components/SearchFilterBar';
 import { BrandLogoMarquee } from './components/BrandLogoMarquee';
 import { CatalogSection } from './components/CatalogSection';
 import { ClientPlaques } from './components/ClientPlaques';
@@ -117,6 +117,8 @@ export default function App() {
   const [quoteNotes, setQuoteNotes] = useState(initialBuyerDetails.notes);
   const [brokenImageUrls, setBrokenImageUrls] = useState<Set<string>>(() => new Set());
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [isStickySearchVisible, setIsStickySearchVisible] = useState(false);
+  const heroSearchRef = useRef<HTMLDivElement | null>(null);
   const lastTrackedEmptySearchRef = useRef<string>('');
 
   const t = TRANSLATIONS[language];
@@ -356,6 +358,26 @@ export default function App() {
     }
     document.documentElement.lang = language;
   }, [language]);
+
+  // Reveal compact sticky search bar once hero search card scrolls behind the 64px top navbar
+  useEffect(() => {
+    const target = heroSearchRef.current;
+    if (!target || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry) return;
+        setIsStickySearchVisible(!entry.isIntersecting && entry.boundingClientRect.bottom <= 65);
+      },
+      {
+        rootMargin: '-64px 0px 0px 0px',
+        threshold: 0,
+      },
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, []);
 
   // Lock background page scroll while any modal or drawer is open
   const hasOpenOverlay = Boolean(activeModalGroup || quoteDrawerOpen || inquirySheetOpen);
@@ -671,9 +693,30 @@ export default function App() {
     setPopularOnly(false);
   };
 
-  const scrollToCatalog = () => {
-    document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
-  };
+  const scrollToCatalog = useCallback((onlyIfOutsideCatalog = false) => {
+    const catalogEl = document.getElementById('catalog');
+    if (!catalogEl) return;
+
+    const stickyOffset = 124;
+    const rect = catalogEl.getBoundingClientRect();
+
+    if (onlyIfOutsideCatalog) {
+      const isAlreadyViewingCatalog =
+        rect.top <= stickyOffset + 40 && rect.bottom >= stickyOffset + 120;
+      if (isAlreadyViewingCatalog) {
+        return;
+      }
+    }
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const targetTop = Math.max(0, window.scrollY + rect.top - stickyOffset);
+    window.scrollTo({
+      top: targetTop,
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    });
+  }, []);
 
   const handleSelectBrandFromMarquee = (brand: BrandFilter) => {
     if (brand !== 'All Brands') {
@@ -715,6 +758,19 @@ export default function App() {
         onOpenQuote={() => setQuoteDrawerOpen(true)}
       />
 
+      <CompactStickySearchBar
+        t={t}
+        visible={isStickySearchVisible}
+        searchQuery={searchInput}
+        onSearchChange={setSearchInput}
+        onImmediateSearch={applyImmediateSearch}
+        onSubmitSearch={handleHeroSearchSubmit}
+        selectedCategory={selectedCategory}
+        onCategoryChange={setSelectedCategory}
+        categories={categoriesWithCounts}
+        onShowResults={() => scrollToCatalog(true)}
+      />
+
       <main className="flex-1 no-print">
         {/* 1. Deep Forest Green Hero with FIND HARDWARE Search Bar completely inside */}
         <Hero t={t}>
@@ -729,7 +785,8 @@ export default function App() {
             selectedCategory={selectedCategory}
             onCategoryChange={setSelectedCategory}
             categories={categoriesWithCounts}
-            onShowResults={scrollToCatalog}
+            onShowResults={() => scrollToCatalog(false)}
+            wrapperRef={heroSearchRef}
           />
         </Hero>
 

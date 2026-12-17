@@ -344,7 +344,7 @@ export function CatalogSection({
     <section
       id="catalog"
       data-testid="catalog-section"
-      className="cv-auto scroll-mt-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-12 pb-20 sm:pb-14"
+      className="cv-auto scroll-mt-32 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-12 pb-20 sm:pb-14"
     >
       {/* Heading + Sync Indicator + Single Muted Pricing Caption */}
       <div className="mb-5">
