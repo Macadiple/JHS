@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CATALOG_ITEMS, type CatalogItem } from '../data/catalog';
+import {
+  CATALOG_ITEMS,
+  PROJECT_BUNDLES,
+  resolveProjectBundleItems,
+  type CatalogItem,
+} from '../data/catalog';
 import { TRANSLATIONS } from '../data/translations';
 import {
   buildStandalonePrintableHtml,
@@ -1524,6 +1529,78 @@ test('Printable Inquiry Sheet renders compact variant thumbnails, per-variant br
   assert.equal((html.match(/<div class="item-thumb">/g) ?? []).length, 3);
   assert.equal((html.match(/<div class="item-brand">/g) ?? []).length, 2);
 });
+
+test('PROJECT_BUNDLES match strictly by exact Product Name (case-insensitive) regardless of SL No sorting and skip missing items gracefully', () => {
+  // Alphabetically sorted CSV with completely different SL numbers than offline seed
+  const sortedCsv = [
+    'SL No,Category,Product Name,Unit,Status',
+    '01,Tools,Adjustable Wrench,Piece,In Stock',
+    '02,Locks,albion door cylinder lock,Piece,In Stock',
+    '18,Door Fittings,Concealed Hinges (Uberarch),Pair,In Stock',
+    '28,Cutting,Cutting & Grinding Disc (Tata),Piece,In Stock',
+    '31,Door Fittings,Door Closer,Piece,In Stock',
+    '41,Door Fittings,Door Hinges (Stainless Steel),Pair,In Stock',
+    '43,Door Fittings,Door Magnetic Holder,Piece,In Stock',
+    '47,Locks,Drawer Lock,Piece,In Stock',
+    '48,Door Fittings,Drawer Slides / Channel,Pair,In Stock',
+    '58,Adhesives,Fevicol-SH Glue,Tin,In Stock',
+    '59,Cutting,"Flap Disc 4""",Piece,In Stock',
+    '93,Cutting,Steel Wire Brush,Piece,In Stock',
+    '96,Door Fittings,Tower Bolt (Stainless Steel),Piece,In Stock',
+    '99,Adhesives,WD-40 Luboil (Lubricant Spray),Can,In Stock',
+    '100,Tools,Welding Holder,Piece,In Stock',
+    '101,Nails,Wood Screw,Box,In Stock',
+  ].join('\n');
+
+  const liveItems = parseGoogleSheetCsv(sortedCsv, CATALOG_ITEMS);
+
+  const b1 = resolveProjectBundleItems(PROJECT_BUNDLES[0], liveItems);
+  assert.deepEqual(
+    b1.map((i) => i.name),
+    [
+      'albion door cylinder lock',
+      'Door Hinges (Stainless Steel)',
+      'Door Closer',
+      'Tower Bolt (Stainless Steel)',
+      'Door Magnetic Holder',
+    ],
+  );
+
+  const b2 = resolveProjectBundleItems(PROJECT_BUNDLES[1], liveItems);
+  assert.deepEqual(
+    b2.map((i) => i.name),
+    [
+      'Fevicol-SH Glue',
+      'Concealed Hinges (Uberarch)',
+      'Drawer Slides / Channel',
+      'Wood Screw',
+      'Drawer Lock',
+    ],
+  );
+
+  const b3 = resolveProjectBundleItems(PROJECT_BUNDLES[2], liveItems);
+  assert.deepEqual(
+    b3.map((i) => i.name),
+    [
+      'Cutting & Grinding Disc (Tata)',
+      'Flap Disc 4"',
+      'Welding Holder',
+      'Steel Wire Brush',
+      'WD-40 Luboil (Lubricant Spray)',
+    ],
+  );
+
+  // If items are missing from the live sheet (even if their old SL numbers exist on other items!), skip them gracefully
+  const partialLive = liveItems.filter(
+    (item) => item.name !== 'Door Closer' && item.name !== 'Drawer Lock',
+  );
+  const partialB1 = resolveProjectBundleItems(PROJECT_BUNDLES[0], partialLive);
+  assert.equal(partialB1.length, 4);
+  assert.ok(!partialB1.some((i) => i.name === 'Adjustable Wrench'));
+  const partialB2 = resolveProjectBundleItems(PROJECT_BUNDLES[1], partialLive);
+  assert.equal(partialB2.length, 4);
+});
+
 
 
 

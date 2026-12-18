@@ -1001,23 +1001,26 @@ export function getRelatedGroupedProducts(
       tryAddRef(ref);
     }
   } else {
-    // Fallback to sibling items from PROJECT_BUNDLES if this product is in one
-    const targetIds = new Set(targetGroup.variants.map((v) => v.itemId.toLowerCase()));
-    const targetSls = new Set(
-      targetGroup.variants.map((v) => normalizeSlRef(v.slNo)).filter(Boolean),
+    // Fallback to sibling items from PROJECT_BUNDLES matched strictly by Product Name
+    const targetNames = new Set(
+      [
+        normalizeLookupName(targetGroup.name),
+        ...targetGroup.variants.map((v) => normalizeLookupName(v.name)),
+      ].filter(Boolean),
     );
 
     for (const bundle of PROJECT_BUNDLES) {
-      const inBundle =
-        bundle.itemIds.some((id) => targetIds.has(id.toLowerCase())) ||
-        bundle.itemCodes.some((code) => targetSls.has(normalizeSlRef(code)));
+      const inBundle = bundle.itemNames.some((candidates) =>
+        candidates.some((candidate) => targetNames.has(normalizeLookupName(candidate))),
+      );
       if (!inBundle) continue;
 
-      for (const code of bundle.itemCodes) {
-        tryAddRef(code);
-      }
-      for (const id of bundle.itemIds) {
-        tryAddRef(id);
+      for (const candidates of bundle.itemNames) {
+        for (const candidate of candidates) {
+          const prevResolved = seenGroupIds.size;
+          tryAddRef(candidate);
+          if (seenGroupIds.size > prevResolved) break;
+        }
       }
     }
   }

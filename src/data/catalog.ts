@@ -145,8 +145,8 @@ export interface ProjectBundle {
   code: string;
   title: string;
   summary: string;
-  itemIds: string[];
-  itemCodes: string[];
+  /** Ordered exact-name candidate lists (case-insensitive) for each item slot in the bundle */
+  itemNames: ReadonlyArray<readonly string[]>;
 }
 
 export interface VerifiedClient {
@@ -449,12 +449,46 @@ export const CATALOG_BY_ID: Record<string, CatalogItem> = Object.fromEntries(
   CATALOG_ITEMS.map((item) => [item.id, item]),
 );
 
-function findItemIdByCode(code: string): string {
-  const found = CATALOG_ITEMS.find((item) => item.itemCode === code);
-  if (!found) {
-    throw new Error(`Missing catalog item code: ${code}`);
+function normalizeBundleProductName(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/**
+ * Resolves a project bundle's items against the active catalogue strictly by exact
+ * Product Name (case-insensitive) — never by SL No, so Google Sheet sorts or
+ * renumbering can never scramble bundle contents. Missing items are skipped cleanly.
+ */
+export function resolveProjectBundleItems(
+  bundle: ProjectBundle,
+  items: readonly CatalogItem[],
+): CatalogItem[] {
+  const byExactName = new Map<string, CatalogItem>();
+  for (const item of items) {
+    const key = normalizeBundleProductName(item.name);
+    if (key && !byExactName.has(key)) {
+      byExactName.set(key, item);
+    }
   }
-  return found.id;
+
+  const resolved: CatalogItem[] = [];
+  const seenIds = new Set<string>();
+
+  for (const candidates of bundle.itemNames) {
+    let matched: CatalogItem | undefined;
+    for (const candidate of candidates) {
+      const found = byExactName.get(normalizeBundleProductName(candidate));
+      if (found) {
+        matched = found;
+        break;
+      }
+    }
+    if (matched && !seenIds.has(matched.id)) {
+      seenIds.add(matched.id);
+      resolved.push(matched);
+    }
+  }
+
+  return resolved;
 }
 
 export const PROJECT_BUNDLES: ProjectBundle[] = [
@@ -464,14 +498,13 @@ export const PROJECT_BUNDLES: ProjectBundle[] = [
     title: 'Door Installation Kit',
     summary:
       'Cylinder lock, 4" stainless steel hinges, door closer, stainless steel tower bolt, and magnetic holder for complete door fitting.',
-    itemIds: [
-      findItemIdByCode('01'),
-      findItemIdByCode('51'),
-      findItemIdByCode('24'),
-      findItemIdByCode('78'),
-      findItemIdByCode('31'),
+    itemNames: [
+      ['Albion Door Cylinder Lock', 'Door Cylindrical Lock (All)'],
+      ['Door Hinges (Stainless Steel)', 'Hinges 4" Stainless Steel (3mm)'],
+      ['Door Closer'],
+      ['Tower Bolt (Stainless Steel)'],
+      ['Door Magnetic Holder'],
     ],
-    itemCodes: ['01', '51', '24', '78', '31'],
   },
   {
     id: 'bundle-woodwork-cabinet',
@@ -479,14 +512,13 @@ export const PROJECT_BUNDLES: ProjectBundle[] = [
     title: 'Woodwork & Cabinet Kit',
     summary:
       'Fevicol-SH wood adhesive, Albion concealed hinges, drawer channels, wood screws, and drawer lock for cabinetry and joinery.',
-    itemIds: [
-      findItemIdByCode('34'),
-      findItemIdByCode('18'),
-      findItemIdByCode('33'),
-      findItemIdByCode('76'),
-      findItemIdByCode('33A'),
+    itemNames: [
+      ['Fevicol-SH Glue'],
+      ['Concealed Hinges (Albion)', 'Concealed Hinges (Uberarch)'],
+      ['Drawer Slides / Channel', 'Drawer Channel / Slide'],
+      ['Wood Screw', 'Wood Screws'],
+      ['Drawer Lock'],
     ],
-    itemCodes: ['34', '18', '33', '76', '33A'],
   },
   {
     id: 'bundle-metalwork-site',
@@ -494,14 +526,13 @@ export const PROJECT_BUNDLES: ProjectBundle[] = [
     title: 'Metalwork & Fabrication Kit',
     summary:
       'Tata cutting & grinding discs, 4" flap disc, welding holder, steel wire brush, and WD-40 spray for workshop and site fabrication.',
-    itemIds: [
-      findItemIdByCode('10'),
-      findItemIdByCode('44'),
-      findItemIdByCode('82'),
-      findItemIdByCode('73'),
-      findItemIdByCode('83'),
+    itemNames: [
+      ['Cutting & Grinding Disc (Tata)'],
+      ['Flap Disc 4"', 'Flap Disc'],
+      ['Welding Holder'],
+      ['Steel Wire Brush'],
+      ['WD-40 Luboil (Lubricant Spray)', 'WD-40'],
     ],
-    itemCodes: ['10', '44', '82', '73', '83'],
   },
 ];
 

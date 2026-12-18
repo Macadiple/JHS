@@ -6,8 +6,8 @@ import {
   PackagePlus,
 } from 'lucide-react';
 import {
-  CATALOG_ITEMS,
   PROJECT_BUNDLES,
+  resolveProjectBundleItems,
   type CatalogItem,
   type UnitOption,
 } from '../data/catalog';
@@ -46,27 +46,19 @@ export function TradeSection({
   onAddMultipleToQuote,
   onNotify,
 }: TradeSectionProps) {
-  const catalogByCode = useMemo(() => {
-    const map = new Map<string, CatalogItem>();
-    for (const item of CATALOG_ITEMS) {
-      map.set(item.itemCode.trim().toUpperCase(), item);
-    }
-    for (const item of catalogItems) {
-      map.set(item.itemCode.trim().toUpperCase(), item);
-    }
-    return map;
-  }, [catalogItems]);
-
-  // Track selected item codes per bundle (all checked by default)
-  const [bundleSelections, setBundleSelections] = useState<Record<string, Record<string, boolean>>>(
-    () => {
-      const initial: Record<string, Record<string, boolean>> = {};
-      for (const bundle of PROJECT_BUNDLES) {
-        initial[bundle.id] = Object.fromEntries(bundle.itemCodes.map((code) => [code, true]));
-      }
-      return initial;
-    },
+  const resolvedBundles = useMemo(
+    () =>
+      PROJECT_BUNDLES.map((bundle) => ({
+        bundle,
+        items: resolveProjectBundleItems(bundle, catalogItems),
+      })),
+    [catalogItems],
   );
+
+  // Track user checkbox overrides per bundle by normalized product name (all checked by default)
+  const [bundleSelections, setBundleSelections] = useState<
+    Record<string, Record<string, boolean>>
+  >({});
 
   // Trade Enquiries form state
   const [name, setName] = useState('');
@@ -80,21 +72,25 @@ export function TradeSection({
     mailtoHref: string;
   } | null>(null);
 
-  const toggleBundleItem = (bundleId: string, itemCode: string) => {
+  const getItemSelectionKey = (item: CatalogItem): string =>
+    item.name.trim().replace(/\s+/g, ' ').toLowerCase();
+
+  const isBundleItemChecked = (bundleId: string, item: CatalogItem): boolean =>
+    bundleSelections[bundleId]?.[getItemSelectionKey(item)] ?? true;
+
+  const toggleBundleItem = (bundleId: string, item: CatalogItem) => {
+    const key = getItemSelectionKey(item);
     setBundleSelections((prev) => ({
       ...prev,
       [bundleId]: {
         ...prev[bundleId],
-        [itemCode]: !prev[bundleId]?.[itemCode],
+        [key]: !(prev[bundleId]?.[key] ?? true),
       },
     }));
   };
 
-  const handleAddBundle = (bundleId: string, bundleTitle: string, itemCodes: string[]) => {
-    const selected = itemCodes
-      .filter((code) => bundleSelections[bundleId]?.[code])
-      .map((code) => catalogByCode.get(code.toUpperCase()))
-      .filter((item): item is CatalogItem => Boolean(item));
+  const handleAddBundle = (bundleId: string, bundleTitle: string, bundleItems: CatalogItem[]) => {
+    const selected = bundleItems.filter((item) => isBundleItemChecked(bundleId, item));
 
     if (selected.length === 0) {
       onNotify(
@@ -207,12 +203,9 @@ export function TradeSection({
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {PROJECT_BUNDLES.map((bundle) => {
-              const items = bundle.itemCodes
-                .map((code) => catalogByCode.get(code.toUpperCase()))
-                .filter((item): item is CatalogItem => Boolean(item));
-              const checkedCount = items.filter(
-                (item) => bundleSelections[bundle.id]?.[item.itemCode],
+            {resolvedBundles.map(({ bundle, items }) => {
+              const checkedCount = items.filter((item) =>
+                isBundleItemChecked(bundle.id, item),
               ).length;
 
               return (
@@ -239,16 +232,16 @@ export function TradeSection({
 
                     <div className="mt-5 pt-4 border-t border-white/10 space-y-2.5">
                       {items.map((item) => {
-                        const checked = Boolean(bundleSelections[bundle.id]?.[item.itemCode]);
+                        const checked = isBundleItemChecked(bundle.id, item);
                         return (
                           <label
-                            key={item.itemCode}
+                            key={item.id}
                             className="flex items-start gap-2.5 cursor-pointer text-xs sm:text-[13px] text-[#F7F4EC]/90 hover:text-white"
                           >
                             <input
                               type="checkbox"
                               checked={checked}
-                              onChange={() => toggleBundleItem(bundle.id, item.itemCode)}
+                              onChange={() => toggleBundleItem(bundle.id, item)}
                               className="mt-0.5 w-4 h-4 rounded border-white/30 accent-[#C1292E] shrink-0"
                             />
                             <span className="flex-1 leading-snug">
@@ -267,7 +260,7 @@ export function TradeSection({
 
                   <button
                     type="button"
-                    onClick={() => handleAddBundle(bundle.id, bundle.title, bundle.itemCodes)}
+                    onClick={() => handleAddBundle(bundle.id, bundle.title, items)}
                     className="cursor-hammer mt-6 w-full min-h-[44px] h-11 bg-[#C1292E] hover:bg-[#9E1E22] text-white font-semibold text-xs sm:text-sm px-4 rounded-md transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <PackagePlus className="w-4 h-4 shrink-0" aria-hidden="true" />
