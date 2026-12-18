@@ -95,20 +95,26 @@ export function VariantSelector({
 }: VariantSelectorProps) {
   if (group.variants.length <= 1) return null;
 
-  const materialOptions = getGroupMaterialOptions(group);
+  const rawMaterialOptions = getGroupMaterialOptions(group);
   const colourOptions = getGroupColourOptions(group);
+  const colourSetLower = new Set(colourOptions.map((c) => c.trim().toLowerCase()));
+  const materialOptions = rawMaterialOptions.filter((mat) => {
+    const trimmed = mat.trim();
+    if (!trimmed) return false;
+    if (
+      /^(?:sizes?|thickness(?:es)?|(?:group|overview)\s*(?:photo|image))\s*:/i.test(trimmed)
+    ) {
+      return false;
+    }
+    if (colourSetLower.has(trimmed.toLowerCase())) {
+      return false;
+    }
+    return true;
+  });
 
-  const hasDistinctVariantLabels =
-    new Set(
-      group.variants
-        .map((v) => v.label.trim().toLowerCase())
-        .filter((lbl) => Boolean(lbl) && lbl !== group.name.trim().toLowerCase()),
-    ).size > 1;
-
-  const showMaterialRow =
-    group.hasMultipleMaterials ||
-    (!group.hasMultipleColours && group.variants.length > 1 && hasDistinctVariantLabels);
-  const showColourRow = group.hasMultipleColours;
+  const showMaterialRow = materialOptions.length > 1;
+  const showColourRow =
+    colourOptions.length > 1 && !(group.hasRedundantColours && showMaterialRow);
   if (!showMaterialRow && !showColourRow) return null;
   const showResetButton = Boolean(group.overviewImage && !isOverviewMode && onResetOverview);
 
@@ -126,7 +132,7 @@ export function VariantSelector({
       ? 'space-y-2.5'
       : 'mt-3 pt-3 border-t border-[#DDD7C8]/75 space-y-2';
 
-  const optionCount = showColourRow ? colourOptions.length : group.variants.length;
+  const optionCount = showColourRow ? colourOptions.length : materialOptions.length;
   const resetPillLabel =
     language === 'bn'
       ? optionCount === 2
@@ -163,81 +169,49 @@ export function VariantSelector({
             {!showColourRow && resetButtonNode}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            {materialOptions.length > 1
-              ? materialOptions.map((material) => {
-                  const isSelected = !isOverviewMode && activeVariant.material === material;
-                  const matchingVariants = group.variants.filter((v) => v.material === material);
-                  const allOutOfStock =
-                    matchingVariants.length > 0 && matchingVariants.every((v) => v.isOutOfStock);
+            {materialOptions.map((material) => {
+              const isSelected = !isOverviewMode && activeVariant.material === material;
+              const matchingVariants = group.variants.filter((v) => v.material === material);
+              const allOutOfStock =
+                matchingVariants.length > 0 && matchingVariants.every((v) => v.isOutOfStock);
 
-                  return (
-                    <button
-                      key={material}
-                      type="button"
-                      data-testid="variant-pill"
-                      data-variant-value={material}
-                      aria-pressed={isSelected}
-                      onClick={() =>
-                        onSelectVariant(
-                          selectVariantByMaterial(
-                            group,
-                            material,
-                            isOverviewMode ? undefined : activeVariant.colour,
-                          ),
-                        )
-                      }
-                      className={`cursor-pointer border font-semibold transition-all duration-150 whitespace-nowrap inline-flex items-center gap-1 ${buttonSizing} ${
-                        isSelected
-                          ? 'bg-[#1B4332] text-[#F7F4EC] border-[#1B4332] shadow-xs'
-                          : allOutOfStock
-                            ? 'bg-[#C1292E]/5 text-[#161917]/75 border-[#C1292E]/30 hover:border-[#C1292E]'
-                            : 'bg-[#F7F4EC]/85 text-[#161917] border-[#DDD7C8] hover:border-[#1B4332] hover:bg-white'
-                      }`}
-                    >
-                      <span>{material}</span>
-                      {isSelected && (
-                        <Check className="w-3 h-3 text-[#F7F4EC] shrink-0" aria-hidden="true" />
-                      )}
-                      {allOutOfStock && !isSelected && (
-                        <span
-                          className="w-1.5 h-1.5 rounded-full bg-[#C1292E] shrink-0"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </button>
-                  );
-                })
-              : group.variants.map((variant) => {
-                  const isSelected = !isOverviewMode && activeVariant.id === variant.id;
-                  return (
-                    <button
-                      key={variant.id}
-                      type="button"
-                      data-testid="variant-pill"
-                      data-variant-value={variant.label}
-                      aria-pressed={isSelected}
-                      onClick={() => onSelectVariant(variant)}
-                      className={`cursor-pointer border font-semibold transition-all duration-150 whitespace-nowrap inline-flex items-center gap-1 ${buttonSizing} ${
-                        isSelected
-                          ? 'bg-[#1B4332] text-[#F7F4EC] border-[#1B4332] shadow-xs'
-                          : variant.isOutOfStock
-                            ? 'bg-[#C1292E]/5 text-[#161917]/75 border-[#C1292E]/30 hover:border-[#C1292E]'
-                            : 'bg-[#F7F4EC]/85 text-[#161917] border-[#DDD7C8] hover:border-[#1B4332] hover:bg-white'
-                      }`}
-                    >
-                      <span>{variant.label}</span>
-                      {isSelected && (
-                        <Check className="w-3 h-3 text-[#F7F4EC] shrink-0" aria-hidden="true" />
-                      )}
-                      {variant.isOutOfStock && !isSelected && (
-                        <span
-                          className="w-1.5 h-1.5 rounded-full bg-[#C1292E] shrink-0"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </button>
-                  );
-                })}
+              return (
+                <button
+                  key={material}
+                  type="button"
+                  data-testid="variant-pill"
+                  data-variant-value={material}
+                  aria-pressed={isSelected}
+                  onClick={() =>
+                    onSelectVariant(
+                      selectVariantByMaterial(
+                        group,
+                        material,
+                        isOverviewMode ? undefined : activeVariant.colour,
+                      ),
+                    )
+                  }
+                  className={`cursor-pointer border font-semibold transition-all duration-150 whitespace-nowrap inline-flex items-center gap-1 ${buttonSizing} ${
+                    isSelected
+                      ? 'bg-[#1B4332] text-[#F7F4EC] border-[#1B4332] shadow-xs'
+                      : allOutOfStock
+                        ? 'bg-[#C1292E]/5 text-[#161917]/75 border-[#C1292E]/30 hover:border-[#C1292E]'
+                        : 'bg-[#F7F4EC]/85 text-[#161917] border-[#DDD7C8] hover:border-[#1B4332] hover:bg-white'
+                  }`}
+                >
+                  <span>{material}</span>
+                  {isSelected && (
+                    <Check className="w-3 h-3 text-[#F7F4EC] shrink-0" aria-hidden="true" />
+                  )}
+                  {allOutOfStock && !isSelected && (
+                    <span
+                      className="w-1.5 h-1.5 rounded-full bg-[#C1292E] shrink-0"
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

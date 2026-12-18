@@ -510,21 +510,146 @@ export function extractSheetColours(
 
 const EMPTY_SPEC_PLACEHOLDER = /^(?:-+|—+|n\/?a|none|null)$/i;
 
+function dedupeOrderedTokens(rawList: string): string[] | undefined {
+  const parts = rawList
+    .split(/\s*[,،]\s*/)
+    .map((p) => p.trim().replace(/\s+/g, ' '))
+    .filter((p) => Boolean(p) && !EMPTY_SPEC_PLACEHOLDER.test(p));
+
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const part of parts) {
+    const key = part.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      unique.push(part);
+    }
+  }
+  return unique.length > 0 ? unique : undefined;
+}
+
+export interface ParsedSheetNoteSpecs {
+  availableSizes?: string[];
+  availableThicknesses?: string[];
+  groupOverviewImage?: string;
+  cleanedNote?: string;
+  hasStructuredTokens: boolean;
+}
+
+/**
+ * Parses optional pipe-separated structured metadata tokens from a Google Sheet
+ * Notes (or Material / Spec) cell, such as:
+ *   `Sizes: 3", 4", 5", 6", 8" | Thickness: 3mm, 4mm, 5mm | Group photo: /products/door-hinges-all.jpg`
+ * Returns structured `availableSizes`, `availableThicknesses`, `groupOverviewImage`,
+ * and the remaining customer-facing `cleanedNote` with metadata tokens stripped.
+ * Never invents defaults for products that do not list Sizes or Thickness.
+ */
+export function parseSheetNoteSpecs(rawNote?: string): ParsedSheetNoteSpecs {
+  const trimmed = (rawNote ?? '').trim();
+  if (!trimmed) {
+    return { hasStructuredTokens: false };
+  }
+
+  const segments = trimmed
+    .split(/\s*\|\s*/)
+    .map((segment) => segment.trim())
+    .filter(Boolean);
+
+  let availableSizes: string[] | undefined;
+  let availableThicknesses: string[] | undefined;
+  let groupOverviewImage: string | undefined;
+  let hasStructuredTokens = false;
+  const remaining: string[] = [];
+
+  for (const segment of segments) {
+    const sizesMatch = segment.match(/^sizes?\s*:\s*(.+)$/i);
+    if (sizesMatch) {
+      const parsed = dedupeOrderedTokens(sizesMatch[1]);
+      if (parsed) {
+        availableSizes = availableSizes
+          ? Array.from(new Set([...availableSizes, ...parsed]))
+          : parsed;
+      }
+      hasStructuredTokens = true;
+      continue;
+    }
+
+    const thicknessMatch = segment.match(/^thickness(?:es)?\s*:\s*(.+)$/i);
+    if (thicknessMatch) {
+      const parsed = dedupeOrderedTokens(thicknessMatch[1]);
+      if (parsed) {
+        availableThicknesses = availableThicknesses
+          ? Array.from(new Set([...availableThicknesses, ...parsed]))
+          : parsed;
+      }
+      hasStructuredTokens = true;
+      continue;
+    }
+
+    const groupPhotoMatch = segment.match(/^(?:group|overview)\s*(?:photo|image)\s*:\s*(.+)$/i);
+    if (groupPhotoMatch) {
+      const normalized = normalizeProductImageUrl(groupPhotoMatch[1]);
+      if (normalized) {
+        groupOverviewImage = normalized;
+      }
+      hasStructuredTokens = true;
+      continue;
+    }
+
+    remaining.push(segment);
+  }
+
+  const cleanedNote =
+    remaining.length > 0 ? cleanCustomerNote(remaining.join(' | ')) : undefined;
+
+  return {
+    ...(availableSizes ? { availableSizes } : {}),
+    ...(availableThicknesses ? { availableThicknesses } : {}),
+    ...(groupOverviewImage ? { groupOverviewImage } : {}),
+    ...(cleanedNote ? { cleanedNote } : {}),
+    hasStructuredTokens,
+  };
+}
+
 /**
  * Extracts explicit non-empty Material / Spec values from the sheet.
  * Supports single values (e.g. `Stainless Steel 4" (3mm)`) or comma/pipe-separated
- * lists (e.g. `32mm, 50mm, 63mm`). Returns `{}` when blank or placeholder-only.
+ * lists (e.g. `32mm, 50mm, 63mm`). Strips structured `Sizes:` / `Thickness:` /
+ * `Group photo:` metadata if ever pasted into `Material / Spec` and returns them
+ * separately so they never clutter card Material / Spec chips.
  */
 export function extractSheetMaterialSpecs(rawMaterial?: string): {
   material?: string;
   materialOptions?: string[];
+  availableSizes?: string[];
+  availableThicknesses?: string[];
+  groupOverviewImage?: string;
 } {
   const trimmed = (rawMaterial ?? '').trim();
   if (!trimmed || EMPTY_SPEC_PLACEHOLDER.test(trimmed)) {
     return {};
   }
 
-  const parts = trimmed
+  const noteParsed = parseSheetNoteSpecs(trimmed);
+  const materialSource = noteParsed.hasStructuredTokens
+    ? (noteParsed.cleanedNote ?? '')
+    : trimmed;
+
+  const extraSpecs = {
+    ...(noteParsed.availableSizes ? { availableSizes: noteParsed.availableSizes } : {}),
+    ...(noteParsed.availableThicknesses
+      ? { availableThicknesses: noteParsed.availableThicknesses }
+      : {}),
+    ...(noteParsed.groupOverviewImage
+      ? { groupOverviewImage: noteParsed.groupOverviewImage }
+      : {}),
+  };
+
+  if (!materialSource || EMPTY_SPEC_PLACEHOLDER.test(materialSource)) {
+    return extraSpecs;
+  }
+
+  const parts = materialSource
     .split(/\s*[,|]\s*/)
     .map((p) => p.trim())
     .filter((p) => Boolean(p) && !EMPTY_SPEC_PLACEHOLDER.test(p));
@@ -540,12 +665,12 @@ export function extractSheetMaterialSpecs(rawMaterial?: string): {
   }
 
   if (unique.length === 1) {
-    return { material: unique[0] };
+    return { material: unique[0], ...extraSpecs };
   }
   if (unique.length > 1) {
-    return { materialOptions: unique };
+    return { materialOptions: unique, ...extraSpecs };
   }
-  return {};
+  return extraSpecs;
 }
 
 export function extractSheetSizeSpecs(rawSizeSpec?: string): string[] | undefined {
@@ -861,7 +986,10 @@ export function parseGoogleSheetCsv(
     const brand = rawBrand || matchedSeed?.brand || inferBrandFromName(rawName);
 
     const rawNote = cols.notesIdx >= 0 ? row[cols.notesIdx] : undefined;
-    const note = cleanCustomerNote(rawNote) ?? matchedSeed?.note;
+    const parsedNoteSpecs = parseSheetNoteSpecs(rawNote);
+    const note =
+      parsedNoteSpecs.cleanedNote ??
+      (parsedNoteSpecs.hasStructuredTokens ? undefined : matchedSeed?.note);
 
     const rawImageUrl = cols.imageUrlIdx >= 0 ? row[cols.imageUrlIdx] : undefined;
     const image = normalizeProductImageUrl(rawImageUrl);
@@ -872,8 +1000,21 @@ export function parseGoogleSheetCsv(
 
     const parentProduct =
       cols.parentProductIdx >= 0 ? (row[cols.parentProductIdx] ?? '').trim() || undefined : undefined;
+    const rawMaterial = cols.materialIdx >= 0 ? row[cols.materialIdx] : undefined;
+    const {
+      material,
+      materialOptions,
+      availableSizes: materialSizes,
+      availableThicknesses: materialThicknesses,
+      groupOverviewImage: materialOverviewImage,
+    } = extractSheetMaterialSpecs(rawMaterial);
+    const availableSizes = parsedNoteSpecs.availableSizes ?? materialSizes;
+    const availableThicknesses =
+      parsedNoteSpecs.availableThicknesses ?? materialThicknesses;
     const overviewImage =
       explicitOverviewImage ??
+      parsedNoteSpecs.groupOverviewImage ??
+      materialOverviewImage ??
       (image
         ? resolveGroupOverviewImage({
             itemCode,
@@ -881,8 +1022,6 @@ export function parseGoogleSheetCsv(
             parentProduct,
           })
         : undefined);
-    const rawMaterial = cols.materialIdx >= 0 ? row[cols.materialIdx] : undefined;
-    const { material, materialOptions } = extractSheetMaterialSpecs(rawMaterial);
     const rawColour = cols.colourIdx >= 0 ? row[cols.colourIdx] : undefined;
     const rawSizeSpec = cols.sizeSpecIdx >= 0 ? row[cols.sizeSpecIdx] : undefined;
     const sizeSpecOptions = extractSheetSizeSpecs(rawSizeSpec);
@@ -937,6 +1076,8 @@ export function parseGoogleSheetCsv(
       ...(material ? { material } : {}),
       ...(materialOptions ? { materialOptions } : {}),
       ...(sizeSpecOptions ? { sizeSpecOptions } : {}),
+      ...(availableSizes ? { availableSizes } : {}),
+      ...(availableThicknesses ? { availableThicknesses } : {}),
       ...(colour ? { colour } : {}),
       ...(colourOptions ? { colourOptions } : {}),
     });

@@ -10,6 +10,7 @@ import {
 } from '../data/catalog';
 import type { Language, Translations } from '../data/translations';
 import {
+  areAvailableSizesCoveredByVariants,
   getGroupOverviewStockStatus,
   getRelatedGroupedProducts,
   getVariantDisplayDetail,
@@ -36,6 +37,7 @@ interface ProductModalProps {
     unit: UnitOption,
     sizeSpec?: string,
     variant?: ProductVariant,
+    sizeThickness?: { selectedSize?: string; selectedThickness?: string },
   ) => void;
   onImageError?: (failedUrl: string) => void;
 }
@@ -57,6 +59,8 @@ export function ProductModal({
   const [qtyDraft, setQtyDraft] = useState('1');
   const [unit, setUnit] = useState<UnitOption>('Piece');
   const [selectedPreset, setSelectedPreset] = useState<string>('');
+  const [selectedSize, setSelectedSize] = useState<string>('');
+  const [selectedThickness, setSelectedThickness] = useState<string>('');
   const [addedRelatedIds, setAddedRelatedIds] = useState<Record<string, boolean>>({});
   const relatedTimersRef = useRef<Record<string, number>>({});
   const lastOpenedGroupIdRef = useRef<string | null>(null);
@@ -98,6 +102,9 @@ export function ProductModal({
     const resolvedImage = isOverviewMode
       ? group.overviewImage
       : (activeVariant.image ?? group.overviewImage ?? group.image);
+    const activeSizes = activeVariant.availableSizes ?? group.availableSizes;
+    const activeThicknesses =
+      activeVariant.availableThicknesses ?? group.availableThicknesses;
     return {
       id: activeVariant.itemId,
       itemCode: activeVariant.slNo,
@@ -112,19 +119,36 @@ export function ProductModal({
       imageUrl: resolvedImage ?? activeVariant.imageUrl ?? group.imageUrl,
       material: isOverviewMode ? undefined : activeVariant.material,
       sizeSpecOptions: activeVariant.sizeSpecOptions,
+      ...(activeSizes && activeSizes.length > 0 ? { availableSizes: activeSizes } : {}),
+      ...(activeThicknesses && activeThicknesses.length > 0
+        ? { availableThicknesses: activeThicknesses }
+        : {}),
       colour: isOverviewMode ? undefined : activeVariant.colour,
       currentStock: isOverviewMode ? null : activeVariant.currentStock,
     };
   }, [group, activeVariant, isOverviewMode, displayStockStatus, isOutOfStock]);
 
+  const availableSizes = useMemo(() => {
+    const raw = activeCatalogItem?.availableSizes ?? [];
+    if (group && areAvailableSizesCoveredByVariants(group, raw)) {
+      return [];
+    }
+    return raw;
+  }, [activeCatalogItem, group]);
+  const availableThicknesses = useMemo(
+    () => activeCatalogItem?.availableThicknesses ?? [],
+    [activeCatalogItem],
+  );
+  const hasSizeOrThickness = availableSizes.length > 0 || availableThicknesses.length > 0;
+
   const presets = useMemo(() => {
-    if (!activeCatalogItem || !group) return [];
+    if (!activeCatalogItem || !group || hasSizeOrThickness) return [];
     // Multi-material groups already render their sheet Material / Spec buttons in VariantSelector above.
     if (group.hasMultipleMaterials) {
       return activeCatalogItem.sizeSpecOptions ?? [];
     }
     return getSizeSpecPresets(activeCatalogItem, group);
-  }, [activeCatalogItem, group]);
+  }, [activeCatalogItem, group, hasSizeOrThickness]);
 
   const allowedUnits = useMemo<UnitOption[]>(
     () => (activeCatalogItem ? getAllowedUnitsForProduct(activeCatalogItem) : ['Piece']),
@@ -132,6 +156,18 @@ export function ProductModal({
   );
 
   const effectiveUnit: UnitOption = allowedUnits.includes(unit) ? unit : allowedUnits[0];
+  const effectiveSelectedSize =
+    availableSizes.length > 0
+      ? availableSizes.includes(selectedSize)
+        ? selectedSize
+        : availableSizes[0]
+      : '';
+  const effectiveSelectedThickness =
+    availableThicknesses.length > 0
+      ? availableThicknesses.includes(selectedThickness)
+        ? selectedThickness
+        : availableThicknesses[0]
+      : '';
 
   const relatedSuggestions = useMemo(() => {
     if (!group) return [];
@@ -161,6 +197,9 @@ export function ProductModal({
       category: group.category,
       defaultUnit: startVariant.defaultUnit,
     });
+    const startSizes = startVariant.availableSizes ?? group.availableSizes ?? [];
+    const startThicknesses =
+      startVariant.availableThicknesses ?? group.availableThicknesses ?? [];
     setQty(1);
     setQtyDraft('1');
     setUnit(
@@ -169,6 +208,8 @@ export function ProductModal({
         : startAllowed[0],
     );
     setSelectedPreset('');
+    setSelectedSize(startSizes[0] ?? '');
+    setSelectedThickness(startThicknesses[0] ?? '');
   }, [currentGroupId, group, initialVariantId, selectedVariantId]);
 
   useEffect(() => {
@@ -185,6 +226,13 @@ export function ProductModal({
   if (!group || !activeVariant || !activeCatalogItem) return null;
 
   const handleAddRelated = (relGroup: GroupedCatalogProduct, relVariant: ProductVariant) => {
+    const relSizes = relVariant.availableSizes ?? relGroup.availableSizes ?? [];
+    const relThicknesses =
+      relVariant.availableThicknesses ?? relGroup.availableThicknesses ?? [];
+    if (relSizes.length > 0 || relThicknesses.length > 0) {
+      onSelectRelated(relGroup, relVariant.id);
+      return;
+    }
     const relItem: CatalogItem = {
       id: relVariant.itemId,
       itemCode: relVariant.slNo,
@@ -235,6 +283,15 @@ export function ProductModal({
     setUnit(
       nextAllowed.includes(nextVariant.defaultUnit) ? nextVariant.defaultUnit : nextAllowed[0],
     );
+    const nextSizes = nextVariant.availableSizes ?? group.availableSizes ?? [];
+    if (nextSizes.length > 0 && !nextSizes.includes(selectedSize)) {
+      setSelectedSize(nextSizes[0]);
+    }
+    const nextThicknesses =
+      nextVariant.availableThicknesses ?? group.availableThicknesses ?? [];
+    if (nextThicknesses.length > 0 && !nextThicknesses.includes(selectedThickness)) {
+      setSelectedThickness(nextThicknesses[0]);
+    }
     if (selectedPreset) {
       const nextPresets = group.hasMultipleMaterials
         ? (activeCatalogItem.sizeSpecOptions ?? [])
@@ -265,6 +322,12 @@ export function ProductModal({
       effectiveUnit,
       resolvedSpec || undefined,
       isOverviewMode ? undefined : activeVariant,
+      hasSizeOrThickness
+        ? {
+            selectedSize: effectiveSelectedSize || undefined,
+            selectedThickness: effectiveSelectedThickness || undefined,
+          }
+        : undefined,
     );
     onClose();
   };
@@ -415,8 +478,81 @@ export function ProductModal({
             onSubmit={handleSubmit}
             className="bg-white border border-[#DDD7C8] rounded-lg p-4 space-y-4"
           >
-            {/* Optional Size / Spec Selector */}
-            {presets.length > 0 && (
+            {/* Sheet-Driven Size & Thickness Pickers (only shown when defined in Google Sheet) */}
+            {availableSizes.length > 0 && (
+              <div data-testid="modal-size-group">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#161917]/65">
+                    {t.modal.sizeLabel}
+                  </span>
+                </div>
+                <div
+                  className="flex flex-wrap gap-2"
+                  role="group"
+                  aria-label={`${t.modal.sizeLabel} — ${group.name}`}
+                >
+                  {availableSizes.map((size) => {
+                    const active = effectiveSelectedSize === size;
+                    return (
+                      <button
+                        key={size}
+                        type="button"
+                        data-testid="modal-size-option"
+                        data-size-value={size}
+                        onClick={() => setSelectedSize(size)}
+                        aria-pressed={active}
+                        className={`px-3.5 min-h-[38px] py-1.5 text-xs font-semibold rounded-md border transition-colors whitespace-nowrap cursor-pointer ${
+                          active
+                            ? 'bg-[#1B4332] text-[#F7F4EC] border-[#1B4332] shadow-xs'
+                            : 'bg-[#F7F4EC] text-[#161917] border-[#DDD7C8] hover:border-[#1B4332] hover:bg-white'
+                        }`}
+                      >
+                        {size}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {availableThicknesses.length > 0 && (
+              <div data-testid="modal-thickness-group">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#161917]/65">
+                    {t.modal.thicknessLabel}
+                  </span>
+                </div>
+                <div
+                  className="flex flex-wrap gap-2"
+                  role="group"
+                  aria-label={`${t.modal.thicknessLabel} — ${group.name}`}
+                >
+                  {availableThicknesses.map((thickness) => {
+                    const active = effectiveSelectedThickness === thickness;
+                    return (
+                      <button
+                        key={thickness}
+                        type="button"
+                        data-testid="modal-thickness-option"
+                        data-thickness-value={thickness}
+                        onClick={() => setSelectedThickness(thickness)}
+                        aria-pressed={active}
+                        className={`px-3.5 min-h-[38px] py-1.5 text-xs font-semibold rounded-md border transition-colors whitespace-nowrap cursor-pointer ${
+                          active
+                            ? 'bg-[#1B4332] text-[#F7F4EC] border-[#1B4332] shadow-xs'
+                            : 'bg-[#F7F4EC] text-[#161917] border-[#DDD7C8] hover:border-[#1B4332] hover:bg-white'
+                        }`}
+                      >
+                        {thickness}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Optional Size / Spec Selector (when not using structured Size / Thickness) */}
+            {!hasSizeOrThickness && presets.length > 0 && (
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#161917]/65">
@@ -459,7 +595,9 @@ export function ProductModal({
             {/* Quantity & Unit */}
             <div
               className={`grid grid-cols-2 gap-3 ${
-                presets.length > 0 ? 'pt-1 border-t border-[#DDD7C8]/75' : ''
+                hasSizeOrThickness || presets.length > 0
+                  ? 'pt-3 border-t border-[#DDD7C8]/75'
+                  : ''
               }`}
             >
               <div>
@@ -573,7 +711,13 @@ export function ProductModal({
               }`}
             >
               {isOutOfStock && <BellPlus className="w-4 h-4 shrink-0" aria-hidden="true" />}
-              <span>{isOutOfStock ? t.catalog.requestStock : t.modal.requestPriceBtn}</span>
+              <span>
+                {isOutOfStock
+                  ? t.catalog.requestStock
+                  : hasSizeOrThickness
+                    ? t.modal.addToQuoteListBtn
+                    : t.modal.requestPriceBtn}
+              </span>
             </button>
           </form>
 

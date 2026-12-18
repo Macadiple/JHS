@@ -35,6 +35,7 @@ import {
 } from '../utils/catalogLogic';
 import { formatSyncTimestamp } from '../utils/dhakaHours';
 import {
+  doesCardRequireModalSelection,
   getGroupOverviewStockStatus,
   getPreferredVariant,
   getVariantDisplayDetail,
@@ -241,6 +242,15 @@ export function CatalogSection({
       ? `${group.name} — ${selectedVariantDetail}`
       : group.name;
 
+    const activeSizes = activeVariant.availableSizes ?? group.availableSizes ?? [];
+    const activeThicknesses =
+      activeVariant.availableThicknesses ?? group.availableThicknesses ?? [];
+    const needsModalSelection = doesCardRequireModalSelection({
+      group,
+      activeVariant,
+      isOverviewMode,
+    });
+
     const activeItem: CatalogItem = {
       id: activeVariant.itemId,
       itemCode: activeVariant.slNo,
@@ -255,6 +265,8 @@ export function CatalogSection({
       imageUrl: displayImage ?? activeVariant.imageUrl ?? group.imageUrl,
       material: isOverviewMode ? undefined : activeVariant.material,
       colour: isOverviewMode ? undefined : activeVariant.colour,
+      ...(activeSizes.length > 0 ? { availableSizes: activeSizes } : {}),
+      ...(activeThicknesses.length > 0 ? { availableThicknesses: activeThicknesses } : {}),
       currentStock: isOverviewMode ? null : activeVariant.currentStock,
     };
 
@@ -262,13 +274,15 @@ export function CatalogSection({
     const cardUnit: UnitOption = allowedUnits.includes(activeItem.defaultUnit)
       ? activeItem.defaultUnit
       : allowedUnits[0];
-    const matchingQuoteIndex = findMatchingQuoteEntryIndex(quoteEntries, {
-      itemId: activeItem.id,
-      slNo: activeItem.itemCode,
-      material: activeItem.material,
-      colour: activeItem.colour,
-      unit: cardUnit,
-    });
+    const matchingQuoteIndex = needsModalSelection
+      ? -1
+      : findMatchingQuoteEntryIndex(quoteEntries, {
+          itemId: activeItem.id,
+          slNo: activeItem.itemCode,
+          material: activeItem.material,
+          colour: activeItem.colour,
+          unit: cardUnit,
+        });
     const inQuoteQty = matchingQuoteIndex >= 0 ? quoteEntries[matchingQuoteIndex].qty : 0;
 
     return {
@@ -281,6 +295,7 @@ export function CatalogSection({
       displayProductTitle,
       activeItem,
       cardUnit,
+      needsModalSelection,
       matchingQuoteIndex,
       inQuoteQty,
     };
@@ -770,11 +785,12 @@ export function CatalogSection({
               displayProductTitle,
               activeItem,
               cardUnit,
+              needsModalSelection,
               matchingQuoteIndex,
               inQuoteQty,
             } = resolveGroupState(group);
             if (!activeItem.image) return null;
-            const isInQuote = matchingQuoteIndex >= 0 && inQuoteQty > 0;
+            const isInQuote = !needsModalSelection && matchingQuoteIndex >= 0 && inQuoteQty > 0;
             const inQuoteQtyLabel =
               language === 'bn' ? toBengaliDigits(inQuoteQty) : String(inQuoteQty);
 
@@ -944,13 +960,17 @@ export function CatalogSection({
                       type="button"
                       data-testid={isOutOfStock ? 'request-stock-btn' : 'add-to-quote-btn'}
                       data-added="false"
-                      onClick={() =>
+                      onClick={() => {
+                        if (needsModalSelection) {
+                          onOpenDetails(group, isOverviewMode ? undefined : activeVariant.id);
+                          return;
+                        }
                         handleCardRequestPrice(
                           activeItem,
                           isOverviewMode ? undefined : activeVariant,
                           cardUnit,
-                        )
-                      }
+                        );
+                      }}
                       aria-label={`${
                         isOutOfStock ? t.catalog.requestStock : t.catalog.requestPrice
                       } for ${displayProductTitle}`}
@@ -1013,11 +1033,13 @@ export function CatalogSection({
                     displayProductTitle,
                     activeItem,
                     cardUnit,
+                    needsModalSelection,
                     matchingQuoteIndex,
                     inQuoteQty,
                   } = resolveGroupState(group);
                   if (!activeItem.image) return null;
-                  const isInQuote = matchingQuoteIndex >= 0 && inQuoteQty > 0;
+                  const isInQuote =
+                    !needsModalSelection && matchingQuoteIndex >= 0 && inQuoteQty > 0;
                   const inQuoteQtyLabel =
                     language === 'bn' ? toBengaliDigits(inQuoteQty) : String(inQuoteQty);
 
@@ -1169,13 +1191,20 @@ export function CatalogSection({
                               type="button"
                               data-testid={isOutOfStock ? 'request-stock-btn' : 'add-to-quote-btn'}
                               data-added="false"
-                              onClick={() =>
+                              onClick={() => {
+                                if (needsModalSelection) {
+                                  onOpenDetails(
+                                    group,
+                                    isOverviewMode ? undefined : activeVariant.id,
+                                  );
+                                  return;
+                                }
                                 handleCardRequestPrice(
                                   activeItem,
                                   isOverviewMode ? undefined : activeVariant,
                                   cardUnit,
-                                )
-                              }
+                                );
+                              }}
                               aria-label={`${
                                 isOutOfStock ? t.catalog.requestStock : t.catalog.requestPrice
                               } for ${displayProductTitle}`}

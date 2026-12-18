@@ -122,9 +122,12 @@ export interface Translations {
     application: string;
     sizeSpecLabel: string;
     sizeSpecOptional: string;
+    sizeLabel: string;
+    thicknessLabel: string;
     quantity: string;
     unit: string;
     requestPriceBtn: string;
+    addToQuoteListBtn: string;
     walkInPickupPrefix: string;
     oftenBoughtWith: string;
     relatedInStock: string;
@@ -174,6 +177,7 @@ export interface Translations {
     clearAllConfirm: string;
     sizeSpecLabel: string;
     sizeLabel: string;
+    thicknessLabel: string;
     unitLabel: string;
     standardAny: string;
     addAnotherVariant: string;
@@ -446,9 +450,12 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       application: 'Application:',
       sizeSpecLabel: 'Size / Spec',
       sizeSpecOptional: 'Optional',
+      sizeLabel: 'Size',
+      thicknessLabel: 'Thickness',
       quantity: 'Quantity',
       unit: 'Unit',
       requestPriceBtn: 'Request Price',
+      addToQuoteListBtn: 'Add to Quote List',
       walkInPickupPrefix: 'Stocked at',
       oftenBoughtWith: 'Often bought with',
       relatedInStock: 'In stock',
@@ -506,6 +513,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       clearAllConfirm: 'Tap again to clear',
       sizeSpecLabel: 'Size / Spec',
       sizeLabel: 'Size',
+      thicknessLabel: 'Thickness',
       unitLabel: 'Unit',
       standardAny: 'Standard / Any',
       addAnotherVariant: '+ Another finish / size',
@@ -780,9 +788,12 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       application: 'ব্যবহার:',
       sizeSpecLabel: 'সাইজ / স্পেসিফিকেশন',
       sizeSpecOptional: 'ঐচ্ছিক',
+      sizeLabel: 'সাইজ',
+      thicknessLabel: 'পুরুত্ব',
       quantity: 'পরিমাণ',
       unit: 'একক',
       requestPriceBtn: 'দর জানতে চান',
+      addToQuoteListBtn: 'কোটেশন লিস্টে যোগ করুন',
       walkInPickupPrefix: 'দোকানের ঠিকানা:',
       oftenBoughtWith: 'এর সাথে প্রায়ই কেনা হয়',
       relatedInStock: 'স্টকে আছে',
@@ -840,6 +851,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       clearAllConfirm: 'মুছতে আবার ট্যাপ করুন',
       sizeSpecLabel: 'সাইজ / স্পেক',
       sizeLabel: 'সাইজ',
+      thicknessLabel: 'পুরুত্ব',
       unitLabel: 'একক',
       standardAny: 'স্ট্যান্ডার্ড / যেকোনো',
       addAnotherVariant: '+ অন্য রং / সাইজ যোগ করুন',

@@ -26,6 +26,8 @@ export interface SavedQuoteItem {
   qty: number;
   unit: UnitOption;
   sizeSpec?: string;
+  selectedSize?: string;
+  selectedThickness?: string;
   material?: string;
   colour?: string;
   finish?: string;
@@ -86,6 +88,10 @@ export function buildSavedQuoteItems(
       qty: Math.max(1, Math.floor(entry.qty)),
       unit: entry.unit,
       ...(entry.sizeSpec?.trim() ? { sizeSpec: entry.sizeSpec.trim() } : {}),
+      ...(entry.selectedSize?.trim() ? { selectedSize: entry.selectedSize.trim() } : {}),
+      ...(entry.selectedThickness?.trim()
+        ? { selectedThickness: entry.selectedThickness.trim() }
+        : {}),
       ...(entry.material?.trim() ? { material: entry.material.trim() } : {}),
       ...(entry.colour?.trim() ? { colour: entry.colour.trim() } : {}),
       ...(entry.finish?.trim() ? { finish: entry.finish.trim() } : {}),
@@ -114,6 +120,8 @@ export function computeSavedQuoteFingerprint(params: {
     qty: it.qty,
     unit: it.unit,
     sizeSpec: (it.sizeSpec ?? '').trim().toLowerCase(),
+    selectedSize: (it.selectedSize ?? '').trim().toLowerCase(),
+    selectedThickness: (it.selectedThickness ?? '').trim().toLowerCase(),
     material: (it.material ?? '').trim().toLowerCase(),
     colour: (it.colour ?? '').trim().toLowerCase(),
     finish: (it.finish ?? '').trim().toLowerCase(),
@@ -166,6 +174,8 @@ export function parseSavedQuotesStorage(raw: string | null): {
         if (typeof rawItem.unit !== 'string' || !VALID_UNITS.has(rawItem.unit)) continue;
 
         const sizeSpec = normalizeText(rawItem.sizeSpec, 80);
+        const selectedSize = normalizeText(rawItem.selectedSize, 60);
+        const selectedThickness = normalizeText(rawItem.selectedThickness, 60);
         const material = normalizeText(rawItem.material, 80);
         const colour = normalizeText(rawItem.colour, 80);
         const finish = normalizeText(rawItem.finish, 80);
@@ -182,6 +192,8 @@ export function parseSavedQuotesStorage(raw: string | null): {
           qty: Math.max(1, Math.floor(rawItem.qty)),
           unit: rawItem.unit as UnitOption,
           ...(sizeSpec ? { sizeSpec } : {}),
+          ...(selectedSize ? { selectedSize } : {}),
+          ...(selectedThickness ? { selectedThickness } : {}),
           ...(material ? { material } : {}),
           ...(colour ? { colour } : {}),
           ...(finish ? { finish } : {}),
@@ -417,6 +429,8 @@ export function reconcileSavedQuoteItems(
         qty: Math.max(1, Math.floor(saved.qty)),
         unit: validUnit,
         ...(saved.sizeSpec ? { sizeSpec: saved.sizeSpec } : {}),
+        ...(saved.selectedSize ? { selectedSize: saved.selectedSize } : {}),
+        ...(saved.selectedThickness ? { selectedThickness: saved.selectedThickness } : {}),
         ...(saved.material ? { material: saved.material } : {}),
         ...(saved.colour ? { colour: saved.colour } : {}),
         ...(saved.finish ? { finish: saved.finish } : {}),
@@ -435,6 +449,8 @@ export function reconcileSavedQuoteItems(
       qty: Math.max(1, Math.floor(saved.qty)),
       unit: saved.unit,
       ...(saved.sizeSpec ? { sizeSpec: saved.sizeSpec } : {}),
+      ...(saved.selectedSize ? { selectedSize: saved.selectedSize } : {}),
+      ...(saved.selectedThickness ? { selectedThickness: saved.selectedThickness } : {}),
       ...(saved.material ? { material: saved.material } : {}),
       ...(saved.colour ? { colour: saved.colour } : {}),
       ...(saved.finish ? { finish: saved.finish } : {}),
@@ -464,6 +480,8 @@ export function mergeReconciledQuoteEntries(
           material: entry.material,
           colour: entry.colour,
           finish: entry.finish,
+          selectedSize: entry.selectedSize,
+          selectedThickness: entry.selectedThickness,
           slNo: entry.slNo,
           imageUrl: entry.imageUrl,
           savedName: entry.savedName,

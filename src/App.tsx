@@ -458,6 +458,7 @@ export default function App() {
     unit: UnitOption,
     sizeSpec?: string,
     variant?: ProductVariant,
+    sizeThickness?: { selectedSize?: string; selectedThickness?: string },
   ) => {
     const isOutOfStock = Boolean(
       variant?.isOutOfStock ?? (item.isOutOfStock || item.stockStatus === 'Out of Stock'),
@@ -472,6 +473,8 @@ export default function App() {
       upsertQuoteEntry(prev, item.id, qty, unit, sizeSpec, isOutOfStock, {
         material: resolvedMaterial,
         colour: resolvedColour,
+        selectedSize: sizeThickness?.selectedSize,
+        selectedThickness: sizeThickness?.selectedThickness,
         slNo: resolvedSlNo,
         imageUrl: resolvedImageUrl,
         savedName: item.name,
@@ -553,6 +556,34 @@ export default function App() {
       prev.map((entry, idx) =>
         idx === index ? { ...entry, sizeSpec: sizeSpec || undefined } : entry,
       ),
+    );
+  };
+
+  const handleUpdateQuoteSize = (index: number, selectedSize: string) => {
+    setQuoteEntries((prev) =>
+      prev.map((entry, idx) => {
+        if (idx !== index) return entry;
+        const next: QuoteEntry = {
+          ...entry,
+          selectedSize: selectedSize.trim() || undefined,
+        };
+        if (!next.selectedSize) delete next.selectedSize;
+        return next;
+      }),
+    );
+  };
+
+  const handleUpdateQuoteThickness = (index: number, selectedThickness: string) => {
+    setQuoteEntries((prev) =>
+      prev.map((entry, idx) => {
+        if (idx !== index) return entry;
+        const next: QuoteEntry = {
+          ...entry,
+          selectedThickness: selectedThickness.trim() || undefined,
+        };
+        if (!next.selectedThickness) delete next.selectedThickness;
+        return next;
+      }),
     );
   };
 
@@ -889,6 +920,8 @@ export default function App() {
         onSetQty={handleSetQuoteQty}
         onUpdateUnit={handleUpdateQuoteUnit}
         onUpdateSizeSpec={handleUpdateQuoteSizeSpec}
+        onUpdateSize={handleUpdateQuoteSize}
+        onUpdateThickness={handleUpdateQuoteThickness}
         onDuplicateItem={handleDuplicateQuoteItem}
         onUpdateVariant={handleUpdateQuoteVariant}
         onRemoveItem={handleRemoveQuoteItem}

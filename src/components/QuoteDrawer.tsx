@@ -70,6 +70,8 @@ interface QuoteDrawerProps {
   onSetQty: (index: number, qty: number) => void;
   onUpdateUnit: (index: number, unit: UnitOption) => void;
   onUpdateSizeSpec: (index: number, sizeSpec: string) => void;
+  onUpdateSize: (index: number, selectedSize: string) => void;
+  onUpdateThickness: (index: number, selectedThickness: string) => void;
   onDuplicateItem: (index: number) => { insertedIndex: number; hasVariantSelect: boolean };
   onUpdateVariant: (index: number, group: GroupedCatalogProduct, variant: ProductVariant) => void;
   onRemoveItem: (index: number) => void;
@@ -110,6 +112,8 @@ export function QuoteDrawer({
   onSetQty,
   onUpdateUnit,
   onUpdateSizeSpec,
+  onUpdateSize,
+  onUpdateThickness,
   onDuplicateItem,
   onUpdateVariant,
   onRemoveItem,
@@ -439,11 +443,25 @@ export function QuoteDrawer({
                   ? findMatchingVariantInGroup(entry, multiVariantGroup)
                   : undefined;
                 const resolvedCatalogItem = liveItem ?? fallbackItem;
+                const availableSizes = !isUnlisted
+                  ? (matchedVariant?.availableSizes ??
+                      resolvedCatalogItem?.availableSizes ??
+                      matchingGroup?.availableSizes ??
+                      [])
+                  : [];
+                const availableThicknesses = !isUnlisted
+                  ? (matchedVariant?.availableThicknesses ??
+                      resolvedCatalogItem?.availableThicknesses ??
+                      matchingGroup?.availableThicknesses ??
+                      [])
+                  : [];
+                const hasStructuredSizeOrThickness =
+                  availableSizes.length > 0 || availableThicknesses.length > 0;
                 const hasMultipleVariants = hasQuoteEntryMultipleVariants({
                   isUnlisted,
                   group: matchingGroup,
                   catalogItem: resolvedCatalogItem,
-                  sizePresets: presets,
+                  sizePresets: hasStructuredSizeOrThickness ? [] : presets,
                 });
                 const thumbnailUrl = resolveQuoteEntryThumbnailUrl(entry, {
                   catalogItem: resolvedCatalogItem,
@@ -460,10 +478,24 @@ export function QuoteDrawer({
                   : allowedUnits[0];
                 const formatUnitDisplay = (u: UnitOption) =>
                   language === 'bn' ? (t.catalog.unitNames[u] ?? u) : u;
+                const specSubtitleParts: string[] = [];
+                if (entry.material) {
+                  specSubtitleParts.push(`${t.catalog.materialLabel} ${entry.material}`);
+                }
+                if (entry.colour) {
+                  specSubtitleParts.push(`${t.catalog.colourLabel} ${entry.colour}`);
+                }
+                if (entry.selectedSize) {
+                  specSubtitleParts.push(`${t.drawer.sizeLabel}: ${entry.selectedSize}`);
+                }
+                if (entry.selectedThickness) {
+                  specSubtitleParts.push(`${t.drawer.thicknessLabel}: ${entry.selectedThickness}`);
+                }
+                const showSpecSubtitle = Boolean(variantLabel || specSubtitleParts.length > 0);
 
                 return (
                   <div
-                    key={`${entry.itemId}-${entry.material ?? ''}-${entry.colour ?? ''}-${entry.finish ?? ''}-${entry.sizeSpec ?? ''}-${idx}`}
+                    key={`${entry.itemId}-${entry.material ?? ''}-${entry.colour ?? ''}-${entry.finish ?? ''}-${entry.selectedSize ?? ''}-${entry.selectedThickness ?? ''}-${entry.sizeSpec ?? ''}-${idx}`}
                     data-testid="quote-drawer-item"
                     data-unlisted={isUnlisted ? 'true' : 'false'}
                     data-sl-no={entry.slNo || liveItem?.itemCode || fallbackItem?.itemCode || ''}
@@ -511,22 +543,12 @@ export function QuoteDrawer({
                           <div className="font-semibold text-sm text-[#161917] mt-0.5 leading-snug break-words">
                             {displayName}
                           </div>
-                          {variantLabel && (
+                          {showSpecSubtitle && (
                             <div
                               data-testid="drawer-variant-label"
                               className="text-[11px] font-semibold text-[#161917]/75 mt-0.5 break-words"
                             >
-                              {entry.material && (
-                                <span>
-                                  {t.catalog.materialLabel} {entry.material}
-                                </span>
-                              )}
-                              {entry.material && entry.colour && <span> · </span>}
-                              {entry.colour && (
-                                <span>
-                                  {t.catalog.colourLabel} {entry.colour}
-                                </span>
-                              )}
+                              {specSubtitleParts.join(' · ')}
                             </div>
                           )}
                           {isUnlisted && (
@@ -591,7 +613,9 @@ export function QuoteDrawer({
                           )}
                           {multiVariantGroup.variants.map((variant) => {
                             const optionText =
-                              getVariantDisplayDetail(multiVariantGroup, variant) || variant.name;
+                              getVariantDisplayDetail(multiVariantGroup, variant, {
+                                includeRedundantColour: true,
+                              }) || variant.name;
                             return (
                               <option key={variant.id} value={variant.id}>
                                 {optionText}
@@ -602,38 +626,128 @@ export function QuoteDrawer({
                       </div>
                     )}
 
-                    {/* Clearly labelled Size control: dropdown if >1 options, plain text if 1 option */}
-                    {presets.length > 1 ? (
-                      <div className="flex items-center justify-between gap-2">
-                        <label
-                          htmlFor={`drawer-spec-select-${idx}`}
-                          className="text-[11px] font-semibold text-[#161917]/65 shrink-0"
-                        >
-                          {t.drawer.sizeLabel}
-                        </label>
-                        <select
-                          id={`drawer-spec-select-${idx}`}
-                          aria-label={`${t.drawer.sizeLabel} — ${displayName}`}
-                          value={selectValue}
-                          onChange={(e) => onUpdateSizeSpec(idx, e.target.value)}
-                          className="h-9 max-w-[205px] bg-[#F7F4EC]/80 border border-[#DDD7C8] rounded-md px-2 text-xs font-medium text-[#161917] focus:outline-none focus:border-[#1B4332] cursor-pointer"
-                        >
-                          <option value="">{t.drawer.standardAny}</option>
-                          {presets.map((p) => (
-                            <option key={p} value={p}>
-                              {p}
-                            </option>
-                          ))}
-                        </select>
+                    {/* Sheet-driven Size & Thickness dropdowns (only rendered when defined in sheet) */}
+                    {hasStructuredSizeOrThickness && (
+                      <div
+                        className={
+                          availableSizes.length > 0 && availableThicknesses.length > 0
+                            ? 'grid grid-cols-2 gap-2'
+                            : 'space-y-2'
+                        }
+                      >
+                        {availableSizes.length > 0 && (
+                          <div
+                            className={
+                              availableThicknesses.length > 0
+                                ? 'space-y-1'
+                                : 'flex items-center justify-between gap-2'
+                            }
+                          >
+                            <label
+                              htmlFor={`drawer-size-select-${idx}`}
+                              className="block text-[11px] font-semibold text-[#161917]/65 shrink-0"
+                            >
+                              {t.drawer.sizeLabel}
+                            </label>
+                            <select
+                              id={`drawer-size-select-${idx}`}
+                              data-testid="quote-size-select"
+                              aria-label={`${t.drawer.sizeLabel} — ${displayName}`}
+                              value={entry.selectedSize ?? ''}
+                              onChange={(e) => onUpdateSize(idx, e.target.value)}
+                              className={`${
+                                availableThicknesses.length > 0 ? 'w-full' : 'max-w-[205px]'
+                              } h-9 bg-[#F7F4EC]/80 border border-[#DDD7C8] rounded-md px-2 text-xs font-medium text-[#161917] focus:outline-none focus:border-[#1B4332] cursor-pointer`}
+                            >
+                              <option value="">{t.drawer.standardAny}</option>
+                              {availableSizes.map((sz) => (
+                                <option key={sz} value={sz}>
+                                  {sz}
+                                </option>
+                              ))}
+                              {entry.selectedSize &&
+                                !availableSizes.includes(entry.selectedSize) && (
+                                  <option value={entry.selectedSize}>{entry.selectedSize}</option>
+                                )}
+                            </select>
+                          </div>
+                        )}
+
+                        {availableThicknesses.length > 0 && (
+                          <div
+                            className={
+                              availableSizes.length > 0
+                                ? 'space-y-1'
+                                : 'flex items-center justify-between gap-2'
+                            }
+                          >
+                            <label
+                              htmlFor={`drawer-thickness-select-${idx}`}
+                              className="block text-[11px] font-semibold text-[#161917]/65 shrink-0"
+                            >
+                              {t.drawer.thicknessLabel}
+                            </label>
+                            <select
+                              id={`drawer-thickness-select-${idx}`}
+                              data-testid="quote-thickness-select"
+                              aria-label={`${t.drawer.thicknessLabel} — ${displayName}`}
+                              value={entry.selectedThickness ?? ''}
+                              onChange={(e) => onUpdateThickness(idx, e.target.value)}
+                              className={`${
+                                availableSizes.length > 0 ? 'w-full' : 'max-w-[205px]'
+                              } h-9 bg-[#F7F4EC]/80 border border-[#DDD7C8] rounded-md px-2 text-xs font-medium text-[#161917] focus:outline-none focus:border-[#1B4332] cursor-pointer`}
+                            >
+                              <option value="">{t.drawer.standardAny}</option>
+                              {availableThicknesses.map((th) => (
+                                <option key={th} value={th}>
+                                  {th}
+                                </option>
+                              ))}
+                              {entry.selectedThickness &&
+                                !availableThicknesses.includes(entry.selectedThickness) && (
+                                  <option value={entry.selectedThickness}>
+                                    {entry.selectedThickness}
+                                  </option>
+                                )}
+                            </select>
+                          </div>
+                        )}
                       </div>
-                    ) : presets.length === 1 ? (
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="text-[11px] font-semibold text-[#161917]/65">
-                          {t.drawer.sizeLabel}
-                        </span>
-                        <span className="font-medium text-[#161917]">{presets[0]}</span>
-                      </div>
-                    ) : null}
+                    )}
+
+                    {/* Legacy Size / Spec control (hidden when structured Size / Thickness dropdowns are shown) */}
+                    {!hasStructuredSizeOrThickness &&
+                      (presets.length > 1 ? (
+                        <div className="flex items-center justify-between gap-2">
+                          <label
+                            htmlFor={`drawer-spec-select-${idx}`}
+                            className="text-[11px] font-semibold text-[#161917]/65 shrink-0"
+                          >
+                            {t.drawer.sizeLabel}
+                          </label>
+                          <select
+                            id={`drawer-spec-select-${idx}`}
+                            aria-label={`${t.drawer.sizeLabel} — ${displayName}`}
+                            value={selectValue}
+                            onChange={(e) => onUpdateSizeSpec(idx, e.target.value)}
+                            className="h-9 max-w-[205px] bg-[#F7F4EC]/80 border border-[#DDD7C8] rounded-md px-2 text-xs font-medium text-[#161917] focus:outline-none focus:border-[#1B4332] cursor-pointer"
+                          >
+                            <option value="">{t.drawer.standardAny}</option>
+                            {presets.map((p) => (
+                              <option key={p} value={p}>
+                                {p}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      ) : presets.length === 1 ? (
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="text-[11px] font-semibold text-[#161917]/65">
+                            {t.drawer.sizeLabel}
+                          </span>
+                          <span className="font-medium text-[#161917]">{presets[0]}</span>
+                        </div>
+                      ) : null)}
 
                     {/* Quantity (-, editable number input, +, min 1) + clearly labelled Unit */}
                     <div className="flex items-center justify-between gap-3 pt-0.5">
@@ -737,9 +851,12 @@ export function QuoteDrawer({
                                 const candidateIds = hasVariantSelect
                                   ? [
                                       `drawer-variant-select-${insertedIndex}`,
+                                      `drawer-size-select-${insertedIndex}`,
                                       `drawer-qty-input-${insertedIndex}`,
                                     ]
                                   : [
+                                      `drawer-size-select-${insertedIndex}`,
+                                      `drawer-thickness-select-${insertedIndex}`,
                                       `drawer-spec-select-${insertedIndex}`,
                                       `drawer-qty-input-${insertedIndex}`,
                                     ];

@@ -29,6 +29,8 @@ export interface QuoteEntry {
   qty: number;
   unit: UnitOption;
   sizeSpec?: string;
+  selectedSize?: string;
+  selectedThickness?: string;
   material?: string;
   colour?: string;
   finish?: string;
@@ -82,6 +84,10 @@ export function parseSavedQuoteEntries(raw: string | null): QuoteEntry[] {
       if (typeof entry.unit !== 'string' || !validUnits.has(entry.unit)) continue;
 
       const safeSpec = typeof entry.sizeSpec === 'string' ? entry.sizeSpec.trim() : '';
+      const safeSelectedSize =
+        typeof entry.selectedSize === 'string' ? entry.selectedSize.trim() : '';
+      const safeSelectedThickness =
+        typeof entry.selectedThickness === 'string' ? entry.selectedThickness.trim() : '';
       const safeMaterial = typeof entry.material === 'string' ? entry.material.trim() : '';
       const safeColour = typeof entry.colour === 'string' ? entry.colour.trim() : '';
       const safeFinish = typeof entry.finish === 'string' ? entry.finish.trim() : '';
@@ -96,6 +102,8 @@ export function parseSavedQuoteEntries(raw: string | null): QuoteEntry[] {
         qty: Math.max(1, Math.floor(entry.qty)),
         unit: entry.unit as UnitOption,
         ...(safeSpec ? { sizeSpec: safeSpec } : {}),
+        ...(safeSelectedSize ? { selectedSize: safeSelectedSize } : {}),
+        ...(safeSelectedThickness ? { selectedThickness: safeSelectedThickness } : {}),
         ...(safeMaterial ? { material: safeMaterial } : {}),
         ...(safeColour ? { colour: safeColour } : {}),
         ...(safeFinish ? { finish: safeFinish } : {}),
@@ -904,6 +912,17 @@ export function formatQuoteItemDisplayName(
   return `${baseName} — ${detail}`;
 }
 
+export function formatQuoteSizeThicknessLabel(
+  entry: Pick<QuoteEntry, 'selectedSize' | 'selectedThickness'>,
+): string {
+  const parts: string[] = [];
+  const size = normalizeVariantText(entry.selectedSize);
+  const thickness = normalizeVariantText(entry.selectedThickness);
+  if (size) parts.push(`Size: ${size}`);
+  if (thickness) parts.push(`Thickness: ${thickness}`);
+  return parts.join(', ');
+}
+
 export function formatQuoteLine(
   index: number,
   item: Pick<CatalogItem, 'name' | 'isOutOfStock' | 'stockStatus'>,
@@ -911,6 +930,8 @@ export function formatQuoteLine(
 ): string {
   const unitText = formatCompactUnit(entry.unit, entry.qty);
   const lineItemName = formatQuoteItemDisplayName(item.name, entry);
+  const sizeThicknessText = formatQuoteSizeThicknessLabel(entry);
+  const sizeThicknessSuffix = sizeThicknessText ? ` (${sizeThicknessText})` : '';
   const noteText = formatQuoteEntryNote(entry, { omitVariant: true });
   const noteSuffix = noteText ? ` (note: ${noteText})` : '';
   const unlistedTag = entry.unlisted ? " [No longer listed, we'll confirm on WhatsApp]" : '';
@@ -919,13 +940,15 @@ export function formatQuoteLine(
     (entry.restockInquiry || item.isOutOfStock || item.stockStatus === 'Out of Stock')
       ? ' [STOCK REQUEST - CURRENTLY OUT OF STOCK]'
       : '';
-  return `${index + 1}. ${lineItemName}, ${entry.qty} ${unitText}${noteSuffix}${unlistedTag}${restockTag}`;
+  return `${index + 1}. ${lineItemName}${sizeThicknessSuffix}, ${entry.qty} ${unitText}${noteSuffix}${unlistedTag}${restockTag}`;
 }
 
 export interface UpsertQuoteOptions {
   material?: string;
   colour?: string;
   finish?: string;
+  selectedSize?: string;
+  selectedThickness?: string;
   slNo?: string;
   imageUrl?: string;
   unitPrice?: number | null;
@@ -948,6 +971,8 @@ export function upsertQuoteEntry(
   const cleanMaterial = normalizeVariantText(variantMeta?.material);
   const cleanColour = normalizeVariantText(variantMeta?.colour);
   const cleanFinish = normalizeVariantText(variantMeta?.finish);
+  const cleanSelectedSize = normalizeVariantText(variantMeta?.selectedSize);
+  const cleanSelectedThickness = normalizeVariantText(variantMeta?.selectedThickness);
   const cleanSlNo = normalizeVariantText(variantMeta?.slNo);
   const cleanImageUrl = normalizeProductImageUrl(variantMeta?.imageUrl);
   const cleanSavedName = (variantMeta?.savedName ?? '').trim();
@@ -961,7 +986,10 @@ export function upsertQuoteEntry(
       (!isUnlisted || (entry.savedName ?? '').trim().toLowerCase() === cleanSavedName.toLowerCase()) &&
       normalizeVariantText(entry.material).toLowerCase() === cleanMaterial.toLowerCase() &&
       normalizeVariantText(entry.colour).toLowerCase() === cleanColour.toLowerCase() &&
-      normalizeVariantText(entry.finish).toLowerCase() === cleanFinish.toLowerCase();
+      normalizeVariantText(entry.finish).toLowerCase() === cleanFinish.toLowerCase() &&
+      normalizeVariantText(entry.selectedSize).toLowerCase() === cleanSelectedSize.toLowerCase() &&
+      normalizeVariantText(entry.selectedThickness).toLowerCase() ===
+        cleanSelectedThickness.toLowerCase();
     if (!sameProductVariant) return false;
     if (entry.unit !== unit) return false;
     if (!cleanSpec) return true;
@@ -991,6 +1019,8 @@ export function upsertQuoteEntry(
       qty: safeQty,
       unit,
       sizeSpec: cleanSpec || undefined,
+      ...(cleanSelectedSize ? { selectedSize: cleanSelectedSize } : {}),
+      ...(cleanSelectedThickness ? { selectedThickness: cleanSelectedThickness } : {}),
       ...(cleanMaterial ? { material: cleanMaterial } : {}),
       ...(cleanColour ? { colour: cleanColour } : {}),
       ...(cleanFinish ? { finish: cleanFinish } : {}),
@@ -1028,6 +1058,8 @@ export function findMatchingQuoteEntryIndex(
   const matchesVariantAndUnit = (entry: QuoteEntry): boolean =>
     !entry.unlisted &&
     !normalizeVariantText(entry.finish) &&
+    !normalizeVariantText(entry.selectedSize) &&
+    !normalizeVariantText(entry.selectedThickness) &&
     entry.unit === target.unit &&
     normalizeVariantText(entry.material).toLowerCase() === targetMat &&
     normalizeVariantText(entry.colour).toLowerCase() === targetColour;
@@ -1182,7 +1214,9 @@ export function hasQuoteEntryMultipleVariants(options: {
     if (
       options.group.variants.length > 1 ||
       options.group.hasMultipleColours ||
-      options.group.hasMultipleMaterials
+      options.group.hasMultipleMaterials ||
+      (options.group.availableSizes?.length ?? 0) > 1 ||
+      (options.group.availableThicknesses?.length ?? 0) > 1
     ) {
       return true;
     }
@@ -1192,6 +1226,8 @@ export function hasQuoteEntryMultipleVariants(options: {
     if ((item.colourOptions?.length ?? 0) > 1) return true;
     if ((item.materialOptions?.length ?? 0) > 1) return true;
     if ((item.sizeSpecOptions?.length ?? 0) > 1) return true;
+    if ((item.availableSizes?.length ?? 0) > 1) return true;
+    if ((item.availableThicknesses?.length ?? 0) > 1) return true;
   }
   if ((options.sizePresets?.length ?? 0) > 1) {
     return true;
@@ -1276,6 +1312,8 @@ export function buildDuplicateVariantQuoteEntry(
         unit: nextUnselectedVariant.defaultUnit,
         ...(nextUnselectedVariant.material ? { material: nextUnselectedVariant.material } : {}),
         ...(nextUnselectedVariant.colour ? { colour: nextUnselectedVariant.colour } : {}),
+        ...(source.selectedSize ? { selectedSize: source.selectedSize } : {}),
+        ...(source.selectedThickness ? { selectedThickness: source.selectedThickness } : {}),
         ...(nextUnselectedVariant.slNo ? { slNo: nextUnselectedVariant.slNo } : {}),
         ...(variantImage ? { imageUrl: variantImage } : {}),
         ...(nextUnselectedVariant.isOutOfStock ? { restockInquiry: true } : {}),
@@ -1298,6 +1336,8 @@ export function buildDuplicateVariantQuoteEntry(
     ...(source.material ? { material: source.material } : {}),
     ...(source.colour ? { colour: source.colour } : {}),
     ...(source.finish ? { finish: source.finish } : {}),
+    ...(source.selectedSize ? { selectedSize: source.selectedSize } : {}),
+    ...(source.selectedThickness ? { selectedThickness: source.selectedThickness } : {}),
     ...(source.slNo ? { slNo: source.slNo } : {}),
     ...(source.imageUrl ? { imageUrl: source.imageUrl } : {}),
     ...(source.restockInquiry ? { restockInquiry: true } : {}),

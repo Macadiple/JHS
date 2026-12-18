@@ -19,20 +19,27 @@ import {
   isValidPhoneInput,
   loadSavedBuyerDetails,
   parseSavedBuyerDetails,
+  parseSavedQuoteEntries,
   resolveQuoteEntryThumbnailUrl,
   saveBuyerDetails,
   upsertQuoteEntry,
   type QuoteEntry,
 } from './catalogLogic';
 import {
+  areAvailableSizesCoveredByVariants,
+  doesCardRequireModalSelection,
   filterGroupedProducts,
   getRelatedGroupedProducts,
+  getVariantDisplayDetail,
   groupCatalogProducts,
+  hasRedundantColourMapping,
+  selectVariantByMaterial,
 } from './productGrouping';
 import {
   MAX_SAVED_QUOTES,
   SAVED_QUOTES_SCHEMA_VERSION,
   addOrUpdateSavedQuote,
+  buildSavedQuoteItems,
   mergeReconciledQuoteEntries,
   parseSavedQuotesStorage,
   reconcileSavedQuoteItems,
@@ -44,6 +51,7 @@ import {
   parseGoogleSheetCsv,
   parseRelatedRefs,
   parseSheetBadge,
+  parseSheetNoteSpecs,
 } from './sheetSync';
 
 test('Send a photo WhatsApp helper builds bilingual messages with optional search term', () => {
@@ -839,6 +847,321 @@ test('hasQuoteEntryMultipleVariants returns false for standalone single-variant 
   assert.equal(hasQuoteEntryMultipleVariants({}), false);
   assert.equal(hasQuoteEntryMultipleVariants({ isUnlisted: true, group: albionGroup }), false);
 });
+
+test('Door Hinges sheet Notes parse availableSizes, availableThicknesses, and overviewImage cleanly without Material/Spec clutter', () => {
+  const parsed = parseSheetNoteSpecs(
+    'Sizes: 3", 4", 5", 6", 8" | Thickness: 3mm, 4mm, 5mm | Group photo: /products/door-hinges-all.jpg',
+  );
+  assert.deepEqual(parsed.availableSizes, ['3"', '4"', '5"', '6"', '8"']);
+  assert.deepEqual(parsed.availableThicknesses, ['3mm', '4mm', '5mm']);
+  assert.equal(parsed.groupOverviewImage, '/products/door-hinges-all.jpg');
+  assert.equal(parsed.cleanedNote, undefined);
+
+  const sheetCsv = [
+    'SL No,Product Name,Category,Brand,Unit,Status,Parent Product,Material / Spec,Colour,Notes,Image URL',
+    '63,Door Hinges — Brass,Door Fittings,Assorted,Pair,In Stock,Door Hinges,,Brass,"Sizes: 3"", 4"", 5"", 6"", 8"" | Thickness: 3mm, 4mm, 5mm | Group photo: /products/door-hinges-all.jpg",/products/door-hinges-satin-brass.jpg',
+    '64,Door Hinges — Stainless Steel,Door Fittings,Assorted,Pair,In Stock,Door Hinges,,Stainless Steel,"Sizes: 3"", 4"", 5"", 6"", 8"" | Thickness: 3mm, 4mm, 5mm | Group photo: /products/door-hinges-all.jpg",/products/door-hinges-stainless-steel.jpg',
+    '65,Door Hinges — Black,Door Fittings,Assorted,Pair,In Stock,Door Hinges,,Black,"Sizes: 3"", 4"", 5"", 6"", 8"" | Thickness: 3mm, 4mm, 5mm | Group photo: /products/door-hinges-all.jpg",/products/door-hinges-matte-black.jpg',
+    '66,Door Hinges — Copper,Door Fittings,Assorted,Pair,In Stock,Door Hinges,,Copper,"Sizes: 3"", 4"", 5"", 6"", 8"" | Thickness: 3mm, 4mm, 5mm | Group photo: /products/door-hinges-all.jpg",/products/door-hinges-antique-copper.jpg',
+    '67,Door Hinges — Antique Brass,Door Fittings,Assorted,Pair,In Stock,Door Hinges,,Antique Brass,"Sizes: 3"", 4"", 5"", 6"", 8"" | Thickness: 3mm, 4mm, 5mm | Group photo: /products/door-hinges-all.jpg",/products/door-hinges-satin-brass.jpg',
+    '10,Araldite (Epoxy Adhesive),Adhesives,Araldite,Pack,In Stock,,,,Two-part epoxy adhesive,/products/araldite.webp',
+    '99,Cabinet Hinge,Door Fittings,Assorted,Pair,In Stock,,"Sizes: 2"", 3"" | Thickness: 2mm",Black,,/products/hinge.jpg',
+  ].join('\n');
+
+  const items = parseGoogleSheetCsv(sheetCsv, CATALOG_ITEMS);
+  const groups = groupCatalogProducts(items);
+  const hingesGroup = groups.find((g) => g.name === 'Door Hinges')!;
+  const aralditeGroup = groups.find((g) => g.name === 'Araldite (Epoxy Adhesive)')!;
+  const cabinetHingeItem = items.find((i) => i.itemCode === '99')!;
+
+  // Door Hinges group has clean Colour variants only, zero Material / Spec clutter, and structured Size/Thickness
+  assert.equal(hingesGroup.hasMultipleColours, true);
+  assert.equal(hingesGroup.hasMultipleMaterials, false);
+  assert.equal(hingesGroup.variants.length, 5);
+  assert.deepEqual(
+    hingesGroup.variants.map((v) => v.colour),
+    ['Brass', 'Stainless Steel', 'Black', 'Copper', 'Antique Brass'],
+  );
+  assert.deepEqual(hingesGroup.availableSizes, ['3"', '4"', '5"', '6"', '8"']);
+  assert.deepEqual(hingesGroup.availableThicknesses, ['3mm', '4mm', '5mm']);
+  assert.equal(hingesGroup.overviewImage, '/products/door-hinges-all.jpg');
+  assert.equal(hingesGroup.note, undefined);
+
+  // Defensive stripping if Sizes/Thickness ever appear in Material / Spec column
+  assert.equal(cabinetHingeItem.material, undefined);
+  assert.equal(cabinetHingeItem.materialOptions, undefined);
+  assert.deepEqual(cabinetHingeItem.availableSizes, ['2"', '3"']);
+  assert.deepEqual(cabinetHingeItem.availableThicknesses, ['2mm']);
+
+  // Products without Sizes / Thickness in the sheet never get invented defaults
+  assert.equal(aralditeGroup.availableSizes, undefined);
+  assert.equal(aralditeGroup.availableThicknesses, undefined);
+  assert.equal(aralditeGroup.note, 'Two-part epoxy adhesive');
+
+  // Quote List upsert distinguishes (Colour, Size, Thickness) combinations and merges identical ones
+  let entries: QuoteEntry[] = upsertQuoteEntry([], 'item-01', 10, 'Pair', undefined, false, {
+    colour: 'Brass',
+    selectedSize: '4"',
+    selectedThickness: '3mm',
+    slNo: '63',
+    savedName: 'Door Hinges',
+    savedBrand: 'Assorted',
+  });
+  entries = upsertQuoteEntry(entries, 'item-01', 5, 'Pair', undefined, false, {
+    colour: 'Brass',
+    selectedSize: '4"',
+    selectedThickness: '3mm',
+    slNo: '63',
+    savedName: 'Door Hinges',
+    savedBrand: 'Assorted',
+  });
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].qty, 15);
+
+  entries = upsertQuoteEntry(entries, 'item-01', 8, 'Pair', undefined, false, {
+    colour: 'Brass',
+    selectedSize: '6"',
+    selectedThickness: '4mm',
+    slNo: '63',
+    savedName: 'Door Hinges',
+    savedBrand: 'Assorted',
+  });
+  assert.equal(entries.length, 2);
+
+  // WhatsApp & Email quote exports include Colour, Size, and Thickness cleanly with zero BDT prices
+  const catalogById = Object.fromEntries(items.map((item) => [item.id, item]));
+  const waMessage = buildWhatsAppQuoteMessage({
+    entries,
+    referenceNumber: 'JHS-2026-4411',
+    catalogById,
+  });
+  assert.match(waMessage, /1\. Door Hinges — Brass \(Size: 4", Thickness: 3mm\), 15 pairs/);
+  assert.match(waMessage, /2\. Door Hinges — Brass \(Size: 6", Thickness: 4mm\), 8 pairs/);
+  assert.doesNotMatch(waMessage, /৳|BDT/i);
+
+  const emailText = formatQuoteRequestText({
+    entries,
+    referenceNumber: 'JHS-2026-4411',
+    catalogById,
+  });
+  assert.match(emailText, /Door Hinges — Brass \(Size: 4", Thickness: 3mm\), 15 pairs/);
+  assert.match(emailText, /Door Hinges — Brass \(Size: 6", Thickness: 4mm\), 8 pairs/);
+
+  // localStorage & Saved Quotes preserve selectedSize and selectedThickness round-trip
+  const restored = parseSavedQuoteEntries(JSON.stringify(entries));
+  assert.equal(restored.length, 2);
+  assert.equal(restored[0].selectedSize, '4"');
+  assert.equal(restored[0].selectedThickness, '3mm');
+  assert.equal(restored[1].selectedSize, '6"');
+  assert.equal(restored[1].selectedThickness, '4mm');
+
+  const savedItems = buildSavedQuoteItems(entries, catalogById);
+  assert.equal(savedItems[0].selectedSize, '4"');
+  assert.equal(savedItems[0].selectedThickness, '3mm');
+});
+
+test('hasRedundantColours hides redundant COLOUR chips for 1-to-1 size-to-colour products while preserving multi-colour products and quote exports', () => {
+  const sheetCsv = [
+    'SL No,Product Name,Category,Brand,Unit,Status,Parent Product,Material / Spec,Colour,Image URL',
+    '91,Pipe Wrench 10",Hand Tools,Standard,Piece,In Stock,Pipe Wrench,10",Red,/products/pipe-wrench-10-red.jpg',
+    '92,Pipe Wrench 14",Hand Tools,Standard,Piece,In Stock,Pipe Wrench,14",Yellow,/products/pipe-wrench-14-yellow.jpg',
+    '93,Door Hinges — Brass,Door Fittings,Assorted,Pair,In Stock,Door Hinges,,Brass,/products/door-hinges-satin-brass.jpg',
+    '94,Door Hinges — Black,Door Fittings,Assorted,Pair,In Stock,Door Hinges,,Black,/products/door-hinges-matte-black.jpg',
+    '95,Multi-Finish Handle 10" Red,Door Fittings,Assorted,Piece,In Stock,Multi-Finish Handle,10",Red,/products/handle-10-red.jpg',
+    '96,Multi-Finish Handle 10" Blue,Door Fittings,Assorted,Piece,In Stock,Multi-Finish Handle,10",Blue,/products/handle-10-blue.jpg',
+    '97,Multi-Finish Handle 14" Yellow,Door Fittings,Assorted,Piece,In Stock,Multi-Finish Handle,14",Yellow,/products/handle-14-yellow.jpg',
+    '98,Partial Tool 10",Hand Tools,Standard,Piece,In Stock,Partial Tool,10",Red,/products/tool-10.jpg',
+    '99,Partial Tool 14",Hand Tools,Standard,Piece,In Stock,Partial Tool,14",Yellow,/products/tool-14.jpg',
+    '100,Partial Tool Standard,Hand Tools,Standard,Piece,In Stock,Partial Tool,,Green,/products/tool-green.jpg',
+  ].join('\n');
+
+  const items = parseGoogleSheetCsv(sheetCsv, CATALOG_ITEMS);
+  const groups = groupCatalogProducts(items);
+
+  const pipeWrench = groups.find((g) => g.name === 'Pipe Wrench')!;
+  const doorHinges = groups.find((g) => g.name === 'Door Hinges')!;
+  const multiFinish = groups.find((g) => g.name === 'Multi-Finish Handle')!;
+  const partialTool = groups.find((g) => g.name === 'Partial Tool')!;
+
+  // 1. Pipe Wrench: 10" = Red, 14" = Yellow -> 1-to-1 redundant colours
+  assert.equal(pipeWrench.hasMultipleMaterials, true);
+  assert.equal(pipeWrench.hasMultipleColours, true);
+  assert.equal(pipeWrench.hasRedundantColours, true);
+  assert.equal(hasRedundantColourMapping(pipeWrench.variants), true);
+
+  // Switching size pills switches variant, colour, and photo cleanly
+  const variant10 = selectVariantByMaterial(pipeWrench, '10"');
+  assert.equal(variant10.material, '10"');
+  assert.equal(variant10.colour, 'Red');
+  assert.equal(variant10.image, '/products/pipe-wrench-10-red.jpg');
+
+  const variant14 = selectVariantByMaterial(pipeWrench, '14"', variant10.colour);
+  assert.equal(variant14.material, '14"');
+  assert.equal(variant14.colour, 'Yellow');
+  assert.equal(variant14.image, '/products/pipe-wrench-14-yellow.jpg');
+
+  // Card / modal title omits redundant colour, while Quote List dropdown keeps full detail
+  assert.equal(getVariantDisplayDetail(pipeWrench, variant10), '10"');
+  assert.equal(getVariantDisplayDetail(pipeWrench, variant14), '14"');
+  assert.equal(
+    getVariantDisplayDetail(pipeWrench, variant10, { includeRedundantColour: true }),
+    '10" / Red',
+  );
+  assert.equal(
+    getVariantDisplayDetail(pipeWrench, variant14, { includeRedundantColour: true }),
+    '14" / Yellow',
+  );
+
+  // Quote List entry & exports retain underlying colour cleanly
+  const entries = upsertQuoteEntry([], variant10.itemId, 2, 'Piece', undefined, false, {
+    material: variant10.material,
+    colour: variant10.colour,
+    slNo: variant10.slNo,
+    savedName: 'Pipe Wrench',
+    savedBrand: variant10.brand,
+  });
+  assert.equal(entries[0].material, '10"');
+  assert.equal(entries[0].colour, 'Red');
+
+  const catalogById = Object.fromEntries(items.map((item) => [item.id, item]));
+  const waMessage = buildWhatsAppQuoteMessage({
+    entries,
+    referenceNumber: 'JHS-2026-5501',
+    catalogById,
+  });
+  assert.match(waMessage, /10" \/ Red/);
+
+  const emailText = formatQuoteRequestText({
+    entries,
+    referenceNumber: 'JHS-2026-5501',
+    catalogById,
+  });
+  assert.match(emailText, /10" \/ Red/);
+
+  // 2. Door Hinges (blank Material / Spec, multiple Colours) -> NOT redundant
+  assert.equal(doorHinges.hasMultipleColours, true);
+  assert.equal(doorHinges.hasRedundantColours, false);
+  assert.equal(getVariantDisplayDetail(doorHinges, doorHinges.variants[0]), 'Brass');
+
+  // 3. Multi-Finish Handle (10" has Red + Blue) -> NOT redundant
+  assert.equal(multiFinish.hasMultipleMaterials, true);
+  assert.equal(multiFinish.hasMultipleColours, true);
+  assert.equal(multiFinish.hasRedundantColours, false);
+  assert.equal(getVariantDisplayDetail(multiFinish, multiFinish.variants[0]), '10" / Red');
+
+  // 4. Group with an unlabelled coloured row (blank material) -> NOT redundant
+  assert.equal(partialTool.hasRedundantColours, false);
+});
+
+test('doesCardRequireModalSelection allows direct add when card selections are complete and opens modal only when required options are unselected', () => {
+  const sheetCsv = [
+    'SL No,Product Name,Category,Brand,Unit,Status,Parent Product,Material / Spec,Colour,Notes,Image URL',
+    '79,Pipe Wrench,Hand Tools,Standard,Piece,In Stock,Pipe Wrench,10",Red,"Sizes: 10"", 14"" | Forged steel | Group photo: /products/pipe-wrench-all.jpg",/products/pipe-wrench-10.jpg',
+    '80,Pipe Wrench,Hand Tools,Standard,Piece,In Stock,Pipe Wrench,14",Yellow,"Sizes: 10"", 14"" | Forged steel | Group photo: /products/pipe-wrench-all.jpg",/products/pipe-wrench-14.jpg',
+    '35,Door Hinges (Black),Door Fittings,Assorted,Piece,In Stock,Door Hinges,,Black,"Sizes: 3"", 4"", 5"", 6"", 8"" | Thickness: 3mm, 4mm, 5mm | Group photo: /products/door-hinges-all.jpg",/products/door-hinges-matte-black.jpg',
+    '36,Door Hinges (Brass),Door Fittings,Assorted,Piece,In Stock,Door Hinges,,Brass,"Sizes: 3"", 4"", 5"", 6"", 8"" | Thickness: 3mm, 4mm, 5mm | Group photo: /products/door-hinges-all.jpg",/products/door-hinges-satin-brass.jpg',
+    '01,Albion Door Cylinder Lock,Locks,Albion,Piece,In Stock,,,"Polished Chrome, Polished Brass",,/products/albion-cylindrical-lock.jpg',
+    '57,Ladder - Aluminium,Hand Tools,Standard,Piece,In Stock,Ladder,Aluminium,,,/products/ladder-aluminium.jpg',
+    '58,Ladder - Stainless Steel,Hand Tools,Standard,Piece,In Stock,Ladder,Stainless Steel,,,/products/ladder-ss.jpg',
+    '10,Araldite (Epoxy Adhesive),Adhesives,Araldite,Pack,In Stock,,,,,/products/araldite.webp',
+  ].join('\n');
+
+  const items = parseGoogleSheetCsv(sheetCsv, CATALOG_ITEMS);
+  const groups = groupCatalogProducts(items);
+
+  const pipeWrench = groups.find((g) => g.name === 'Pipe Wrench')!;
+  const doorHinges = groups.find((g) => g.name === 'Door Hinges')!;
+  const albion = groups.find((g) => g.variants.some((v) => v.slNo === '01'))!;
+  const ladder = groups.find((g) => g.name === 'Ladder')!;
+  const araldite = groups.find((g) => g.name === 'Araldite (Epoxy Adhesive)')!;
+
+  // 1. Pipe Wrench: Sizes: 10", 14" are fully covered by the 10" / 14" variant pills
+  assert.equal(areAvailableSizesCoveredByVariants(pipeWrench, pipeWrench.availableSizes), true);
+  // Default "All 2" unselected overview state -> opens ProductModal
+  assert.equal(
+    doesCardRequireModalSelection({
+      group: pipeWrench,
+      activeVariant: pipeWrench.variants[0],
+      isOverviewMode: true,
+    }),
+    true,
+  );
+  // 10" or 14" selected on card -> direct add (NO modal!)
+  assert.equal(
+    doesCardRequireModalSelection({
+      group: pipeWrench,
+      activeVariant: selectVariantByMaterial(pipeWrench, '10"'),
+      isOverviewMode: false,
+    }),
+    false,
+  );
+  assert.equal(
+    doesCardRequireModalSelection({
+      group: pipeWrench,
+      activeVariant: selectVariantByMaterial(pipeWrench, '14"'),
+      isOverviewMode: false,
+    }),
+    false,
+  );
+
+  // 2. Door Hinges: Size (3"-8") & Thickness (3mm-5mm) are NOT on card face -> opens modal even after colour selected
+  assert.equal(areAvailableSizesCoveredByVariants(doorHinges, doorHinges.availableSizes), false);
+  assert.equal(
+    doesCardRequireModalSelection({
+      group: doorHinges,
+      activeVariant: doorHinges.variants[0],
+      isOverviewMode: true,
+    }),
+    true,
+  );
+  assert.equal(
+    doesCardRequireModalSelection({
+      group: doorHinges,
+      activeVariant: doorHinges.variants[1],
+      isOverviewMode: false,
+    }),
+    true,
+  );
+
+  // 3. Albion Lock: Overview mode -> opens modal; once a finish is picked on card -> direct add
+  assert.equal(
+    doesCardRequireModalSelection({
+      group: albion,
+      activeVariant: albion.variants[0],
+      isOverviewMode: true,
+    }),
+    true,
+  );
+  assert.equal(
+    doesCardRequireModalSelection({
+      group: albion,
+      activeVariant: albion.variants[1],
+      isOverviewMode: false,
+    }),
+    false,
+  );
+
+  // 4. Ladder (first material active, no overview) & standalone Araldite -> direct add
+  assert.equal(
+    doesCardRequireModalSelection({
+      group: ladder,
+      activeVariant: ladder.variants[0],
+      isOverviewMode: false,
+    }),
+    false,
+  );
+  assert.equal(
+    doesCardRequireModalSelection({
+      group: araldite,
+      activeVariant: araldite.variants[0],
+      isOverviewMode: false,
+    }),
+    false,
+  );
+});
+
+
+
 
 
 

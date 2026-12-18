@@ -84,6 +84,21 @@ function buildStandalonePrintableHtml({
             fallbackItem?.stockStatus === 'Out of Stock',
         );
       const specText = normalizeSizeSpec(entry.sizeSpec);
+      const selectedSizeText = (entry.selectedSize ?? '').trim();
+      const selectedThicknessText = (entry.selectedThickness ?? '').trim();
+      const structuredSpecParts: string[] = [];
+      if (selectedSizeText) {
+        structuredSpecParts.push(`${t.drawer.sizeLabel}: ${selectedSizeText}`);
+      }
+      if (selectedThicknessText) {
+        structuredSpecParts.push(`${t.drawer.thicknessLabel}: ${selectedThicknessText}`);
+      }
+      if (specText && specText.toLowerCase() !== selectedSizeText.toLowerCase()) {
+        structuredSpecParts.push(
+          selectedSizeText ? specText : `${t.drawer.sizeLabel}: ${specText}`,
+        );
+      }
+      const combinedSpecHtml = structuredSpecParts.join(' · ');
       const rowNumber = language === 'bn' ? toBengaliDigits(idx + 1) : String(idx + 1);
       const qtyDisplay = language === 'bn' ? toBengaliDigits(entry.qty) : String(entry.qty);
       const unitDisplay =
@@ -93,7 +108,7 @@ function buildStandalonePrintableHtml({
         <td class="num">${escapeHtml(rowNumber)}</td>
         <td class="item">
           <div>${escapeHtml(displayName)}</div>
-          ${specText ? `<div class="spec">${escapeHtml(t.drawer.sizeLabel)}: ${escapeHtml(specText)}</div>` : ''}
+          ${combinedSpecHtml ? `<div class="spec">${escapeHtml(combinedSpecHtml)}</div>` : ''}
           ${isUnlisted ? `<div class="restock">[${escapeHtml(t.drawer.unlistedItemTag)}]</div>` : ''}
           ${isRestock ? `<div class="restock">[${escapeHtml(t.catalog.stockRequestTag)}]</div>` : ''}
         </td>
@@ -422,6 +437,21 @@ function InquirySheetDocument({
                     fallbackItem?.stockStatus === 'Out of Stock',
                 );
               const specText = normalizeSizeSpec(entry.sizeSpec);
+              const selectedSizeText = (entry.selectedSize ?? '').trim();
+              const selectedThicknessText = (entry.selectedThickness ?? '').trim();
+              const structuredSpecParts: string[] = [];
+              if (selectedSizeText) {
+                structuredSpecParts.push(`${t.drawer.sizeLabel}: ${selectedSizeText}`);
+              }
+              if (selectedThicknessText) {
+                structuredSpecParts.push(`${t.drawer.thicknessLabel}: ${selectedThicknessText}`);
+              }
+              if (specText && specText.toLowerCase() !== selectedSizeText.toLowerCase()) {
+                structuredSpecParts.push(
+                  selectedSizeText ? specText : `${t.drawer.sizeLabel}: ${specText}`,
+                );
+              }
+              const combinedSpecText = structuredSpecParts.join(' · ');
               const rowNumber =
                 language === 'bn' ? toBengaliDigits(idx + 1) : String(idx + 1);
               const qtyDisplay =
@@ -433,7 +463,7 @@ function InquirySheetDocument({
 
               return (
                 <tr
-                  key={`${entry.itemId}-${entry.material ?? ''}-${entry.colour ?? ''}-${entry.finish ?? ''}-${entry.unit}-${entry.sizeSpec ?? ''}-${idx}`}
+                  key={`${entry.itemId}-${entry.material ?? ''}-${entry.colour ?? ''}-${entry.finish ?? ''}-${entry.selectedSize ?? ''}-${entry.selectedThickness ?? ''}-${entry.unit}-${entry.sizeSpec ?? ''}-${idx}`}
                   data-sl-no={entry.slNo || liveItem?.itemCode || fallbackItem?.itemCode || ''}
                   className="border-b border-[#DDD7C8]"
                 >
@@ -442,9 +472,9 @@ function InquirySheetDocument({
                   </td>
                   <td className="py-2 px-2.5 font-semibold text-[#161917] align-top">
                     <div>{displayName}</div>
-                    {specText && (
+                    {combinedSpecText && (
                       <div className="text-[10px] font-medium text-[#161917]/70 mt-0.5">
-                        {t.drawer.sizeLabel}: {specText}
+                        {combinedSpecText}
                       </div>
                     )}
                     {isUnlisted && (

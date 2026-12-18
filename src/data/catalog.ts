@@ -70,6 +70,8 @@ export interface CatalogItem {
   material?: string;
   materialOptions?: string[];
   sizeSpecOptions?: string[];
+  availableSizes?: string[];
+  availableThicknesses?: string[];
   colour?: string;
   colourOptions?: string[];
   /** Internal reference only — never render fixed prices in customer-facing UI */
@@ -88,6 +90,8 @@ export interface ProductVariant {
   brand: string;
   material?: string;
   sizeSpecOptions?: string[];
+  availableSizes?: string[];
+  availableThicknesses?: string[];
   colour?: string;
   label: string;
   defaultUnit: UnitOption;
@@ -114,6 +118,8 @@ export interface GroupedCatalogProduct {
   imageUrl?: string;
   /** Separate overview/group image shown by default (enables Reset / All toggle) */
   overviewImage?: string;
+  availableSizes?: string[];
+  availableThicknesses?: string[];
   keywords?: string[];
   related?: string[];
   badge?: ProductBadge;
@@ -121,6 +127,7 @@ export interface GroupedCatalogProduct {
   variants: ProductVariant[];
   hasMultipleMaterials: boolean;
   hasMultipleColours: boolean;
+  hasRedundantColours: boolean;
 }
 
 export interface CategoryDefinition {

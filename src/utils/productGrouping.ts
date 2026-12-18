@@ -187,6 +187,45 @@ interface PendingGroup {
 }
 
 /**
+ * Returns true when a grouped product has multiple distinct `Material / Spec`
+ * values and multiple distinct `Colour` values, every coloured variant also
+ * carries a `Material / Spec`, and each distinct `Material / Spec` maps to at
+ * most one unique colour (1-to-1 size-to-colour mapping, e.g. Pipe Wrench
+ * 10" = Red, 14" = Yellow).
+ */
+export function hasRedundantColourMapping(variants: ProductVariant[]): boolean {
+  const distinctMaterials = new Set<string>();
+  const distinctColours = new Set<string>();
+  const coloursByMaterial = new Map<string, Set<string>>();
+
+  for (const variant of variants) {
+    const matKey = variant.material?.trim().toLowerCase() ?? '';
+    const colKey = variant.colour?.trim().toLowerCase() ?? '';
+
+    if (matKey) {
+      distinctMaterials.add(matKey);
+      if (!coloursByMaterial.has(matKey)) {
+        coloursByMaterial.set(matKey, new Set<string>());
+      }
+    }
+
+    if (colKey) {
+      distinctColours.add(colKey);
+      if (!matKey) {
+        return false;
+      }
+      coloursByMaterial.get(matKey)!.add(colKey);
+    }
+  }
+
+  if (distinctMaterials.size <= 1 || distinctColours.size <= 1) {
+    return false;
+  }
+
+  return Array.from(coloursByMaterial.values()).every((colours) => colours.size <= 1);
+}
+
+/**
  * Groups flat CatalogItem rows into unified GroupedCatalogProduct records:
  * 1. Explicit `Parent Product` column from Google Sheets (highest priority)
  * 2. Automatic Warehouse Stock Book groups (Ladder, Tower Bolt, Door & Window Hinges)
@@ -298,6 +337,10 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
               brand: item.brand,
               material,
               ...(item.sizeSpecOptions ? { sizeSpecOptions: item.sizeSpecOptions } : {}),
+              ...(item.availableSizes ? { availableSizes: item.availableSizes } : {}),
+              ...(item.availableThicknesses
+                ? { availableThicknesses: item.availableThicknesses }
+                : {}),
               colour,
               label,
               defaultUnit: item.defaultUnit,
@@ -333,6 +376,10 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
         brand: item.brand,
         material,
         ...(item.sizeSpecOptions ? { sizeSpecOptions: item.sizeSpecOptions } : {}),
+        ...(item.availableSizes ? { availableSizes: item.availableSizes } : {}),
+        ...(item.availableThicknesses
+          ? { availableThicknesses: item.availableThicknesses }
+          : {}),
         colour,
         label: colour ? `${material} · ${colour}` : material,
         defaultUnit: item.defaultUnit,
@@ -396,6 +443,10 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
               brand: item.brand,
               material,
               ...(item.sizeSpecOptions ? { sizeSpecOptions: item.sizeSpecOptions } : {}),
+              ...(item.availableSizes ? { availableSizes: item.availableSizes } : {}),
+              ...(item.availableThicknesses
+                ? { availableThicknesses: item.availableThicknesses }
+                : {}),
               colour,
               label,
               defaultUnit: item.defaultUnit,
@@ -427,6 +478,10 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
       brand: item.brand,
       material: item.material?.trim() || undefined,
       ...(item.sizeSpecOptions ? { sizeSpecOptions: item.sizeSpecOptions } : {}),
+      ...(item.availableSizes ? { availableSizes: item.availableSizes } : {}),
+      ...(item.availableThicknesses
+        ? { availableThicknesses: item.availableThicknesses }
+        : {}),
       colour: item.colour?.trim() || undefined,
       label: item.material?.trim() || item.colour?.trim() || item.name,
       defaultUnit: item.defaultUnit,
@@ -538,6 +593,33 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
     // Only expose overviewImage when the group has multiple selectable variants
     const finalOverviewImage = variants.length > 1 ? resolvedOverviewImage : undefined;
 
+    const mergeOrderedUnique = (lists: Array<string[] | undefined>): string[] => {
+      const seen = new Set<string>();
+      const out: string[] = [];
+      for (const list of lists) {
+        if (!list) continue;
+        for (const value of list) {
+          const cleaned = value.trim();
+          if (!cleaned) continue;
+          const key = cleaned.toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
+            out.push(cleaned);
+          }
+        }
+      }
+      return out;
+    };
+
+    const groupAvailableSizes = mergeOrderedUnique([
+      ...overviewRows.map((ov) => ov.variant.availableSizes),
+      ...variants.map((v) => v.availableSizes),
+    ]);
+    const groupAvailableThicknesses = mergeOrderedUnique([
+      ...overviewRows.map((ov) => ov.variant.availableThicknesses),
+      ...variants.map((v) => v.availableThicknesses),
+    ]);
+
     return {
       groupId: g.groupId,
       name: resolvedName,
@@ -547,6 +629,10 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
       ...(g.note ? { note: g.note } : {}),
       ...(parentImageUrl ? { image: parentImageUrl, imageUrl: parentImageUrl } : {}),
       ...(finalOverviewImage ? { overviewImage: finalOverviewImage } : {}),
+      ...(groupAvailableSizes.length > 0 ? { availableSizes: groupAvailableSizes } : {}),
+      ...(groupAvailableThicknesses.length > 0
+        ? { availableThicknesses: groupAvailableThicknesses }
+        : {}),
       ...(combinedKeywords.length > 0 ? { keywords: combinedKeywords } : {}),
       ...(combinedRelated.length > 0 ? { related: combinedRelated } : {}),
       ...(resolvedBadge ? { badge: resolvedBadge } : {}),
@@ -554,6 +640,7 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
       variants,
       hasMultipleMaterials: distinctMaterials.size > 1,
       hasMultipleColours: distinctColours.size > 1,
+      hasRedundantColours: hasRedundantColourMapping(variants),
     };
   });
 }
@@ -580,6 +667,65 @@ export function getGroupColourOptions(group: GroupedCatalogProduct): string[] {
     }
   }
   return result;
+}
+
+/**
+ * Returns true when every structured size listed in `availableSizes` (parsed from
+ * sheet Notes, e.g. `Sizes: 10", 14"`) is already represented by the group's
+ * `Material / Spec` variant pills on the card face.
+ */
+export function areAvailableSizesCoveredByVariants(
+  group: GroupedCatalogProduct,
+  availableSizes?: string[],
+): boolean {
+  if (!availableSizes || availableSizes.length === 0) return false;
+  const materialOptions = getGroupMaterialOptions(group);
+  if (materialOptions.length === 0) return false;
+  const materialSet = new Set(materialOptions.map((m) => m.trim().toLowerCase()));
+  return availableSizes.every((size) => materialSet.has(size.trim().toLowerCase()));
+}
+
+/**
+ * Determines whether clicking "+ Request Price" on a catalogue card must open
+ * `ProductModal` because required variant/size/thickness selections are still
+ * missing, or whether all required choices are already selected on the card
+ * so the item can be added directly to the Quote List.
+ */
+export function doesCardRequireModalSelection(options: {
+  group: GroupedCatalogProduct;
+  activeVariant: ProductVariant;
+  isOverviewMode: boolean;
+}): boolean {
+  const { group, activeVariant, isOverviewMode } = options;
+
+  // Still on default "All N" unselected overview state -> buyer hasn't chosen a variant yet
+  if (isOverviewMode && group.variants.length > 1) {
+    return true;
+  }
+
+  const activeSizes = activeVariant.availableSizes ?? group.availableSizes ?? [];
+  const activeThicknesses =
+    activeVariant.availableThicknesses ?? group.availableThicknesses ?? [];
+
+  // Thickness is only selectable inside ProductModal (kept off card face)
+  if (activeThicknesses.length > 0) {
+    return true;
+  }
+
+  // Size requires ProductModal unless already covered by the card's Material / Spec pills
+  // and matching the currently selected variant
+  if (activeSizes.length > 0) {
+    const coveredByMaterialPills = areAvailableSizesCoveredByVariants(group, activeSizes);
+    const selectedMaterial = activeVariant.material?.trim().toLowerCase() ?? '';
+    const matchesSelectedSize =
+      Boolean(selectedMaterial) &&
+      activeSizes.some((size) => size.trim().toLowerCase() === selectedMaterial);
+    if (!coveredByMaterialPills || !matchesSelectedSize) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 export function selectVariantByMaterial(
@@ -841,8 +987,15 @@ export function getGroupOverviewStockStatus(group: GroupedCatalogProduct): Stock
 export function getVariantDisplayDetail(
   group: GroupedCatalogProduct,
   variant: ProductVariant,
+  options?: { includeRedundantColour?: boolean },
 ): string | undefined {
-  const parts = [variant.material?.trim(), variant.colour?.trim()].filter(
+  const material = variant.material?.trim();
+  const colour = variant.colour?.trim();
+  const omitRedundantColour =
+    Boolean(group.hasRedundantColours) &&
+    Boolean(material) &&
+    !options?.includeRedundantColour;
+  const parts = [material, omitRedundantColour ? undefined : colour].filter(
     (p): p is string => Boolean(p),
   );
   if (parts.length > 0) {
