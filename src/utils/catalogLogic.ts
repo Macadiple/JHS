@@ -13,24 +13,27 @@ import {
   type UnitOption,
 } from '../data/catalog';
 import { SHOP_INFO, buildShopWhatsAppUrl } from '../data/shopInfo';
+import {
+  getProductImageUrl,
+  normalizeProductImageUrl,
+  resolveVariantColourImage,
+} from '../data/productImages';
 import { formatDhakaDate } from './dhakaHours';
 
 export type CustomerMode = 'retail' | 'trade';
 
 export type StockAvailabilityFilter = 'all' | 'in-stock' | 'out-of-stock';
 
-export const MAX_ITEM_NOTE_LENGTH = 100;
-
 export interface QuoteEntry {
   itemId: string;
   qty: number;
   unit: UnitOption;
   sizeSpec?: string;
-  itemNote?: string;
   material?: string;
   colour?: string;
   finish?: string;
   slNo?: string;
+  imageUrl?: string;
   unitPrice?: number | null;
   restockInquiry?: boolean;
   /** Snapshot fields so saved/reloaded quotes remain readable if removed or renamed in Sheet */
@@ -78,15 +81,13 @@ export function parseSavedQuoteEntries(raw: string | null): QuoteEntry[] {
       if (typeof entry.qty !== 'number' || !Number.isFinite(entry.qty) || entry.qty < 1) continue;
       if (typeof entry.unit !== 'string' || !validUnits.has(entry.unit)) continue;
 
-      const safeNote =
-        typeof entry.itemNote === 'string'
-          ? entry.itemNote.slice(0, MAX_ITEM_NOTE_LENGTH).trim()
-          : '';
       const safeSpec = typeof entry.sizeSpec === 'string' ? entry.sizeSpec.trim() : '';
       const safeMaterial = typeof entry.material === 'string' ? entry.material.trim() : '';
       const safeColour = typeof entry.colour === 'string' ? entry.colour.trim() : '';
       const safeFinish = typeof entry.finish === 'string' ? entry.finish.trim() : '';
       const safeSlNo = typeof entry.slNo === 'string' ? entry.slNo.trim() : '';
+      const safeImageUrl =
+        typeof entry.imageUrl === 'string' ? normalizeProductImageUrl(entry.imageUrl) : undefined;
       const safeSavedName = typeof entry.savedName === 'string' ? entry.savedName.trim() : '';
       const safeSavedBrand = typeof entry.savedBrand === 'string' ? entry.savedBrand.trim() : '';
 
@@ -95,11 +96,11 @@ export function parseSavedQuoteEntries(raw: string | null): QuoteEntry[] {
         qty: Math.max(1, Math.floor(entry.qty)),
         unit: entry.unit as UnitOption,
         ...(safeSpec ? { sizeSpec: safeSpec } : {}),
-        ...(safeNote ? { itemNote: safeNote } : {}),
         ...(safeMaterial ? { material: safeMaterial } : {}),
         ...(safeColour ? { colour: safeColour } : {}),
         ...(safeFinish ? { finish: safeFinish } : {}),
         ...(safeSlNo ? { slNo: safeSlNo } : {}),
+        ...(safeImageUrl ? { imageUrl: safeImageUrl } : {}),
         ...(entry.restockInquiry === true ? { restockInquiry: true } : {}),
         ...(safeSavedName ? { savedName: safeSavedName } : {}),
         ...(safeSavedBrand ? { savedBrand: safeSavedBrand } : {}),
@@ -825,7 +826,7 @@ export function formatQuoteVariantLabel(entry: Pick<QuoteEntry, 'material' | 'co
 }
 
 export function formatQuoteEntryNote(
-  entry: Pick<QuoteEntry, 'material' | 'colour' | 'sizeSpec' | 'itemNote'>,
+  entry: Pick<QuoteEntry, 'material' | 'colour' | 'sizeSpec'>,
   options?: { omitVariant?: boolean },
 ): string {
   const parts: string[] = [];
@@ -836,10 +837,6 @@ export function formatQuoteEntryNote(
   const spec = normalizeSizeSpec(entry.sizeSpec);
   if (spec && !parts.some((p) => p.toLowerCase() === spec.toLowerCase())) {
     parts.push(spec);
-  }
-  const note = (entry.itemNote ?? '').trim().slice(0, MAX_ITEM_NOTE_LENGTH);
-  if (note && !parts.some((p) => p.toLowerCase() === note.toLowerCase())) {
-    parts.push(note);
   }
   return parts.join(', ');
 }
@@ -930,8 +927,8 @@ export interface UpsertQuoteOptions {
   colour?: string;
   finish?: string;
   slNo?: string;
+  imageUrl?: string;
   unitPrice?: number | null;
-  itemNote?: string;
   savedName?: string;
   savedBrand?: string;
   unlisted?: boolean;
@@ -952,7 +949,7 @@ export function upsertQuoteEntry(
   const cleanColour = normalizeVariantText(variantMeta?.colour);
   const cleanFinish = normalizeVariantText(variantMeta?.finish);
   const cleanSlNo = normalizeVariantText(variantMeta?.slNo);
-  const cleanNote = (variantMeta?.itemNote ?? '').trim().slice(0, MAX_ITEM_NOTE_LENGTH);
+  const cleanImageUrl = normalizeProductImageUrl(variantMeta?.imageUrl);
   const cleanSavedName = (variantMeta?.savedName ?? '').trim();
   const cleanSavedBrand = (variantMeta?.savedBrand ?? '').trim();
   const isUnlisted = Boolean(variantMeta?.unlisted);
@@ -962,12 +959,13 @@ export function upsertQuoteEntry(
       entry.itemId === itemId &&
       Boolean(entry.unlisted) === isUnlisted &&
       (!isUnlisted || (entry.savedName ?? '').trim().toLowerCase() === cleanSavedName.toLowerCase()) &&
-      normalizeVariantText(entry.material) === cleanMaterial &&
-      normalizeVariantText(entry.colour) === cleanColour &&
-      normalizeVariantText(entry.finish) === cleanFinish;
+      normalizeVariantText(entry.material).toLowerCase() === cleanMaterial.toLowerCase() &&
+      normalizeVariantText(entry.colour).toLowerCase() === cleanColour.toLowerCase() &&
+      normalizeVariantText(entry.finish).toLowerCase() === cleanFinish.toLowerCase();
     if (!sameProductVariant) return false;
+    if (entry.unit !== unit) return false;
     if (!cleanSpec) return true;
-    return entry.unit === unit && normalizeSizeSpec(entry.sizeSpec) === cleanSpec;
+    return normalizeSizeSpec(entry.sizeSpec) === cleanSpec;
   });
 
   if (existingIndex >= 0) {
@@ -977,7 +975,7 @@ export function upsertQuoteEntry(
             ...entry,
             qty: entry.qty + safeQty,
             ...(cleanSlNo ? { slNo: cleanSlNo } : {}),
-            ...(cleanNote && !entry.itemNote ? { itemNote: cleanNote } : {}),
+            ...(cleanImageUrl ? { imageUrl: cleanImageUrl } : {}),
             ...(restockInquiry ? { restockInquiry: true } : {}),
             ...(cleanSavedName ? { savedName: cleanSavedName } : {}),
             ...(cleanSavedBrand ? { savedBrand: cleanSavedBrand } : {}),
@@ -993,17 +991,75 @@ export function upsertQuoteEntry(
       qty: safeQty,
       unit,
       sizeSpec: cleanSpec || undefined,
-      ...(cleanNote ? { itemNote: cleanNote } : {}),
       ...(cleanMaterial ? { material: cleanMaterial } : {}),
       ...(cleanColour ? { colour: cleanColour } : {}),
       ...(cleanFinish ? { finish: cleanFinish } : {}),
       ...(cleanSlNo ? { slNo: cleanSlNo } : {}),
+      ...(cleanImageUrl ? { imageUrl: cleanImageUrl } : {}),
       ...(restockInquiry ? { restockInquiry: true } : {}),
       ...(cleanSavedName ? { savedName: cleanSavedName } : {}),
       ...(cleanSavedBrand ? { savedBrand: cleanSavedBrand } : {}),
       ...(isUnlisted ? { unlisted: true } : {}),
     },
   ];
+}
+
+export interface QuoteEntryCardTarget {
+  itemId: string;
+  slNo?: string;
+  material?: string;
+  colour?: string;
+  unit: UnitOption;
+}
+
+/**
+ * Finds the matching line item in the Quote List for a catalogue card's active
+ * `(productId or slNo) + normalized variant (material/colour) + unit`.
+ * Prefers entries without a custom sizeSpec first so card steppers stay cleanly synced.
+ */
+export function findMatchingQuoteEntryIndex(
+  entries: QuoteEntry[],
+  target: QuoteEntryCardTarget,
+): number {
+  const targetMat = normalizeVariantText(target.material).toLowerCase();
+  const targetColour = normalizeVariantText(target.colour).toLowerCase();
+  const targetSl = normalizeVariantText(target.slNo).toLowerCase();
+
+  const matchesVariantAndUnit = (entry: QuoteEntry): boolean =>
+    !entry.unlisted &&
+    !normalizeVariantText(entry.finish) &&
+    entry.unit === target.unit &&
+    normalizeVariantText(entry.material).toLowerCase() === targetMat &&
+    normalizeVariantText(entry.colour).toLowerCase() === targetColour;
+
+  const matchesProduct = (entry: QuoteEntry): boolean =>
+    entry.itemId === target.itemId ||
+    (Boolean(targetSl) && normalizeVariantText(entry.slNo).toLowerCase() === targetSl);
+
+  const exactNoSpec = entries.findIndex(
+    (entry) =>
+      matchesProduct(entry) && matchesVariantAndUnit(entry) && !normalizeSizeSpec(entry.sizeSpec),
+  );
+  if (exactNoSpec >= 0) return exactNoSpec;
+
+  return entries.findIndex((entry) => matchesProduct(entry) && matchesVariantAndUnit(entry));
+}
+
+/**
+ * Increments or decrements a quote entry's quantity by `delta`.
+ * When the resulting quantity drops to 0 or below, removes that line item cleanly.
+ */
+export function adjustQuoteEntryQtyOrRemove(
+  entries: QuoteEntry[],
+  index: number,
+  delta: number,
+): QuoteEntry[] {
+  if (index < 0 || index >= entries.length) return entries;
+  const nextQty = entries[index].qty + delta;
+  if (nextQty <= 0) {
+    return entries.filter((_, idx) => idx !== index);
+  }
+  return entries.map((entry, idx) => (idx === index ? { ...entry, qty: nextQty } : entry));
 }
 
 function normalizeVariantSignature(material?: string, colour?: string): string {
@@ -1057,6 +1113,92 @@ export function findMatchingVariantInGroup(
   return undefined;
 }
 
+/**
+ * Resolves the best thumbnail image URL for a Quote List line item:
+ * 1. Exact matched variant photo (matching selected Colour / Material / Spec).
+ * 2. Variant colour photo via VARIANT_IMAGE_MAP when entry.colour is set.
+ * 3. Group overview/default image (for multi-variant items in overview mode).
+ * 4. Parent product / live catalogue item image URL or persisted entry.imageUrl.
+ */
+export function resolveQuoteEntryThumbnailUrl(
+  entry: QuoteEntry,
+  options?: {
+    catalogItem?: CatalogItem;
+    group?: GroupedCatalogProduct;
+    matchedVariant?: ProductVariant;
+  },
+): string | undefined {
+  const matchedVariantImage = normalizeProductImageUrl(
+    options?.matchedVariant?.image ?? options?.matchedVariant?.imageUrl,
+  );
+  if (matchedVariantImage) return matchedVariantImage;
+
+  const catalogItem = options?.catalogItem;
+  const group = options?.group;
+
+  if (entry.colour?.trim()) {
+    const colourResolved = resolveVariantColourImage(
+      {
+        itemCode: catalogItem?.itemCode ?? entry.slNo,
+        slNo: entry.slNo,
+        name: catalogItem?.name ?? group?.name ?? entry.savedName,
+        parentProduct: catalogItem?.parentProduct ?? group?.name,
+        image: catalogItem?.image ?? group?.image,
+        imageUrl: catalogItem?.imageUrl ?? group?.imageUrl,
+      },
+      entry.colour,
+      { isExpandedFromSingleRow: true },
+    );
+    if (colourResolved) return colourResolved;
+  }
+
+  if (group && group.variants.length > 1 && !entry.colour && !entry.material) {
+    const overview = normalizeProductImageUrl(
+      group.overviewImage ?? group.imageUrl ?? group.image,
+    );
+    if (overview) return overview;
+  }
+
+  return (
+    normalizeProductImageUrl(group?.imageUrl ?? group?.image) ??
+    (catalogItem ? getProductImageUrl(catalogItem) : undefined) ??
+    normalizeProductImageUrl(entry.imageUrl)
+  );
+}
+
+/**
+ * Returns true only when a Quote List line item's underlying catalogue product or grouped
+ * Parent Product has more than 1 selectable option across Colour, Material / Spec, or Size.
+ * Safely defaults to false for standalone single-variant products or unlisted items.
+ */
+export function hasQuoteEntryMultipleVariants(options: {
+  isUnlisted?: boolean;
+  group?: GroupedCatalogProduct;
+  catalogItem?: CatalogItem;
+  sizePresets?: readonly string[];
+}): boolean {
+  if (options.isUnlisted) return false;
+  if (options.group) {
+    if (
+      options.group.variants.length > 1 ||
+      options.group.hasMultipleColours ||
+      options.group.hasMultipleMaterials
+    ) {
+      return true;
+    }
+  }
+  const item = options.catalogItem;
+  if (item) {
+    if ((item.colourOptions?.length ?? 0) > 1) return true;
+    if ((item.materialOptions?.length ?? 0) > 1) return true;
+    if ((item.sizeSpecOptions?.length ?? 0) > 1) return true;
+  }
+  if ((options.sizePresets?.length ?? 0) > 1) {
+    return true;
+  }
+  return false;
+}
+
 export function applyVariantToQuoteEntry(
   entries: QuoteEntry[],
   index: number,
@@ -1066,12 +1208,16 @@ export function applyVariantToQuoteEntry(
   if (index < 0 || index >= entries.length) return entries;
   return entries.map((entry, idx) => {
     if (idx !== index) return entry;
+    const resolvedImage = normalizeProductImageUrl(
+      variant.image ?? variant.imageUrl ?? group.imageUrl ?? group.image,
+    );
     const next: QuoteEntry = {
       ...entry,
       itemId: variant.itemId,
       slNo: variant.slNo,
       savedName: group.name,
       savedBrand: variant.brand,
+      imageUrl: resolvedImage || undefined,
       restockInquiry: variant.isOutOfStock ? true : undefined,
       material: variant.material || undefined,
       colour: variant.colour || undefined,
@@ -1080,6 +1226,7 @@ export function applyVariantToQuoteEntry(
     if (!next.material) delete next.material;
     if (!next.colour) delete next.colour;
     if (!next.finish) delete next.finish;
+    if (!next.imageUrl) delete next.imageUrl;
     if (!next.restockInquiry) delete next.restockInquiry;
     return next;
   });
@@ -1089,10 +1236,10 @@ export function buildDuplicateVariantQuoteEntry(
   entries: QuoteEntry[],
   index: number,
   groups: GroupedCatalogProduct[],
-): { entries: QuoteEntry[]; insertedIndex: number; shouldFocusNote: boolean } {
+): { entries: QuoteEntry[]; insertedIndex: number; hasVariantSelect: boolean } {
   const source = entries[index];
   if (!source) {
-    return { entries, insertedIndex: -1, shouldFocusNote: false };
+    return { entries, insertedIndex: -1, hasVariantSelect: false };
   }
 
   const group = findGroupForQuoteEntry(source, groups);
@@ -1117,6 +1264,12 @@ export function buildDuplicateVariantQuoteEntry(
     );
 
     if (nextUnselectedVariant) {
+      const variantImage = normalizeProductImageUrl(
+        nextUnselectedVariant.image ??
+          nextUnselectedVariant.imageUrl ??
+          group.imageUrl ??
+          group.image,
+      );
       const nextEntry: QuoteEntry = {
         itemId: nextUnselectedVariant.itemId,
         qty: 1,
@@ -1124,6 +1277,7 @@ export function buildDuplicateVariantQuoteEntry(
         ...(nextUnselectedVariant.material ? { material: nextUnselectedVariant.material } : {}),
         ...(nextUnselectedVariant.colour ? { colour: nextUnselectedVariant.colour } : {}),
         ...(nextUnselectedVariant.slNo ? { slNo: nextUnselectedVariant.slNo } : {}),
+        ...(variantImage ? { imageUrl: variantImage } : {}),
         ...(nextUnselectedVariant.isOutOfStock ? { restockInquiry: true } : {}),
         savedName: group.name,
         savedBrand: nextUnselectedVariant.brand,
@@ -1133,7 +1287,7 @@ export function buildDuplicateVariantQuoteEntry(
         nextEntry,
         ...entries.slice(insertedIndex),
       ];
-      return { entries: nextEntries, insertedIndex, shouldFocusNote: false };
+      return { entries: nextEntries, insertedIndex, hasVariantSelect: true };
     }
   }
 
@@ -1145,6 +1299,7 @@ export function buildDuplicateVariantQuoteEntry(
     ...(source.colour ? { colour: source.colour } : {}),
     ...(source.finish ? { finish: source.finish } : {}),
     ...(source.slNo ? { slNo: source.slNo } : {}),
+    ...(source.imageUrl ? { imageUrl: source.imageUrl } : {}),
     ...(source.restockInquiry ? { restockInquiry: true } : {}),
     ...(source.savedName ? { savedName: source.savedName } : {}),
     ...(source.savedBrand ? { savedBrand: source.savedBrand } : {}),
@@ -1157,7 +1312,11 @@ export function buildDuplicateVariantQuoteEntry(
     ...entries.slice(insertedIndex),
   ];
 
-  return { entries: nextEntries, insertedIndex, shouldFocusNote: true };
+  return {
+    entries: nextEntries,
+    insertedIndex,
+    hasVariantSelect: Boolean(group && group.variants.length > 1),
+  };
 }
 
 export function generateInquiryRef(date: Date = new Date()): string {

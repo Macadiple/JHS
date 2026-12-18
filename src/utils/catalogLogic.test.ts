@@ -231,19 +231,23 @@ test('size/spec presets, bulk parser, project bundles, and Bengali digit formatt
   assert.equal(toBengaliDigits(87), '৮৭');
 });
 
-test('quote exports, per-item notes, optional phone, and saved localStorage parser work accurately without BDT prices', () => {
+test('quote exports, optional phone, and saved localStorage parser work accurately without BDT prices or per-item manual notes', () => {
   const ref = generateInquiryRef(new Date('2026-12-14T00:00:00Z'));
   assert.match(ref, /^JHS-2026-\d{4}$/);
 
   // Adding the same product twice increments qty instead of duplicating
   let quote = upsertQuoteEntry([], 'item-01', 15, 'Piece', undefined, false, {
     unitPrice: 1250,
-    itemNote: 'brass finish',
+    colour: 'Polished Brass',
+    imageUrl: '/products/albion-lock-brass.jpg',
   });
-  quote = upsertQuoteEntry(quote, 'item-01', 5, 'Piece');
+  quote = upsertQuoteEntry(quote, 'item-01', 5, 'Piece', undefined, false, {
+    colour: 'Polished Brass',
+  });
   assert.equal(quote.length, 1);
   assert.equal(quote[0].qty, 20);
-  assert.equal(quote[0].itemNote, 'brass finish');
+  assert.equal(quote[0].colour, 'Polished Brass');
+  assert.equal(quote[0].imageUrl, '/products/albion-lock-brass.jpg');
   assert.equal(displaySizeSpec(undefined), 'Standard / Any');
 
   const waMsg = buildWhatsAppQuoteMessage({
@@ -252,10 +256,13 @@ test('quote exports, per-item notes, optional phone, and saved localStorage pars
     dateLabel: '14 Dec 2026',
     customerName: 'Concord Site 4',
     customerPhone: '+8801711223344',
+    notes: 'Deliver before 5 PM',
   });
   assert.ok(waMsg.includes('*Janata Hardware Store — Quote Request*'));
   assert.ok(waMsg.includes('Phone: +8801711223344'));
-  assert.ok(waMsg.includes('1. Albion Door Cylinder Lock, 20 pcs (note: brass finish)'));
+  assert.ok(waMsg.includes('Notes: Deliver before 5 PM'));
+  assert.ok(waMsg.includes('1. Albion Door Cylinder Lock — Polished Brass, 20 pcs'));
+  assert.ok(!waMsg.includes('(note:'), 'WhatsApp quote must not print per-item manual note');
   assert.ok(!waMsg.includes('৳'), 'WhatsApp quote must not contain fixed BDT prices');
   assert.ok(!waMsg.includes('Estimated Subtotal'), 'WhatsApp quote must not contain price subtotals');
   assert.ok(waMsg.includes(SHOP_INFO.fullAddress));
@@ -269,9 +276,12 @@ test('quote exports, per-item notes, optional phone, and saved localStorage pars
     referenceNumber: ref,
     customerName: 'Concord Site 4',
     customerPhone: '+8801711223344',
+    notes: 'Deliver before 5 PM',
   });
   assert.ok(emailText.includes('Phone: +8801711223344'));
-  assert.ok(emailText.includes('1. Albion Door Cylinder Lock, 20 pcs (note: brass finish)'));
+  assert.ok(emailText.includes('Notes: Deliver before 5 PM'));
+  assert.ok(emailText.includes('1. Albion Door Cylinder Lock — Polished Brass, 20 pcs'));
+  assert.ok(!emailText.includes('(note:'));
   assert.ok(!emailText.includes('৳'));
   assert.ok(emailText.includes(SHOP_INFO.fullAddress));
 
@@ -283,20 +293,31 @@ test('quote exports, per-item notes, optional phone, and saved localStorage pars
   assert.ok(mailto.startsWith(`mailto:${SHOP_INFO.email}?subject=`));
   assert.ok(mailto.includes(encodeURIComponent('Phone: +8801711223344')));
 
-  // Broken or malformed localStorage data falls back cleanly to []
+  // Broken or malformed localStorage data falls back cleanly to []; legacy itemNote is safely ignored while imageUrl is preserved
   assert.deepEqual(parseSavedQuoteEntries(null), []);
   assert.deepEqual(parseSavedQuoteEntries('{broken json'), []);
   assert.deepEqual(parseSavedQuoteEntries('{"not":"an array"}'), []);
   const restored = parseSavedQuoteEntries(
     JSON.stringify([
-      { itemId: 'item-01', qty: 3, unit: 'Piece', itemNote: 'brass finish' },
+      {
+        itemId: 'item-01',
+        qty: 3,
+        unit: 'Piece',
+        itemNote: 'legacy note ignored',
+        imageUrl: '/products/albion-cylindrical-lock.jpg',
+      },
       { itemId: 'item-02', qty: 0, unit: 'Piece' },
       { itemId: 'bad-id', qty: 2, unit: 'Piece' },
       { itemId: 'item-03', qty: 2, unit: 'InvalidUnit' },
     ]),
   );
   assert.deepEqual(restored, [
-    { itemId: 'item-01', qty: 3, unit: 'Piece', itemNote: 'brass finish' },
+    {
+      itemId: 'item-01',
+      qty: 3,
+      unit: 'Piece',
+      imageUrl: '/products/albion-cylindrical-lock.jpg',
+    },
   ]);
 
   // Extra spaces & mixed case normalized in search

@@ -11,7 +11,7 @@ import {
 import { TRANSLATIONS, type Language } from './data/translations';
 import {
   BUYER_DETAILS_STORAGE_KEY,
-  MAX_ITEM_NOTE_LENGTH,
+  adjustQuoteEntryQtyOrRemove,
   applyVariantToQuoteEntry,
   buildDuplicateVariantQuoteEntry,
   clearSavedBuyerDetails,
@@ -465,12 +465,15 @@ export default function App() {
     const resolvedMaterial = variant ? variant.material : item.material;
     const resolvedColour = variant ? variant.colour : item.colour;
     const resolvedSlNo = variant?.slNo ?? item.itemCode;
+    const resolvedImageUrl =
+      variant?.image ?? variant?.imageUrl ?? item.image ?? item.imageUrl;
 
     setQuoteEntries((prev) =>
       upsertQuoteEntry(prev, item.id, qty, unit, sizeSpec, isOutOfStock, {
         material: resolvedMaterial,
         colour: resolvedColour,
         slNo: resolvedSlNo,
+        imageUrl: resolvedImageUrl,
         savedName: item.name,
         savedBrand: item.brand,
       }),
@@ -479,12 +482,7 @@ export default function App() {
     trackAnalyticsEvent('add_to_quote');
 
     if (isOutOfStock) {
-      showToast(
-        language === 'bn'
-          ? `${t.catalog.addedToast} — ${t.catalog.stockRequestTag}`
-          : `${t.catalog.addedToast} — ${t.catalog.stockRequestTag}`,
-      );
-      setQuoteDrawerOpen(true);
+      showToast(`${t.catalog.addedToast} — ${t.catalog.stockRequestTag}`);
       return;
     }
     showToast(t.catalog.addedToast);
@@ -508,6 +506,7 @@ export default function App() {
               material: entry.item.material,
               colour: entry.item.colour,
               slNo: entry.item.itemCode,
+              imageUrl: entry.item.image ?? entry.item.imageUrl,
               savedName: entry.item.name,
               savedBrand: entry.item.brand,
             },
@@ -532,6 +531,10 @@ export default function App() {
     );
   };
 
+  const handleAdjustQuoteEntryOrRemove = (index: number, delta: number) => {
+    setQuoteEntries((prev) => adjustQuoteEntryQtyOrRemove(prev, index, delta));
+  };
+
   const handleSetQuoteQty = (index: number, nextQty: number) => {
     const safeQty = Math.max(1, Math.floor(nextQty));
     setQuoteEntries((prev) =>
@@ -553,29 +556,20 @@ export default function App() {
     );
   };
 
-  const handleUpdateQuoteItemNote = (index: number, itemNote: string) => {
-    const clamped = itemNote.slice(0, MAX_ITEM_NOTE_LENGTH);
-    setQuoteEntries((prev) =>
-      prev.map((entry, idx) =>
-        idx === index ? { ...entry, itemNote: clamped || undefined } : entry,
-      ),
-    );
-  };
-
   const handleRemoveQuoteItem = (index: number) => {
     setQuoteEntries((prev) => prev.filter((_, idx) => idx !== index));
   };
 
   const handleDuplicateQuoteItem = (
     index: number,
-  ): { insertedIndex: number; shouldFocusNote: boolean } => {
+  ): { insertedIndex: number; hasVariantSelect: boolean } => {
     const result = buildDuplicateVariantQuoteEntry(quoteEntries, index, allCatalogGroups);
     if (result.insertedIndex >= 0) {
       setQuoteEntries(result.entries);
     }
     return {
       insertedIndex: result.insertedIndex,
-      shouldFocusNote: result.shouldFocusNote,
+      hasVariantSelect: result.hasVariantSelect,
     };
   };
 
@@ -820,6 +814,8 @@ export default function App() {
           onRefreshCatalog={() => syncLiveCatalog(true)}
           onOpenDetails={handleOpenGroupDetails}
           onAddToQuote={handleAddToQuote}
+          quoteEntries={quoteEntries}
+          onAdjustQuoteEntryQty={handleAdjustQuoteEntryOrRemove}
           selectedVariantByGroup={selectedVariantByGroup}
           onSelectVariant={handleSelectVariant}
           onImageError={handleImageError}
@@ -893,7 +889,6 @@ export default function App() {
         onSetQty={handleSetQuoteQty}
         onUpdateUnit={handleUpdateQuoteUnit}
         onUpdateSizeSpec={handleUpdateQuoteSizeSpec}
-        onUpdateItemNote={handleUpdateQuoteItemNote}
         onDuplicateItem={handleDuplicateQuoteItem}
         onUpdateVariant={handleUpdateQuoteVariant}
         onRemoveItem={handleRemoveQuoteItem}

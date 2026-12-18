@@ -5,7 +5,10 @@ import {
   type UnitOption,
 } from '../data/catalog';
 import {
-  MAX_ITEM_NOTE_LENGTH,
+  getProductImageUrl,
+  normalizeProductImageUrl,
+} from '../data/productImages';
+import {
   upsertQuoteEntry,
   type QuoteEntry,
 } from './catalogLogic';
@@ -23,11 +26,11 @@ export interface SavedQuoteItem {
   qty: number;
   unit: UnitOption;
   sizeSpec?: string;
-  itemNote?: string;
   material?: string;
   colour?: string;
   finish?: string;
   slNo?: string;
+  imageUrl?: string;
   restockInquiry?: boolean;
 }
 
@@ -71,6 +74,11 @@ export function buildSavedQuoteItems(
     if (!name) continue;
     const brand = liveItem?.brand ?? entry.savedBrand ?? fallbackItem?.brand ?? '';
 
+    const resolvedImage =
+      normalizeProductImageUrl(entry.imageUrl) ??
+      (liveItem ? getProductImageUrl(liveItem) : undefined) ??
+      (fallbackItem ? getProductImageUrl(fallbackItem) : undefined);
+
     result.push({
       itemId: entry.itemId,
       name,
@@ -78,9 +86,6 @@ export function buildSavedQuoteItems(
       qty: Math.max(1, Math.floor(entry.qty)),
       unit: entry.unit,
       ...(entry.sizeSpec?.trim() ? { sizeSpec: entry.sizeSpec.trim() } : {}),
-      ...(entry.itemNote?.trim()
-        ? { itemNote: entry.itemNote.trim().slice(0, MAX_ITEM_NOTE_LENGTH) }
-        : {}),
       ...(entry.material?.trim() ? { material: entry.material.trim() } : {}),
       ...(entry.colour?.trim() ? { colour: entry.colour.trim() } : {}),
       ...(entry.finish?.trim() ? { finish: entry.finish.trim() } : {}),
@@ -89,6 +94,7 @@ export function buildSavedQuoteItems(
         : liveItem?.itemCode
           ? { slNo: liveItem.itemCode }
           : {}),
+      ...(resolvedImage ? { imageUrl: resolvedImage } : {}),
       ...(entry.restockInquiry ? { restockInquiry: true } : {}),
     });
   }
@@ -108,7 +114,6 @@ export function computeSavedQuoteFingerprint(params: {
     qty: it.qty,
     unit: it.unit,
     sizeSpec: (it.sizeSpec ?? '').trim().toLowerCase(),
-    itemNote: (it.itemNote ?? '').trim().toLowerCase(),
     material: (it.material ?? '').trim().toLowerCase(),
     colour: (it.colour ?? '').trim().toLowerCase(),
     finish: (it.finish ?? '').trim().toLowerCase(),
@@ -161,11 +166,14 @@ export function parseSavedQuotesStorage(raw: string | null): {
         if (typeof rawItem.unit !== 'string' || !VALID_UNITS.has(rawItem.unit)) continue;
 
         const sizeSpec = normalizeText(rawItem.sizeSpec, 80);
-        const itemNote = normalizeText(rawItem.itemNote, MAX_ITEM_NOTE_LENGTH);
         const material = normalizeText(rawItem.material, 80);
         const colour = normalizeText(rawItem.colour, 80);
         const finish = normalizeText(rawItem.finish, 80);
         const slNo = normalizeText(rawItem.slNo, 30);
+        const imageUrl =
+          typeof rawItem.imageUrl === 'string'
+            ? normalizeProductImageUrl(rawItem.imageUrl)
+            : undefined;
 
         items.push({
           itemId,
@@ -174,11 +182,11 @@ export function parseSavedQuotesStorage(raw: string | null): {
           qty: Math.max(1, Math.floor(rawItem.qty)),
           unit: rawItem.unit as UnitOption,
           ...(sizeSpec ? { sizeSpec } : {}),
-          ...(itemNote ? { itemNote } : {}),
           ...(material ? { material } : {}),
           ...(colour ? { colour } : {}),
           ...(finish ? { finish } : {}),
           ...(slNo ? { slNo } : {}),
+          ...(imageUrl ? { imageUrl } : {}),
           ...(rawItem.restockInquiry === true ? { restockInquiry: true } : {}),
         });
       }
@@ -402,16 +410,18 @@ export function reconcileSavedQuoteItems(
       const validUnit: UnitOption = allowedUnits.includes(saved.unit)
         ? saved.unit
         : allowedUnits[0];
+      const resolvedImage =
+        normalizeProductImageUrl(saved.imageUrl) ?? getProductImageUrl(exactNameMatch);
       return {
         itemId: exactNameMatch.id,
         qty: Math.max(1, Math.floor(saved.qty)),
         unit: validUnit,
         ...(saved.sizeSpec ? { sizeSpec: saved.sizeSpec } : {}),
-        ...(saved.itemNote ? { itemNote: saved.itemNote } : {}),
         ...(saved.material ? { material: saved.material } : {}),
         ...(saved.colour ? { colour: saved.colour } : {}),
         ...(saved.finish ? { finish: saved.finish } : {}),
         slNo: exactNameMatch.itemCode,
+        ...(resolvedImage ? { imageUrl: resolvedImage } : {}),
         ...(isOutOfStock ? { restockInquiry: true } : {}),
         savedName: exactNameMatch.name,
         savedBrand: exactNameMatch.brand,
@@ -419,16 +429,17 @@ export function reconcileSavedQuoteItems(
     }
 
     // Product no longer exists in the Sheet or its name changed
+    const savedImage = normalizeProductImageUrl(saved.imageUrl);
     return {
       itemId: saved.itemId,
       qty: Math.max(1, Math.floor(saved.qty)),
       unit: saved.unit,
       ...(saved.sizeSpec ? { sizeSpec: saved.sizeSpec } : {}),
-      ...(saved.itemNote ? { itemNote: saved.itemNote } : {}),
       ...(saved.material ? { material: saved.material } : {}),
       ...(saved.colour ? { colour: saved.colour } : {}),
       ...(saved.finish ? { finish: saved.finish } : {}),
       ...(saved.slNo ? { slNo: saved.slNo } : {}),
+      ...(savedImage ? { imageUrl: savedImage } : {}),
       savedName: saved.name,
       savedBrand: saved.brand,
       unlisted: true,
@@ -454,7 +465,7 @@ export function mergeReconciledQuoteEntries(
           colour: entry.colour,
           finish: entry.finish,
           slNo: entry.slNo,
-          itemNote: entry.itemNote,
+          imageUrl: entry.imageUrl,
           savedName: entry.savedName,
           savedBrand: entry.savedBrand,
           unlisted: entry.unlisted,

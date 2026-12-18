@@ -79,6 +79,7 @@ export interface Translations {
     details: string;
     requestPrice: string;
     addedFeedback: string;
+    inQuote: string;
     addedToast: string;
     browseMore: string;
     showLess: string;
@@ -175,8 +176,6 @@ export interface Translations {
     sizeLabel: string;
     unitLabel: string;
     standardAny: string;
-    itemNoteLabel: string;
-    itemNotePlaceholder: string;
     addAnotherVariant: string;
     variantLabel: string;
     removeItem: string;
@@ -382,6 +381,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       unitLabel: 'Unit',
       details: 'Details',
       requestPrice: 'Request Price',
+      inQuote: 'In Quote',
       addedFeedback: 'Added',
       addedToast: 'Added to quote',
       browseMore: 'Browse More',
@@ -508,8 +508,6 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       sizeLabel: 'Size',
       unitLabel: 'Unit',
       standardAny: 'Standard / Any',
-      itemNoteLabel: 'Note',
-      itemNotePlaceholder: 'size, colour, finish',
       addAnotherVariant: '+ Another finish / size',
       variantLabel: 'Finish / Spec',
       removeItem: 'Remove',
@@ -717,6 +715,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       unitLabel: 'একক',
       details: 'বিস্তারিত',
       requestPrice: 'দর জানুন',
+      inQuote: 'কোটেশনে আছে',
       addedFeedback: 'যুক্ত হয়েছে',
       addedToast: 'কোটেশনে যুক্ত হয়েছে',
       browseMore: 'আরও দেখুন',
@@ -843,8 +842,6 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       sizeLabel: 'সাইজ',
       unitLabel: 'একক',
       standardAny: 'স্ট্যান্ডার্ড / যেকোনো',
-      itemNoteLabel: 'নোট',
-      itemNotePlaceholder: 'সাইজ, রং, ফিনিশ',
       addAnotherVariant: '+ অন্য রং / সাইজ যোগ করুন',
       variantLabel: 'রং / স্পেক',
       removeItem: 'মুছুন',

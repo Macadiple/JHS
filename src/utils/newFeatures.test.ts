@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { CATALOG_ITEMS, type CatalogItem } from '../data/catalog';
 import {
   BUYER_DETAILS_STORAGE_KEY,
+  adjustQuoteEntryQtyOrRemove,
   applyVariantToQuoteEntry,
   buildDuplicateVariantQuoteEntry,
   buildSendPhotoWhatsAppMessage,
@@ -10,12 +11,15 @@ import {
   buildWhatsAppQuoteMessage,
   clearSavedBuyerDetails,
   filterCatalogItems,
+  findMatchingQuoteEntryIndex,
   findMatchingVariantInGroup,
   formatQuoteRequestText,
   hasAnyBuyerDetails,
+  hasQuoteEntryMultipleVariants,
   isValidPhoneInput,
   loadSavedBuyerDetails,
   parseSavedBuyerDetails,
+  resolveQuoteEntryThumbnailUrl,
   saveBuyerDetails,
   upsertQuoteEntry,
   type QuoteEntry,
@@ -207,7 +211,7 @@ test('Saved quotes enforce versioned schema, duplicate check, 10-item eviction (
         brand: 'Albion',
         qty: 8,
         unit: 'Piece',
-        itemNote: 'brass finish',
+        colour: 'Polished Brass',
       },
       {
         itemId: 'item-99',
@@ -224,7 +228,7 @@ test('Saved quotes enforce versioned schema, duplicate check, 10-item eviction (
   assert.equal(reconciled[0].unlisted, undefined);
   assert.equal(reconciled[0].restockInquiry, true);
   assert.equal(reconciled[0].qty, 8);
-  assert.equal(reconciled[0].itemNote, 'brass finish');
+  assert.equal(reconciled[0].colour, 'Polished Brass');
 
   assert.equal(reconciled[1].unlisted, true);
   assert.equal(reconciled[1].savedName, 'Deleted Special Latch');
@@ -232,7 +236,15 @@ test('Saved quotes enforce versioned schema, duplicate check, 10-item eviction (
 
   // Merging duplicates increases quantity
   const merged = mergeReconciledQuoteEntries(
-    [{ itemId: 'item-01', qty: 2, unit: 'Piece', savedName: 'Albion Door Cylinder Lock' }],
+    [
+      {
+        itemId: 'item-01',
+        qty: 2,
+        unit: 'Piece',
+        colour: 'Polished Brass',
+        savedName: 'Albion Door Cylinder Lock',
+      },
+    ],
     [reconciled[0]],
   );
   assert.equal(merged.length, 1);
@@ -371,18 +383,20 @@ test('+ Another finish / size duplicates multi-colour variants and non-variant i
   // Duplicate Albion -> inserts next unselected colour (Polished Brass) immediately below with qty 1
   const dupAlbion = buildDuplicateVariantQuoteEntry(entries, 0, groups);
   assert.equal(dupAlbion.insertedIndex, 1);
-  assert.equal(dupAlbion.shouldFocusNote, false);
+  assert.equal(dupAlbion.hasVariantSelect, true);
   assert.equal(dupAlbion.entries.length, 2);
   assert.equal(dupAlbion.entries[0].colour, 'Polished Chrome');
   assert.equal(dupAlbion.entries[0].qty, 5);
   assert.equal(dupAlbion.entries[1].colour, 'Polished Brass');
   assert.equal(dupAlbion.entries[1].qty, 1);
+  assert.equal(dupAlbion.entries[1].imageUrl, '/products/albion-lock-brass.jpg');
 
-  // Switching duplicated variant inline to Antique Copper
+  // Switching duplicated variant inline to Antique Copper updates both colour and thumbnail imageUrl
   const copperVariant = albionGroup.variants.find((v) => v.colour === 'Antique Copper');
   assert.ok(copperVariant);
   const switched = applyVariantToQuoteEntry(dupAlbion.entries, 1, albionGroup, copperVariant);
   assert.equal(switched[1].colour, 'Antique Copper');
+  assert.equal(switched[1].imageUrl, '/products/albion-lock-copper.jpg');
 
   // Both separate line items appear in WhatsApp & Email outputs
   const waText = buildWhatsAppQuoteMessage({
@@ -414,23 +428,24 @@ test('+ Another finish / size duplicates multi-colour variants and non-variant i
   const dupGuli = buildDuplicateVariantQuoteEntry(guliEntries, 0, groups);
   assert.equal(dupGuli.entries.length, 2);
   assert.equal(dupGuli.entries[1].colour, 'Stainless Steel');
-  assert.equal(dupGuli.shouldFocusNote, false);
+  assert.equal(dupGuli.entries[1].imageUrl, '/products/guli-deadbolt-lock-ss.webp');
+  assert.equal(dupGuli.hasVariantSelect, true);
 
-  // Non-variant product duplicates with qty 1, cleared note, and shouldFocusNote: true
+  // Non-variant product duplicates with qty 1 and hasVariantSelect: false
   const singleEntry: QuoteEntry[] = [
     {
       itemId: 'item-05',
       qty: 4,
       unit: 'Piece',
-      itemNote: '4 inch brass',
+      imageUrl: '/products/door-closer.jpg',
     },
   ];
   const dupSingle = buildDuplicateVariantQuoteEntry(singleEntry, 0, groups);
   assert.equal(dupSingle.entries.length, 2);
   assert.equal(dupSingle.insertedIndex, 1);
-  assert.equal(dupSingle.shouldFocusNote, true);
+  assert.equal(dupSingle.hasVariantSelect, false);
   assert.equal(dupSingle.entries[1].qty, 1);
-  assert.equal(dupSingle.entries[1].itemNote, undefined);
+  assert.equal(dupSingle.entries[1].imageUrl, '/products/door-closer.jpg');
 });
 
 test('getAllowedUnitsForProduct restricts units per product/category and supports Set, Jar, and Carton', () => {
@@ -620,6 +635,209 @@ test('Brand searches remain precise, overview-mode variant lookup stays unselect
   assert.equal(isValidPhoneInput('12345'), false);
   assert.equal(isValidPhoneInput('+8801611522674'), true);
   assert.equal(isValidPhoneInput('০১৭১১-১২৩৪৫৬'), true);
+});
+
+test('Card inline stepper matches by product/slNo + variant + unit and decrements 1 -> 0 by removing entry', () => {
+  // 1. Add Albion Door Cylinder Lock (Polished Chrome) with qty 1
+  let entries: QuoteEntry[] = upsertQuoteEntry([], 'item-01', 1, 'Piece', undefined, false, {
+    colour: 'Polished Chrome',
+    slNo: '01',
+    savedName: 'Albion Door Cylinder Lock',
+    savedBrand: 'Albion',
+  });
+
+  // Matches Polished Chrome (case-insensitive) via itemId or slNo
+  const chromeIdx = findMatchingQuoteEntryIndex(entries, {
+    itemId: 'item-01',
+    slNo: '01',
+    colour: 'polished chrome',
+    unit: 'Piece',
+  });
+  assert.equal(chromeIdx, 0);
+
+  // Switching card colour pill to Antique Copper returns -1 (shows + Request Price)
+  assert.equal(
+    findMatchingQuoteEntryIndex(entries, {
+      itemId: 'item-01',
+      slNo: '01',
+      colour: 'Antique Copper',
+      unit: 'Piece',
+    }),
+    -1,
+  );
+
+  // Different unit returns -1
+  assert.equal(
+    findMatchingQuoteEntryIndex(entries, {
+      itemId: 'item-01',
+      slNo: '01',
+      colour: 'Polished Chrome',
+      unit: 'Box',
+    }),
+    -1,
+  );
+
+  // Increment via inline stepper (+1 -> qty 2, +1 -> qty 3)
+  entries = adjustQuoteEntryQtyOrRemove(entries, chromeIdx, 1);
+  entries = adjustQuoteEntryQtyOrRemove(entries, chromeIdx, 1);
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].qty, 3);
+
+  // Add second variant (Antique Copper) as separate line item
+  entries = upsertQuoteEntry(entries, 'item-01-copper', 1, 'Piece', undefined, false, {
+    colour: 'Antique Copper',
+    slNo: '01',
+    savedName: 'Albion Door Cylinder Lock',
+    savedBrand: 'Albion',
+  });
+  assert.equal(entries.length, 2);
+
+  const copperIdx = findMatchingQuoteEntryIndex(entries, {
+    itemId: 'item-01-copper',
+    slNo: '01',
+    colour: 'Antique Copper',
+    unit: 'Piece',
+  });
+  assert.equal(copperIdx, 1);
+
+  // Decrement Antique Copper from 1 -> 0 removes it cleanly while leaving Polished Chrome untouched
+  entries = adjustQuoteEntryQtyOrRemove(entries, copperIdx, -1);
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].colour, 'Polished Chrome');
+  assert.equal(entries[0].qty, 3);
+  assert.equal(
+    findMatchingQuoteEntryIndex(entries, {
+      itemId: 'item-01-copper',
+      slNo: '01',
+      colour: 'Antique Copper',
+      unit: 'Piece',
+    }),
+    -1,
+  );
+
+  // WhatsApp & Email exports accurately reflect the synced quantity
+  const waMsg = buildWhatsAppQuoteMessage({
+    entries,
+    referenceNumber: 'JHS-2026-9001',
+  });
+  assert.match(waMsg, /Albion Door Cylinder Lock — Polished Chrome, 3 pcs/);
+  assert.doesNotMatch(waMsg, /Antique Copper/);
+});
+
+test('resolveQuoteEntryThumbnailUrl resolves variant solo photos, overview photos, and live catalogue fallbacks', () => {
+  const sheetCsv = [
+    'SL No,Product Name,Category,Brand,Unit,Status,Material / Spec,Colour,Image URL',
+    '01,Albion Door Cylinder Lock,Locks,Albion,Piece,In Stock,,"Polished Chrome, Polished Brass, Satin Stainless Steel, Antique Copper",/products/albion-cylindrical-lock.jpg',
+    '47,Guli Dead Bolt Lock,Locks,Guli,Piece,In Stock,,"Brass, Stainless Steel",/products/guli-deadbolt-lock-default.jpg',
+    '05,Door Closer,Door Fittings,Standard,Piece,In Stock,,,/products/door-closer.jpg',
+  ].join('\n');
+  const parsedItems = parseGoogleSheetCsv(sheetCsv, CATALOG_ITEMS);
+  const groups = groupCatalogProducts(parsedItems);
+  const albionGroup = groups.find((g) => g.variants.some((v) => v.slNo === '01'))!;
+  const guliGroup = groups.find((g) => g.variants.some((v) => v.slNo === '47'))!;
+  const doorCloserItem = parsedItems.find((i) => i.itemCode === '05')!;
+
+  // 1. Exact colour variant resolves to dedicated solo finish photo
+  const brassVariant = albionGroup.variants.find((v) => v.colour === 'Polished Brass');
+  assert.equal(
+    resolveQuoteEntryThumbnailUrl(
+      { itemId: 'item-01', qty: 1, unit: 'Piece', colour: 'Polished Brass', slNo: '01' },
+      { group: albionGroup, matchedVariant: brassVariant },
+    ),
+    '/products/albion-lock-brass.jpg',
+  );
+
+  // 2. Overview mode (no colour selected) resolves to group overview photo
+  assert.equal(
+    resolveQuoteEntryThumbnailUrl(
+      { itemId: 'item-47', qty: 1, unit: 'Piece', slNo: '47' },
+      { group: guliGroup },
+    ),
+    '/products/guli-deadbolt-lock-default.jpg',
+  );
+
+  // 3. Colour specified even without matchedVariant resolves via VARIANT_IMAGE_MAP
+  assert.equal(
+    resolveQuoteEntryThumbnailUrl(
+      { itemId: 'item-47', qty: 2, unit: 'Piece', colour: 'Stainless Steel', slNo: '47' },
+      { group: guliGroup },
+    ),
+    '/products/guli-deadbolt-lock-ss.webp',
+  );
+
+  // 4. Legacy localStorage entry without imageUrl falls back to live catalogue item image
+  assert.equal(
+    resolveQuoteEntryThumbnailUrl(
+      { itemId: doorCloserItem.id, qty: 1, unit: 'Piece' },
+      { catalogItem: doorCloserItem },
+    ),
+    '/products/door-closer.jpg',
+  );
+
+  // 5. Unlisted entry with no image returns undefined (triggers clean Package fallback icon in UI)
+  assert.equal(
+    resolveQuoteEntryThumbnailUrl({
+      itemId: 'item-999',
+      qty: 1,
+      unit: 'Piece',
+      savedName: 'Custom Unlisted Item',
+      unlisted: true,
+    }),
+    undefined,
+  );
+});
+
+test('hasQuoteEntryMultipleVariants returns false for standalone single-variant products and true for multi-variant products', () => {
+  const sheetCsv = [
+    'SL No,Product Name,Category,Brand,Unit,Status,Parent Product,Material / Spec,Colour,Image URL',
+    '01,Albion Door Cylinder Lock,Locks,Albion,Piece,In Stock,,,"Polished Chrome, Polished Brass, Satin Stainless Steel, Antique Copper",/products/albion-cylindrical-lock.jpg',
+    '10,Araldite (Epoxy Adhesive),Adhesives,Araldite,Pack,In Stock,,,,/products/araldite.webp',
+    '57,Ladder - Aluminium,Hand Tools,Standard,Piece,In Stock,Ladder,Aluminium,,/products/ladder-aluminium.jpg',
+    '58,Ladder - Stainless Steel,Hand Tools,Standard,Piece,In Stock,Ladder,Stainless Steel,,/products/ladder-ss.jpg',
+    '90,Custom Screw Pack,Nails,Standard,Box,In Stock,,"1 inch, 2 inch",,/products/screws.jpg',
+  ].join('\n');
+  const parsedItems = parseGoogleSheetCsv(sheetCsv, CATALOG_ITEMS);
+  const groups = groupCatalogProducts(parsedItems);
+
+  const albionGroup = groups.find((g) => g.variants.some((v) => v.slNo === '01'))!;
+  const aralditeItem = parsedItems.find((i) => i.itemCode === '10')!;
+  const aralditeGroup = groups.find((g) => g.variants.some((v) => v.slNo === '10'))!;
+  const ladderGroup = groups.find((g) => g.name === 'Ladder')!;
+  const screwGroup = groups.find((g) => g.variants.some((v) => v.slNo === '90'))!;
+
+  // Multi-colour product -> true
+  assert.equal(hasQuoteEntryMultipleVariants({ group: albionGroup }), true);
+  // Multi-row Parent Product group (Ladder) -> true
+  assert.equal(hasQuoteEntryMultipleVariants({ group: ladderGroup }), true);
+  // Multi-material/spec product -> true
+  assert.equal(hasQuoteEntryMultipleVariants({ group: screwGroup }), true);
+  // Size presets with >1 options -> true
+  assert.equal(
+    hasQuoteEntryMultipleVariants({ catalogItem: aralditeItem, sizePresets: ['Small', 'Large'] }),
+    true,
+  );
+
+  // Standalone single-variant product (Araldite) -> false
+  assert.equal(
+    hasQuoteEntryMultipleVariants({
+      group: aralditeGroup,
+      catalogItem: aralditeItem,
+      sizePresets: [],
+    }),
+    false,
+  );
+  // Single size preset -> false
+  assert.equal(
+    hasQuoteEntryMultipleVariants({
+      group: aralditeGroup,
+      catalogItem: aralditeItem,
+      sizePresets: ['Standard'],
+    }),
+    false,
+  );
+  // Missing metadata or unlisted -> false
+  assert.equal(hasQuoteEntryMultipleVariants({}), false);
+  assert.equal(hasQuoteEntryMultipleVariants({ isUnlisted: true, group: albionGroup }), false);
 });
 
 

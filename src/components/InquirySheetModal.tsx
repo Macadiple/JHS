@@ -4,8 +4,8 @@ import { CATALOG_BY_ID, type CatalogItem } from '../data/catalog';
 import { SHOP_INFO } from '../data/shopInfo';
 import type { Language, Translations } from '../data/translations';
 import {
-  formatQuoteEntryNote,
   formatQuoteItemDisplayName,
+  normalizeSizeSpec,
   toBengaliDigits,
   type QuoteEntry,
 } from '../utils/catalogLogic';
@@ -83,7 +83,7 @@ function buildStandalonePrintableHtml({
             fallbackItem?.isOutOfStock ||
             fallbackItem?.stockStatus === 'Out of Stock',
         );
-      const noteText = formatQuoteEntryNote(entry, { omitVariant: true });
+      const specText = normalizeSizeSpec(entry.sizeSpec);
       const rowNumber = language === 'bn' ? toBengaliDigits(idx + 1) : String(idx + 1);
       const qtyDisplay = language === 'bn' ? toBengaliDigits(entry.qty) : String(entry.qty);
       const unitDisplay =
@@ -93,13 +93,13 @@ function buildStandalonePrintableHtml({
         <td class="num">${escapeHtml(rowNumber)}</td>
         <td class="item">
           <div>${escapeHtml(displayName)}</div>
+          ${specText ? `<div class="spec">${escapeHtml(t.drawer.sizeLabel)}: ${escapeHtml(specText)}</div>` : ''}
           ${isUnlisted ? `<div class="restock">[${escapeHtml(t.drawer.unlistedItemTag)}]</div>` : ''}
           ${isRestock ? `<div class="restock">[${escapeHtml(t.catalog.stockRequestTag)}]</div>` : ''}
         </td>
         <td>${escapeHtml(displayBrand)}</td>
         <td class="qty">${escapeHtml(qtyDisplay)}</td>
         <td>${escapeHtml(unitDisplay)}</td>
-        <td class="note">${escapeHtml(noteText || '—')}</td>
       </tr>`;
     })
     .join('');
@@ -239,7 +239,7 @@ function buildStandalonePrintableHtml({
     td.num { font-variant-numeric: tabular-nums; color: rgba(22, 25, 23, 0.7); width: 38px; }
     td.item { font-weight: 600; color: #161917; }
     td.qty { font-weight: 600; width: 64px; }
-    td.note { word-break: break-word; width: 165px; }
+    .spec { font-size: 10px; font-weight: 500; color: rgba(22, 25, 23, 0.72); margin-top: 2px; }
     .restock { font-size: 10px; font-weight: 600; color: #C1292E; margin-top: 2px; }
     .footer {
       margin-top: 22px;
@@ -289,7 +289,6 @@ function buildStandalonePrintableHtml({
           <th>${escapeHtml(t.inquirySheet.colBrand)}</th>
           <th class="qty">${escapeHtml(t.inquirySheet.colQty)}</th>
           <th>${escapeHtml(t.inquirySheet.colUnit)}</th>
-          <th>${escapeHtml(t.inquirySheet.colNote)}</th>
         </tr>
       </thead>
       <tbody>${rowsHtml}</tbody>
@@ -392,17 +391,16 @@ function InquirySheetDocument({
         </div>
       )}
 
-      {/* 2. Clean 6-Column Item Table: number, item, brand, quantity, unit, note */}
+      {/* 2. Clean 5-Column Item Table: number, item, brand, quantity, unit */}
       <div className="overflow-x-auto print:overflow-visible">
-        <table className="w-full min-w-[520px] print:min-w-0 border-collapse text-[11px]">
+        <table className="w-full min-w-[460px] print:min-w-0 border-collapse text-[11px]">
           <thead>
             <tr className="bg-[#1B4332] text-white text-left">
               <th className="py-2 px-2.5 font-semibold w-10">{t.inquirySheet.colSl}</th>
               <th className="py-2 px-2.5 font-semibold">{t.inquirySheet.colProduct}</th>
-              <th className="py-2 px-2.5 font-semibold w-28">{t.inquirySheet.colBrand}</th>
+              <th className="py-2 px-2.5 font-semibold w-32">{t.inquirySheet.colBrand}</th>
               <th className="py-2 px-2.5 font-semibold text-right w-16">{t.inquirySheet.colQty}</th>
-              <th className="py-2 px-2.5 font-semibold w-20">{t.inquirySheet.colUnit}</th>
-              <th className="py-2 px-2.5 font-semibold w-40">{t.inquirySheet.colNote}</th>
+              <th className="py-2 px-2.5 font-semibold w-24">{t.inquirySheet.colUnit}</th>
             </tr>
           </thead>
           <tbody>
@@ -423,7 +421,7 @@ function InquirySheetDocument({
                     fallbackItem?.isOutOfStock ||
                     fallbackItem?.stockStatus === 'Out of Stock',
                 );
-              const noteText = formatQuoteEntryNote(entry, { omitVariant: true });
+              const specText = normalizeSizeSpec(entry.sizeSpec);
               const rowNumber =
                 language === 'bn' ? toBengaliDigits(idx + 1) : String(idx + 1);
               const qtyDisplay =
@@ -444,6 +442,11 @@ function InquirySheetDocument({
                   </td>
                   <td className="py-2 px-2.5 font-semibold text-[#161917] align-top">
                     <div>{displayName}</div>
+                    {specText && (
+                      <div className="text-[10px] font-medium text-[#161917]/70 mt-0.5">
+                        {t.drawer.sizeLabel}: {specText}
+                      </div>
+                    )}
                     {isUnlisted && (
                       <div
                         data-testid="sheet-unlisted-tag"
@@ -466,9 +469,6 @@ function InquirySheetDocument({
                     {qtyDisplay}
                   </td>
                   <td className="py-2 px-2.5 text-[#161917]/80 align-top">{unitDisplay}</td>
-                  <td className="py-2 px-2.5 text-[#161917]/80 align-top break-words">
-                    {noteText || '—'}
-                  </td>
                 </tr>
               );
             })}

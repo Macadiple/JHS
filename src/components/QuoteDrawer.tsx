@@ -8,6 +8,7 @@ import {
   Mail,
   MessageCircle,
   Minus,
+  Package,
   Plus,
   Printer,
   Trash2,
@@ -24,7 +25,6 @@ import {
 import { SHOP_INFO } from '../data/shopInfo';
 import type { Language, Translations } from '../data/translations';
 import {
-  MAX_ITEM_NOTE_LENGTH,
   buildMailtoQuoteHref,
   buildSendPhotoWhatsAppUrl,
   buildWhatsAppQuoteMessage,
@@ -33,6 +33,8 @@ import {
   findMatchingVariantInGroup,
   formatQuoteItemDisplayName,
   formatQuoteVariantLabel,
+  hasQuoteEntryMultipleVariants,
+  resolveQuoteEntryThumbnailUrl,
   toBengaliDigits,
   trackAnalyticsEvent,
   type QuoteEntry,
@@ -68,8 +70,7 @@ interface QuoteDrawerProps {
   onSetQty: (index: number, qty: number) => void;
   onUpdateUnit: (index: number, unit: UnitOption) => void;
   onUpdateSizeSpec: (index: number, sizeSpec: string) => void;
-  onUpdateItemNote: (index: number, itemNote: string) => void;
-  onDuplicateItem: (index: number) => { insertedIndex: number; shouldFocusNote: boolean };
+  onDuplicateItem: (index: number) => { insertedIndex: number; hasVariantSelect: boolean };
   onUpdateVariant: (index: number, group: GroupedCatalogProduct, variant: ProductVariant) => void;
   onRemoveItem: (index: number) => void;
   onClearAll: () => void;
@@ -109,7 +110,6 @@ export function QuoteDrawer({
   onSetQty,
   onUpdateUnit,
   onUpdateSizeSpec,
-  onUpdateItemNote,
   onDuplicateItem,
   onUpdateVariant,
   onRemoveItem,
@@ -129,6 +129,7 @@ export function QuoteDrawer({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [qtyDrafts, setQtyDrafts] = useState<Record<number, string>>({});
+  const [failedThumbUrls, setFailedThumbUrls] = useState<Record<string, boolean>>({});
   const [saveFormOpen, setSaveFormOpen] = useState(false);
   const [saveLabelDraft, setSaveLabelDraft] = useState('');
   const clearTimerRef = useRef<number | null>(null);
@@ -438,6 +439,18 @@ export function QuoteDrawer({
                   ? findMatchingVariantInGroup(entry, multiVariantGroup)
                   : undefined;
                 const resolvedCatalogItem = liveItem ?? fallbackItem;
+                const hasMultipleVariants = hasQuoteEntryMultipleVariants({
+                  isUnlisted,
+                  group: matchingGroup,
+                  catalogItem: resolvedCatalogItem,
+                  sizePresets: presets,
+                });
+                const thumbnailUrl = resolveQuoteEntryThumbnailUrl(entry, {
+                  catalogItem: resolvedCatalogItem,
+                  group: matchingGroup,
+                  matchedVariant,
+                });
+                const showThumbImage = Boolean(thumbnailUrl && !failedThumbUrls[thumbnailUrl]);
                 const allowedUnits: UnitOption[] =
                   !isUnlisted && resolvedCatalogItem
                     ? getAllowedUnitsForProduct(resolvedCatalogItem)
@@ -462,50 +475,77 @@ export function QuoteDrawer({
                           : 'border-[#DDD7C8]'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        {displayBrand && (
-                          <div className="text-[11px] font-medium text-[#1B4332]">
-                            {displayBrand}
-                          </div>
-                        )}
-                        <div className="font-semibold text-sm text-[#161917] mt-0.5 leading-snug">
-                          {displayName}
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div
+                          data-testid="quote-item-thumbnail"
+                          className={`w-11 h-11 rounded-md border border-[#1B4332]/10 shrink-0 overflow-hidden flex items-center justify-center ${
+                            showThumbImage ? 'bg-white' : 'bg-[#F7F4EC]'
+                          }`}
+                        >
+                          {showThumbImage && thumbnailUrl ? (
+                            <img
+                              src={thumbnailUrl}
+                              alt={displayName}
+                              loading="lazy"
+                              onError={() =>
+                                setFailedThumbUrls((prev) =>
+                                  prev[thumbnailUrl] ? prev : { ...prev, [thumbnailUrl]: true },
+                                )
+                              }
+                              className="w-full h-full object-contain p-0.5"
+                            />
+                          ) : (
+                            <Package
+                              className="w-5 h-5 text-[#1B4332]/35"
+                              aria-hidden="true"
+                            />
+                          )}
                         </div>
-                        {variantLabel && (
-                          <div
-                            data-testid="drawer-variant-label"
-                            className="text-[11px] font-semibold text-[#161917]/75 mt-0.5"
-                          >
-                            {entry.material && (
-                              <span>
-                                {t.catalog.materialLabel} {entry.material}
-                              </span>
-                            )}
-                            {entry.material && entry.colour && <span> · </span>}
-                            {entry.colour && (
-                              <span>
-                                {t.catalog.colourLabel} {entry.colour}
-                              </span>
-                            )}
+                        <div className="min-w-0 flex-1">
+                          {displayBrand && (
+                            <div className="text-[11px] font-medium text-[#1B4332] truncate">
+                              {displayBrand}
+                            </div>
+                          )}
+                          <div className="font-semibold text-sm text-[#161917] mt-0.5 leading-snug break-words">
+                            {displayName}
                           </div>
-                        )}
-                        {isUnlisted && (
-                          <span
-                            data-testid="drawer-unlisted-note"
-                            className="inline-flex items-center mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#7A5410]/12 text-[#7A5410] border border-[#7A5410]/30"
-                          >
-                            {t.drawer.unlistedItemTag}
-                          </span>
-                        )}
-                        {isRestock && (
-                          <span
-                            data-testid="drawer-restock-note"
-                            className="inline-flex items-center mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#C1292E]/10 text-[#C1292E] border border-[#C1292E]/35"
-                          >
-                            {t.catalog.stockRequestTag}
-                          </span>
-                        )}
+                          {variantLabel && (
+                            <div
+                              data-testid="drawer-variant-label"
+                              className="text-[11px] font-semibold text-[#161917]/75 mt-0.5 break-words"
+                            >
+                              {entry.material && (
+                                <span>
+                                  {t.catalog.materialLabel} {entry.material}
+                                </span>
+                              )}
+                              {entry.material && entry.colour && <span> · </span>}
+                              {entry.colour && (
+                                <span>
+                                  {t.catalog.colourLabel} {entry.colour}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          {isUnlisted && (
+                            <span
+                              data-testid="drawer-unlisted-note"
+                              className="inline-flex items-center mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#7A5410]/12 text-[#7A5410] border border-[#7A5410]/30"
+                            >
+                              {t.drawer.unlistedItemTag}
+                            </span>
+                          )}
+                          {isRestock && (
+                            <span
+                              data-testid="drawer-restock-note"
+                              className="inline-flex items-center mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#C1292E]/10 text-[#C1292E] border border-[#C1292E]/35"
+                            >
+                              {t.catalog.stockRequestTag}
+                            </span>
+                          )}
+                        </div>
                       </div>
                       <button
                         type="button"
@@ -615,6 +655,7 @@ export function QuoteDrawer({
                           <Minus className="w-3.5 h-3.5" />
                         </button>
                         <input
+                          id={`drawer-qty-input-${idx}`}
                           type="text"
                           inputMode="numeric"
                           pattern="[0-9]*"
@@ -682,48 +723,42 @@ export function QuoteDrawer({
                       </div>
                     </div>
 
-                    {/* Optional short per-item note (max 100 chars) */}
-                    <div>
-                      <label htmlFor={`drawer-item-note-${idx}`} className="sr-only">
-                        {t.drawer.itemNoteLabel} — {displayName}
-                      </label>
-                      <input
-                        id={`drawer-item-note-${idx}`}
-                        type="text"
-                        maxLength={MAX_ITEM_NOTE_LENGTH}
-                        data-testid="quote-item-note-input"
-                        value={entry.itemNote ?? ''}
-                        onChange={(e) => onUpdateItemNote(idx, e.target.value)}
-                        placeholder={t.drawer.itemNotePlaceholder}
-                        className="w-full h-9 bg-[#F7F4EC]/70 border border-[#DDD7C8] rounded-md px-2.5 text-xs text-[#161917] placeholder:text-[#161917]/45 focus:outline-none focus:border-[#1B4332]"
-                      />
-                    </div>
-
-                    {/* One-tap duplicate for another finish / colour / size */}
-                    <div className="pt-0.5 flex items-center justify-start">
-                      <button
-                        type="button"
-                        data-testid="quote-add-another-variant-btn"
-                        onClick={() => {
-                          setQtyDrafts({});
-                          const { insertedIndex, shouldFocusNote } = onDuplicateItem(idx);
-                          if (insertedIndex >= 0) {
-                            window.requestAnimationFrame(() => {
-                              const targetId = shouldFocusNote
-                                ? `drawer-item-note-${insertedIndex}`
-                                : `drawer-variant-select-${insertedIndex}`;
-                              const el = document.getElementById(targetId);
-                              if (el instanceof HTMLElement) {
-                                el.focus();
-                              }
-                            });
-                          }
-                        }}
-                        className="min-h-[32px] inline-flex items-center text-[11px] font-semibold text-[#1B4332] hover:text-[#C1292E] hover:underline underline-offset-4 transition-colors cursor-pointer"
-                      >
-                        {t.drawer.addAnotherVariant}
-                      </button>
-                    </div>
+                    {/* One-tap duplicate for another finish / colour / size — only shown when product has multiple variants */}
+                    {hasMultipleVariants && (
+                      <div className="pt-0.5 flex items-center justify-start">
+                        <button
+                          type="button"
+                          data-testid="quote-add-another-variant-btn"
+                          onClick={() => {
+                            setQtyDrafts({});
+                            const { insertedIndex, hasVariantSelect } = onDuplicateItem(idx);
+                            if (insertedIndex >= 0) {
+                              window.requestAnimationFrame(() => {
+                                const candidateIds = hasVariantSelect
+                                  ? [
+                                      `drawer-variant-select-${insertedIndex}`,
+                                      `drawer-qty-input-${insertedIndex}`,
+                                    ]
+                                  : [
+                                      `drawer-spec-select-${insertedIndex}`,
+                                      `drawer-qty-input-${insertedIndex}`,
+                                    ];
+                                for (const targetId of candidateIds) {
+                                  const el = document.getElementById(targetId);
+                                  if (el instanceof HTMLElement) {
+                                    el.focus();
+                                    break;
+                                  }
+                                }
+                              });
+                            }
+                          }}
+                          className="min-h-[32px] inline-flex items-center text-[11px] font-semibold text-[#1B4332] hover:text-[#C1292E] hover:underline underline-offset-4 transition-colors cursor-pointer"
+                        >
+                          {t.drawer.addAnotherVariant}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
