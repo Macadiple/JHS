@@ -341,6 +341,8 @@ const KNOWN_BRAND_MATCHERS: Array<{ pattern: RegExp; brand: string }> = [
   { pattern: /\bsigma\b/i, brand: 'Sigma' },
   { pattern: /\brasa\b/i, brand: 'Rasa' },
   { pattern: /\buberarch\b/i, brand: 'Uberarch' },
+  { pattern: /\bboss\b/i, brand: 'Boss' },
+  { pattern: /\bhmbr\s*\/\s*kiko\s*\/\s*mobaj\b/i, brand: 'HMBR / Kiko / Mobaj' },
   { pattern: /\bkiko\b/i, brand: 'Kiko' },
   { pattern: /\bhmbr\b/i, brand: 'HMBR' },
   { pattern: /\bmobaj\b/i, brand: 'Mobaj' },
@@ -1001,9 +1003,12 @@ export function parseGoogleSheetCsv(
       matchedSeed?.brand && !PLACEHOLDER_BRAND_VALUES.has(matchedSeed.brand.trim().toLowerCase())
         ? matchedSeed.brand.trim()
         : '';
+    const rawBrandCell = cols.brandIdx >= 0 ? (row[cols.brandIdx] ?? '').trim() : '';
     const brand =
       cols.brandIdx >= 0
-        ? normalizeSheetBrand(row[cols.brandIdx])
+        ? rawBrandCell
+          ? normalizeSheetBrand(rawBrandCell)
+          : inferBrandFromName(rawName)
         : inferBrandFromName(rawName) || matchedSeedBrand;
 
     const rawNote = cols.notesIdx >= 0 ? row[cols.notesIdx] : undefined;

@@ -141,6 +141,20 @@
     print-color-adjust: exact !important;
   }
 
+  .print-only-sheet,
+  .print-only-sheet * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .print-only-sheet img {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
   .print-only-sheet table {
     width: 100% !important;
     min-width: 0 !important;

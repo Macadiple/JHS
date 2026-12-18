@@ -581,15 +581,7 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
       variants.map((v) => v.colour?.trim()).filter((c): c is string => Boolean(c)),
     );
 
-    const distinctBrands = new Set(
-      variants.map((v) => v.brand.trim()).filter(Boolean),
-    );
-    const resolvedBrand =
-      distinctBrands.size === 1
-        ? Array.from(distinctBrands)[0]
-        : distinctBrands.size === 0
-          ? ''
-          : g.brand.trim();
+    const resolvedBrand = formatGroupOverviewBrand(variants);
 
     // For a single-row group that came from an auto rule (e.g. if only SL 57 was in a custom test CSV),
     // keep the original row name so it still reads naturally.
@@ -762,6 +754,94 @@ export function selectVariantByColour(
   return group.variants.find((v) => v.colour === colour) ?? group.variants[0];
 }
 
+/**
+ * Narrows a grouped `Parent Product` to only the variants matching `brand` when
+ * a specific brand filter is active (not `'All Brands'`).
+ * - If all variants already match the brand (e.g. Albion Door Cylinder Lock) or
+ *   no brand filter is active, returns `group` unchanged.
+ * - If a proper subset of variants match (e.g. Door Hinges -> Albion = [Brass],
+ *   Uberarch = [Black, Stainless Steel]; Ball Pein Hammer -> Zebra = [0.25LB, 1LB]):
+ *   returns a brand-scoped group with only those variants, `overviewImage` cleared
+ *   so the multi-brand group photo never shows, `image` set to the first matching
+ *   variant's photo, and `isBrandScoped: true`.
+ */
+export function scopeGroupToBrand(
+  group: GroupedCatalogProduct,
+  brand?: BrandFilter,
+): GroupedCatalogProduct {
+  if (!brand || brand === 'All Brands') {
+    return group;
+  }
+
+  const matchingVariants = group.variants.filter((v) =>
+    matchesBrandFilter(
+      {
+        id: v.itemId,
+        itemCode: v.slNo,
+        name: v.name,
+        brand: v.brand,
+        category: group.category,
+        defaultUnit: v.defaultUnit,
+        stockStatus: v.stockStatus,
+        isOutOfStock: v.isOutOfStock,
+      },
+      brand,
+    ),
+  );
+
+  if (matchingVariants.length === 0 || matchingVariants.length === group.variants.length) {
+    return group;
+  }
+
+  const distinctMaterials = new Set(
+    matchingVariants.map((v) => v.material?.trim()).filter((m): m is string => Boolean(m)),
+  );
+  const distinctColours = new Set(
+    matchingVariants.map((v) => v.colour?.trim()).filter((c): c is string => Boolean(c)),
+  );
+  const firstVariant = matchingVariants[0];
+  const resolvedImage =
+    firstVariant?.image ?? firstVariant?.imageUrl ?? group.image ?? group.imageUrl;
+  const scopedBadges = matchingVariants
+    .map((v) => v.badge)
+    .filter((b): b is ProductBadge => Boolean(b));
+  const hasPopularBadge = scopedBadges.includes('popular') || group.hasPopularBadge;
+  const resolvedBadge: ProductBadge | undefined = scopedBadges.includes('popular')
+    ? 'popular'
+    : (scopedBadges[0] ?? group.badge);
+
+  const scopedSizes = Array.from(
+    new Set(matchingVariants.flatMap((v) => v.availableSizes ?? [])),
+  );
+  const scopedThicknesses = Array.from(
+    new Set(matchingVariants.flatMap((v) => v.availableThicknesses ?? [])),
+  );
+  const effectiveSizes = scopedSizes.length > 0 ? scopedSizes : group.availableSizes;
+  const effectiveThicknesses =
+    scopedThicknesses.length > 0 ? scopedThicknesses : group.availableThicknesses;
+
+  const { overviewImage: _omitMultiBrandOverview, ...restGroup } = group;
+  void _omitMultiBrandOverview;
+
+  return {
+    ...restGroup,
+    brand: formatGroupOverviewBrand(matchingVariants),
+    defaultUnit: firstVariant?.defaultUnit ?? group.defaultUnit,
+    ...(resolvedImage ? { image: resolvedImage, imageUrl: resolvedImage } : {}),
+    ...(effectiveSizes && effectiveSizes.length > 0 ? { availableSizes: effectiveSizes } : {}),
+    ...(effectiveThicknesses && effectiveThicknesses.length > 0
+      ? { availableThicknesses: effectiveThicknesses }
+      : {}),
+    ...(resolvedBadge ? { badge: resolvedBadge } : {}),
+    ...(hasPopularBadge ? { hasPopularBadge: true } : {}),
+    variants: matchingVariants,
+    hasMultipleMaterials: distinctMaterials.size > 1,
+    hasMultipleColours: distinctColours.size > 1,
+    hasRedundantColours: hasRedundantColourMapping(matchingVariants),
+    isBrandScoped: true,
+  };
+}
+
 export function filterGroupedProducts(
   groups: GroupedCatalogProduct[],
   options: {
@@ -776,24 +856,22 @@ export function filterGroupedProducts(
   const availability = options.availability ?? 'all';
   const popularOnly = Boolean(options.popularOnly);
 
-  return groups.filter((group) => {
-    if (options.category !== 'All' && group.category !== options.category) {
-      return false;
-    }
+  const result: GroupedCatalogProduct[] = [];
 
-    if (popularOnly && !group.hasPopularBadge && group.badge !== 'popular') {
-      return false;
+  for (const rawGroup of groups) {
+    if (options.category !== 'All' && rawGroup.category !== options.category) {
+      continue;
     }
 
     if (brand !== 'All Brands') {
-      const anyBrandMatch = group.variants.some((v) =>
+      const anyBrandMatch = rawGroup.variants.some((v) =>
         matchesBrandFilter(
           {
             id: v.itemId,
             itemCode: v.slNo,
             name: v.name,
             brand: v.brand,
-            category: group.category,
+            category: rawGroup.category,
             defaultUnit: v.defaultUnit,
             stockStatus: v.stockStatus,
             isOutOfStock: v.isOutOfStock,
@@ -801,33 +879,47 @@ export function filterGroupedProducts(
           brand,
         ),
       );
-      if (!anyBrandMatch) return false;
+      if (!anyBrandMatch) continue;
+    }
+
+    const group = scopeGroupToBrand(rawGroup, brand);
+
+    if (popularOnly && !group.hasPopularBadge && group.badge !== 'popular') {
+      continue;
     }
 
     if (availability === 'in-stock') {
       const hasInStock = group.variants.some((v) => !v.isOutOfStock);
-      if (!hasInStock) return false;
+      if (!hasInStock) continue;
     } else if (availability === 'out-of-stock') {
       const hasOutOfStock = group.variants.some((v) => v.isOutOfStock);
-      if (!hasOutOfStock) return false;
+      if (!hasOutOfStock) continue;
     }
 
-    if (!options.searchQuery.trim()) return true;
+    if (options.searchQuery.trim()) {
+      const variantText = group.variants
+        .map(
+          (v) =>
+            `${v.name} ${v.brand} ${v.slNo} ${v.material ?? ''} ${v.colour ?? ''} ${v.label} ${v.note ?? ''}`,
+        )
+        .join(' ');
+      const productText = `${group.name} ${group.brand} ${group.note ?? ''} ${variantText}`;
 
-    const variantText = group.variants
-      .map(
-        (v) =>
-          `${v.name} ${v.brand} ${v.slNo} ${v.material ?? ''} ${v.colour ?? ''} ${v.label} ${v.note ?? ''}`,
-      )
-      .join(' ');
-    const productText = `${group.name} ${group.brand} ${group.note ?? ''} ${variantText}`;
+      if (
+        !matchesForgivingSearch(options.searchQuery, {
+          productText,
+          category: group.category,
+          keywords: group.keywords,
+        })
+      ) {
+        continue;
+      }
+    }
 
-    return matchesForgivingSearch(options.searchQuery, {
-      productText,
-      category: group.category,
-      keywords: group.keywords,
-    });
-  });
+    result.push(group);
+  }
+
+  return result;
 }
 
 function normalizeLookupName(value: string): string {
@@ -940,19 +1032,46 @@ export function getRelatedGroupedProducts(
 }
 
 /**
+ * Formats the clean brand label for a grouped product's default / overview state:
+ * - 0 non-empty brands -> '' (hidden cleanly)
+ * - 1 unique brand -> that brand (e.g. 'Albion')
+ * - 2+ unique brands -> deterministically sorted unique brands joined with ' · '
+ *   (e.g. 'Albion · Boss · Uberarch' or 'Tiger · Zebra')
+ */
+export function formatGroupOverviewBrand(
+  variants: readonly Pick<ProductVariant, 'brand'>[],
+): string {
+  const byLower = new Map<string, string>();
+  for (const v of variants) {
+    const trimmed = (v.brand ?? '').trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (!byLower.has(key)) {
+      byLower.set(key, trimmed);
+    }
+  }
+  return Array.from(byLower.values())
+    .sort((a, b) => a.localeCompare(b))
+    .join(' · ');
+}
+
+/**
  * Picks the smartest default variant for a grouped card given the current filters:
  * - If availability === 'out-of-stock', prefer the first out-of-stock variant.
  * - If availability === 'in-stock', prefer the first in-stock variant.
- * - If a search query specifically matches a variant's material, colour, or SL code, pre-select it.
+ * - If a brand filter is active, prefer the first variant matching that brand.
+ * - If a search query specifically matches a variant's brand, material, colour, or SL code, pre-select it.
  */
 export function getPreferredVariant(
   group: GroupedCatalogProduct,
   options?: {
     searchQuery?: string;
     availability?: StockAvailabilityFilter;
+    brand?: BrandFilter;
   },
 ): ProductVariant {
   const availability = options?.availability ?? 'all';
+  const brand = options?.brand ?? 'All Brands';
   const q = (options?.searchQuery ?? '').trim().toLowerCase();
 
   let pool = group.variants;
@@ -964,10 +1083,31 @@ export function getPreferredVariant(
     if (inStock.length > 0) pool = inStock;
   }
 
+  if (brand !== 'All Brands' && pool.length > 1) {
+    const brandMatched = pool.filter((v) =>
+      matchesBrandFilter(
+        {
+          id: v.itemId,
+          itemCode: v.slNo,
+          name: v.name,
+          brand: v.brand,
+          category: group.category,
+          defaultUnit: v.defaultUnit,
+          stockStatus: v.stockStatus,
+          isOutOfStock: v.isOutOfStock,
+        },
+        brand,
+      ),
+    );
+    if (brandMatched.length > 0) {
+      pool = brandMatched;
+    }
+  }
+
   if (q && pool.length > 1) {
     const tokens = q.split(/\s+/).filter(Boolean);
     const matched = pool.find((v) => {
-      const text = `${v.slNo} ${v.material ?? ''} ${v.colour ?? ''} ${v.name}`.toLowerCase();
+      const text = `${v.slNo} ${v.brand ?? ''} ${v.material ?? ''} ${v.colour ?? ''} ${v.name}`.toLowerCase();
       return tokens.some((tok) => tok.length >= 2 && text.includes(tok));
     });
     if (matched) return matched;
@@ -1008,7 +1148,7 @@ export function getVariantDisplayDetail(
     return parts.join(' / ');
   }
   if (
-    group.variants.length > 1 &&
+    (group.variants.length > 1 || group.isBrandScoped) &&
     variant.label.trim() &&
     variant.label.trim().toLowerCase() !== group.name.trim().toLowerCase()
   ) {

@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CATALOG_ITEMS, type CatalogItem } from '../data/catalog';
+import { TRANSLATIONS } from '../data/translations';
+import {
+  buildStandalonePrintableHtml,
+  resolveInquirySheetRow,
+} from '../components/InquirySheetModal';
 import {
   BUYER_DETAILS_STORAGE_KEY,
   adjustQuoteEntryQtyOrRemove,
@@ -14,12 +19,14 @@ import {
   findMatchingQuoteEntryIndex,
   findMatchingVariantInGroup,
   formatQuoteRequestText,
+  getOrderedBrands,
   hasAnyBuyerDetails,
   hasQuoteEntryMultipleVariants,
   isValidPhoneInput,
   loadSavedBuyerDetails,
   parseSavedBuyerDetails,
   parseSavedQuoteEntries,
+  resolveQuoteEntryBrand,
   resolveQuoteEntryThumbnailUrl,
   saveBuyerDetails,
   upsertQuoteEntry,
@@ -29,10 +36,14 @@ import {
   areAvailableSizesCoveredByVariants,
   doesCardRequireModalSelection,
   filterGroupedProducts,
+  formatGroupOverviewBrand,
+  getPreferredVariant,
   getRelatedGroupedProducts,
   getVariantDisplayDetail,
   groupCatalogProducts,
   hasRedundantColourMapping,
+  scopeGroupToBrand,
+  selectVariantByColour,
   selectVariantByMaterial,
 } from './productGrouping';
 import {
@@ -265,7 +276,7 @@ test('Saved quotes enforce versioned schema, duplicate check, 10-item eviction (
     referenceNumber: 'JHS-2026-1234',
     catalogById: liveMap,
   });
-  assert.match(waMsg, /Deleted Special Latch, 3 boxes \[No longer listed, we'll confirm on WhatsApp\]/);
+  assert.match(waMsg, /Deleted Special Latch \(Guli\), 3 boxes \[No longer listed, we'll confirm on WhatsApp\]/);
 });
 
 test('Buyer details persistence safely parses, saves, loads, and clears jhs_buyer_details', () => {
@@ -1159,6 +1170,362 @@ test('doesCardRequireModalSelection allows direct add when card selections are c
     false,
   );
 });
+
+test('per-variant Brand parsing, overview labels, brand-scoped variant filtering, and WhatsApp/Email exports', () => {
+  const csv = [
+    'SL No,Category,Product Name,Brand,Unit,Status,Parent Product,Material / Spec,Colour,Image URL,Notes',
+    '01,Locks,Albion Door Cylinder Lock,,Piece,In Stock,,"Polished Chrome, Polished Brass",,/products/albion-cylindrical-lock.jpg,',
+    '22,Door Fittings,Door Hinges (Antique Brass),,Pair,In Stock,Door Hinges,,Antique Brass,/products/door-hinges-antique-brass.jpg,"Sizes: 3"", 4"", 5"" | Thickness: 3mm, 4mm | Group photo: /products/door-hinges-all.jpg"',
+    '23,Door Fittings,Door Hinges (Black),Uberarch,Pair,In Stock,Door Hinges,,Black,/products/door-hinges-black.jpg,"Sizes: 3"", 4"", 5"" | Thickness: 3mm, 4mm"',
+    '24,Door Fittings,Door Hinges (Brass),Albion,Pair,In Stock,Door Hinges,,Brass,/products/door-hinges-satin-brass.jpg,"Sizes: 3"", 4"", 5"" | Thickness: 3mm, 4mm"',
+    '25,Door Fittings,Door Hinges (Copper),Boss,Pair,In Stock,Door Hinges,,Copper,/products/door-hinges-copper.jpg,"Sizes: 3"", 4"", 5"" | Thickness: 3mm, 4mm"',
+    '26,Door Fittings,Door Hinges (Stainless Steel),Uberarch,Pair,In Stock,Door Hinges,,Stainless Steel,/products/door-hinges-ss.jpg,"Sizes: 3"", 4"", 5"" | Thickness: 3mm, 4mm"',
+    '11,Hand Tools,Ball Pein Hammer (0.25LB),Zebra,Piece,In Stock,Ball Pein Hammer,0.25LB,,/products/hammer-025.jpg,"Group photo: /products/hammer-all.jpg"',
+    '12,Hand Tools,Ball Pein Hammer (0.5LB),Tiger,Piece,In Stock,Ball Pein Hammer,0.5LB,,/products/hammer-050.jpg,',
+    '13,Hand Tools,Ball Pein Hammer (1LB),Zebra,Piece,In Stock,Ball Pein Hammer,1LB,,/products/hammer-100.jpg,',
+    '79,Hand Tools,Pipe Wrench (10"),,Piece,In Stock,Pipe Wrench,10",Red,/products/pipe-wrench-10.jpg,',
+    '80,Hand Tools,Pipe Wrench (14"),—,Piece,In Stock,Pipe Wrench,14",Yellow,/products/pipe-wrench-14.jpg,',
+  ].join('\n');
+
+  const items = parseGoogleSheetCsv(csv, CATALOG_ITEMS);
+  const groups = groupCatalogProducts(items);
+  const byId = Object.fromEntries(items.map((item) => [item.id, item]));
+
+  const doorHinges = groups.find((g) => g.name === 'Door Hinges');
+  const hammer = groups.find((g) => g.name === 'Ball Pein Hammer');
+  const pipeWrench = groups.find((g) => g.name === 'Pipe Wrench');
+  const albionLock = groups.find((g) => g.name === 'Albion Door Cylinder Lock');
+
+  assert.ok(doorHinges && hammer && pipeWrench && albionLock);
+
+  // 1. Per-variant brand parsing (blank stays '', name-embedded brand preserved)
+  assert.equal(selectVariantByColour(doorHinges, 'Antique Brass').brand, '');
+  assert.equal(selectVariantByColour(doorHinges, 'Black').brand, 'Uberarch');
+  assert.equal(selectVariantByColour(doorHinges, 'Brass').brand, 'Albion');
+  assert.equal(selectVariantByColour(doorHinges, 'Copper').brand, 'Boss');
+  assert.equal(selectVariantByColour(doorHinges, 'Stainless Steel').brand, 'Uberarch');
+
+  assert.equal(selectVariantByMaterial(hammer, '0.25LB').brand, 'Zebra');
+  assert.equal(selectVariantByMaterial(hammer, '0.5LB').brand, 'Tiger');
+  assert.equal(selectVariantByMaterial(hammer, '1LB').brand, 'Zebra');
+
+  assert.equal(selectVariantByMaterial(pipeWrench, '10"').brand, '');
+  assert.equal(selectVariantByMaterial(pipeWrench, '14"').brand, '');
+  assert.equal(albionLock.variants[0].brand, 'Albion');
+
+  // 2. Group overview brand formatting
+  assert.equal(doorHinges.brand, 'Albion · Boss · Uberarch');
+  assert.equal(hammer.brand, 'Tiger · Zebra');
+  assert.equal(pipeWrench.brand, '');
+  assert.equal(albionLock.brand, 'Albion');
+  assert.equal(formatGroupOverviewBrand([{ brand: '' }, { brand: '  ' }]), '');
+
+  // 3. Brand discovery
+  const orderedBrands = getOrderedBrands(items);
+  for (const b of ['Albion', 'Uberarch', 'Boss', 'Tiger', 'Zebra']) {
+    assert.ok(orderedBrands.includes(b), `Expected ${b} in orderedBrands`);
+  }
+
+  // 4. Brand-scoped variant filtering: Albion -> Door Hinges has ONLY Brass + individual photo (no overviewImage)
+  const albionFiltered = filterGroupedProducts(groups, {
+    category: 'All',
+    searchQuery: '',
+    brand: 'Albion',
+  });
+  const albionHinges = albionFiltered.find((g) => g.name === 'Door Hinges');
+  const albionLockScoped = albionFiltered.find((g) => g.name === 'Albion Door Cylinder Lock');
+  assert.ok(albionHinges && albionLockScoped);
+  assert.deepEqual(
+    albionHinges.variants.map((v) => v.colour),
+    ['Brass'],
+  );
+  assert.equal(albionHinges.brand, 'Albion');
+  assert.equal(albionHinges.isBrandScoped, true);
+  assert.equal(albionHinges.overviewImage, undefined);
+  assert.equal(albionHinges.image, '/products/door-hinges-satin-brass.jpg');
+  assert.equal(albionLockScoped.variants.length, 2);
+  assert.equal(albionLockScoped.isBrandScoped, undefined);
+
+  // Uberarch -> Door Hinges has ONLY Black & Stainless Steel, no multi-brand group photo
+  const uberarchFiltered = filterGroupedProducts(groups, {
+    category: 'All',
+    searchQuery: '',
+    brand: 'Uberarch',
+  });
+  assert.equal(uberarchFiltered.length, 1);
+  assert.deepEqual(
+    uberarchFiltered[0].variants.map((v) => v.colour),
+    ['Black', 'Stainless Steel'],
+  );
+  assert.equal(uberarchFiltered[0].brand, 'Uberarch');
+  assert.equal(uberarchFiltered[0].overviewImage, undefined);
+  assert.equal(uberarchFiltered[0].image, '/products/door-hinges-black.jpg');
+
+  // Boss -> Door Hinges has ONLY Copper
+  const bossFiltered = filterGroupedProducts(groups, {
+    category: 'All',
+    searchQuery: '',
+    brand: 'Boss',
+  });
+  assert.deepEqual(
+    bossFiltered.map((g) => g.name),
+    ['Door Hinges'],
+  );
+  assert.deepEqual(
+    bossFiltered[0].variants.map((v) => v.colour),
+    ['Copper'],
+  );
+  assert.equal(bossFiltered[0].image, '/products/door-hinges-copper.jpg');
+  assert.equal(bossFiltered[0].overviewImage, undefined);
+
+  // Zebra -> Ball Pein Hammer has ONLY 0.25LB and 1LB, defaults to 0.25LB photo (no group photo)
+  const zebraFiltered = filterGroupedProducts(groups, {
+    category: 'All',
+    searchQuery: '',
+    brand: 'Zebra',
+  });
+  assert.equal(zebraFiltered.length, 1);
+  assert.deepEqual(
+    zebraFiltered[0].variants.map((v) => v.material),
+    ['0.25LB', '1LB'],
+  );
+  assert.equal(zebraFiltered[0].brand, 'Zebra');
+  assert.equal(zebraFiltered[0].overviewImage, undefined);
+  assert.equal(zebraFiltered[0].image, '/products/hammer-025.jpg');
+
+  // Tiger -> Ball Pein Hammer has ONLY 0.5LB + direct add allowed
+  const tigerFiltered = filterGroupedProducts(groups, {
+    category: 'All',
+    searchQuery: '',
+    brand: 'Tiger',
+  });
+  assert.deepEqual(
+    tigerFiltered[0].variants.map((v) => v.material),
+    ['0.5LB'],
+  );
+  assert.equal(tigerFiltered[0].image, '/products/hammer-050.jpg');
+  assert.equal(
+    doesCardRequireModalSelection({
+      group: tigerFiltered[0],
+      activeVariant: tigerFiltered[0].variants[0],
+      isOverviewMode: false,
+    }),
+    false,
+  );
+
+  // Clearing brand back to 'All Brands' restores all 5 Door Hinges variants & group overview photo
+  const allRestored = filterGroupedProducts(groups, {
+    category: 'All',
+    searchQuery: '',
+    brand: 'All Brands',
+  });
+  const restoredHinges = allRestored.find((g) => g.name === 'Door Hinges');
+  assert.ok(restoredHinges);
+  assert.equal(restoredHinges.variants.length, 5);
+  assert.equal(restoredHinges.overviewImage, '/products/door-hinges-all.jpg');
+  assert.equal(restoredHinges.brand, 'Albion · Boss · Uberarch');
+  assert.equal(scopeGroupToBrand(doorHinges, 'All Brands'), doorHinges);
+  assert.equal(getPreferredVariant(hammer, { searchQuery: 'tiger' }).material, '0.5LB');
+
+  // 5. Quote List switching & WhatsApp / Email exports
+  const brassHinge = selectVariantByColour(doorHinges, 'Brass');
+  const antiqueBrassHinge = selectVariantByColour(doorHinges, 'Antique Brass');
+  const tigerHammer = selectVariantByMaterial(hammer, '0.5LB');
+  const wrench10 = selectVariantByMaterial(pipeWrench, '10"');
+
+  let quote: QuoteEntry[] = upsertQuoteEntry([], brassHinge.itemId, 6, 'Pair', undefined, false, {
+    colour: brassHinge.colour,
+    selectedSize: '4"',
+    selectedThickness: '3mm',
+    slNo: brassHinge.slNo,
+    savedName: doorHinges.name,
+    savedBrand: brassHinge.brand,
+  });
+  quote = upsertQuoteEntry(quote, tigerHammer.itemId, 2, 'Piece', undefined, false, {
+    material: tigerHammer.material,
+    slNo: tigerHammer.slNo,
+    savedName: hammer.name,
+    savedBrand: tigerHammer.brand,
+  });
+  quote = upsertQuoteEntry(quote, antiqueBrassHinge.itemId, 4, 'Pair', undefined, false, {
+    colour: antiqueBrassHinge.colour,
+    slNo: antiqueBrassHinge.slNo,
+    savedName: doorHinges.name,
+    savedBrand: antiqueBrassHinge.brand || undefined,
+  });
+  quote = upsertQuoteEntry(quote, wrench10.itemId, 1, 'Piece', undefined, false, {
+    material: wrench10.material,
+    colour: wrench10.colour,
+    slNo: wrench10.slNo,
+    savedName: pipeWrench.name,
+  });
+  quote = upsertQuoteEntry(quote, albionLock.variants[0].itemId, 3, 'Piece', undefined, false, {
+    material: albionLock.variants[0].material,
+    slNo: albionLock.variants[0].slNo,
+    savedName: albionLock.name,
+    savedBrand: albionLock.variants[0].brand,
+  });
+
+  // Switching Brass (Albion) -> Antique Brass (blank) clears savedBrand cleanly
+  const switchedToAntique = applyVariantToQuoteEntry(quote, 0, doorHinges, antiqueBrassHinge);
+  assert.equal(switchedToAntique[0].savedBrand, undefined);
+  assert.equal(resolveQuoteEntryBrand(switchedToAntique[0], byId[antiqueBrassHinge.itemId]), '');
+
+  const waMsg = buildWhatsAppQuoteMessage({
+    entries: quote,
+    referenceNumber: 'JHS-2026-7788',
+    dateLabel: '14 Dec 2026',
+    catalogById: byId,
+  });
+  assert.ok(waMsg.includes('1. Door Hinges (Brass) (Albion) (Size: 4", Thickness: 3mm), 6 pairs'));
+  assert.ok(waMsg.includes('2. Ball Pein Hammer (0.5LB) (Tiger), 2 pcs'));
+  assert.ok(waMsg.includes('3. Door Hinges (Antique Brass), 4 pairs'));
+  assert.ok(waMsg.includes('4. Pipe Wrench (10") — 10" / Red, 1 pc'));
+  assert.ok(waMsg.includes('5. Albion Door Cylinder Lock — Polished Chrome, 3 pcs'));
+  assert.ok(!waMsg.includes('(Albion) (Albion)'), 'Must not duplicate brand already in product name');
+  assert.ok(!waMsg.includes('()'), 'Must not output empty parentheses for blank brand');
+
+  const emailMsg = formatQuoteRequestText({
+    entries: quote,
+    referenceNumber: 'JHS-2026-7788',
+    catalogById: byId,
+  });
+  assert.ok(emailMsg.includes('1. Door Hinges (Brass) (Albion) (Size: 4", Thickness: 3mm), 6 pairs'));
+  assert.ok(emailMsg.includes('2. Ball Pein Hammer (0.5LB) (Tiger), 2 pcs'));
+  assert.ok(emailMsg.includes('3. Door Hinges (Antique Brass), 4 pairs'));
+});
+
+test('Printable Inquiry Sheet renders compact variant thumbnails, per-variant brand above item name, and cleanly omits missing thumbnails or blank brands', () => {
+  const csv = [
+    'SL No,Category,Product Name,Brand,Unit,Status,Parent Product,Material / Spec,Colour,Image URL,Notes',
+    '22,Door Fittings,Door Hinges (Antique Brass),,Pair,In Stock,Door Hinges,,Antique Brass,/products/door-hinges-antique-brass.jpg,"Sizes: 3"", 4"" | Thickness: 3mm, 4mm"',
+    '24,Door Fittings,Door Hinges (Brass),Albion,Pair,In Stock,Door Hinges,,Brass,/products/door-hinges-satin-brass.jpg,"Sizes: 3"", 4"" | Thickness: 3mm, 4mm"',
+    '12,Hand Tools,Ball Pein Hammer (0.5LB),Tiger,Piece,In Stock,Ball Pein Hammer,0.5LB,,/products/ball-pein-hammer-0.5lb.jpg,',
+    '79,Hand Tools,Pipe Wrench (10"),,Piece,In Stock,Pipe Wrench,10",Red,,',
+  ].join('\n');
+
+  const items = parseGoogleSheetCsv(csv, CATALOG_ITEMS);
+  const groups = groupCatalogProducts(items);
+  const byId = Object.fromEntries(items.map((item) => [item.id, item]));
+
+  const doorHinges = groups.find((g) => g.name === 'Door Hinges')!;
+  const hammer = groups.find((g) => g.name === 'Ball Pein Hammer')!;
+  const pipeWrench = groups.find((g) => g.name === 'Pipe Wrench')!;
+  const brassHinge = selectVariantByColour(doorHinges, 'Brass');
+  const antiqueBrassHinge = selectVariantByColour(doorHinges, 'Antique Brass');
+  const tigerHammer = selectVariantByMaterial(hammer, '0.5LB');
+  const wrenchNoImg = selectVariantByMaterial(pipeWrench, '10"');
+
+  const entries: QuoteEntry[] = [
+    {
+      itemId: brassHinge.itemId,
+      qty: 6,
+      unit: 'Pair',
+      colour: brassHinge.colour,
+      selectedSize: '4"',
+      selectedThickness: '3mm',
+      slNo: brassHinge.slNo,
+      savedName: doorHinges.name,
+      savedBrand: brassHinge.brand,
+    },
+    {
+      itemId: antiqueBrassHinge.itemId,
+      qty: 4,
+      unit: 'Pair',
+      colour: antiqueBrassHinge.colour,
+      slNo: antiqueBrassHinge.slNo,
+      savedName: doorHinges.name,
+    },
+    {
+      itemId: tigerHammer.itemId,
+      qty: 2,
+      unit: 'Piece',
+      material: tigerHammer.material,
+      slNo: tigerHammer.slNo,
+      savedName: hammer.name,
+      savedBrand: tigerHammer.brand,
+    },
+    {
+      itemId: wrenchNoImg.itemId,
+      qty: 1,
+      unit: 'Piece',
+      material: wrenchNoImg.material,
+      colour: wrenchNoImg.colour,
+      slNo: wrenchNoImg.slNo,
+      savedName: pipeWrench.name,
+    },
+  ];
+
+  const rowBrass = resolveInquirySheetRow({
+    entry: entries[0],
+    idx: 0,
+    t: TRANSLATIONS.en,
+    language: 'en',
+    catalogById: byId,
+    allGroups: groups,
+  });
+  const rowAntique = resolveInquirySheetRow({
+    entry: entries[1],
+    idx: 1,
+    t: TRANSLATIONS.en,
+    language: 'en',
+    catalogById: byId,
+    allGroups: groups,
+  });
+  const rowHammer = resolveInquirySheetRow({
+    entry: entries[2],
+    idx: 2,
+    t: TRANSLATIONS.en,
+    language: 'en',
+    catalogById: byId,
+    allGroups: groups,
+  });
+  const rowWrench = resolveInquirySheetRow({
+    entry: entries[3],
+    idx: 3,
+    t: TRANSLATIONS.en,
+    language: 'en',
+    catalogById: byId,
+    allGroups: groups,
+  });
+
+  assert.equal(rowBrass?.displayBrand, 'Albion');
+  assert.equal(rowBrass?.thumbnailUrl, '/products/door-hinges-satin-brass.jpg');
+  assert.equal(rowAntique?.displayBrand, '');
+  assert.equal(rowAntique?.thumbnailUrl, '/products/door-hinges-antique-brass.jpg');
+  assert.equal(rowHammer?.displayBrand, 'Tiger');
+  assert.equal(rowHammer?.thumbnailUrl, '/products/ball-pein-hammer-0.5lb.jpg');
+  assert.equal(rowWrench?.displayBrand, '');
+  assert.equal(rowWrench?.thumbnailUrl, undefined);
+
+  const html = buildStandalonePrintableHtml({
+    t: TRANSLATIONS.en,
+    language: 'en',
+    catalogById: byId,
+    allGroups: groups,
+    entries,
+    referenceNumber: 'JHS-2026-8899',
+    customerName: 'Concord Site',
+    customerPhone: '',
+    projectRef: '',
+    notes: '',
+  });
+
+  assert.ok(html.includes('print-color-adjust: exact'));
+  assert.ok(html.includes('-webkit-print-color-adjust: exact'));
+  assert.ok(html.includes('/products/door-hinges-satin-brass.jpg'));
+  assert.ok(html.includes('/products/ball-pein-hammer-0.5lb.jpg'));
+  assert.ok(html.includes('<div class="item-brand">Albion</div>'));
+  assert.ok(html.includes('<div class="item-brand">Tiger</div>'));
+  assert.ok(!html.includes('<div class="item-brand">—</div>'));
+  assert.ok(!html.includes('Unknown'));
+  assert.ok(!html.includes('Salam'));
+  // Only 3 rows have valid images; row 4 (Pipe Wrench without Image URL) renders no .item-thumb wrapper
+  assert.equal((html.match(/<div class="item-thumb">/g) ?? []).length, 3);
+  assert.equal((html.match(/<div class="item-brand">/g) ?? []).length, 2);
+});
+
+
 
 
 

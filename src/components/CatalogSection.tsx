@@ -27,6 +27,7 @@ import {
   buildSendPhotoWhatsAppUrl,
   findMatchingQuoteEntryIndex,
   getOrderedBrands,
+  matchesBrandFilter,
   normalizeSearchQuery,
   toBengaliDigits,
   type CategoryWithCount,
@@ -39,6 +40,7 @@ import {
   getGroupOverviewStockStatus,
   getPreferredVariant,
   getVariantDisplayDetail,
+  scopeGroupToBrand,
 } from '../utils/productGrouping';
 import { getAllowedUnitsForProduct, type CatalogSyncStatus } from '../utils/sheetSync';
 import { ProductBadgePill } from './ProductBadgePill';
@@ -192,26 +194,58 @@ export function CatalogSection({
     [lastSyncedAt, language],
   );
 
-  const resolveGroupState = (group: GroupedCatalogProduct) => {
+  const resolveGroupState = (rawGroup: GroupedCatalogProduct) => {
+    const group = rawGroup.isBrandScoped ? rawGroup : scopeGroupToBrand(rawGroup, selectedBrand);
     const storedSelection = selectedVariantByGroup[group.groupId];
     const hasOverview = Boolean(group.overviewImage && group.variants.length > 1);
     const preferred = getPreferredVariant(group, {
       searchQuery,
       availability: availabilityFilter,
+      brand: selectedBrand,
     });
     const matchedStored =
       typeof storedSelection === 'string'
         ? group.variants.find((v) => v.id === storedSelection)
         : undefined;
     const activeVariant = matchedStored ?? preferred;
+    const brandMatchesSpecificVariant = (() => {
+      if (selectedBrand === 'All Brands' || group.variants.length <= 1) return false;
+      const matchFlags = group.variants.map((v) =>
+        matchesBrandFilter(
+          {
+            id: v.itemId,
+            itemCode: v.slNo,
+            name: v.name,
+            brand: v.brand,
+            category: group.category,
+            defaultUnit: v.defaultUnit,
+            stockStatus: v.stockStatus,
+            isOutOfStock: v.isOutOfStock,
+          },
+          selectedBrand,
+        ),
+      );
+      return matchFlags.some(Boolean) && !matchFlags.every(Boolean);
+    })();
     const searchMatchesSpecificVariant = (() => {
       const q = searchQuery.trim().toLowerCase();
       if (!q) return false;
       const tokens = q.split(/\s+/).filter((tok) => tok.length >= 2);
-      return group.variants.some((v) => {
+      const matchesSpec = group.variants.some((v) => {
         const specText = `${v.material ?? ''} ${v.colour ?? ''}`.toLowerCase();
         return specText.trim().length > 0 && tokens.some((tok) => specText.includes(tok));
       });
+      if (matchesSpec) return true;
+      if (group.variants.length > 1) {
+        const brandMatchFlags = group.variants.map((v) => {
+          const b = (v.brand ?? '').trim().toLowerCase();
+          return b.length > 0 && tokens.some((tok) => b.includes(tok));
+        });
+        if (brandMatchFlags.some(Boolean) && !brandMatchFlags.every(Boolean)) {
+          return true;
+        }
+      }
+      return false;
     })();
 
     const isOverviewMode =
@@ -219,6 +253,7 @@ export function CatalogSection({
       (storedSelection === null ||
         (storedSelection === undefined &&
           availabilityFilter === 'all' &&
+          !brandMatchesSpecificVariant &&
           !searchMatchesSpecificVariant));
 
     const displayImage = isOverviewMode
@@ -231,7 +266,7 @@ export function CatalogSection({
       displayStockStatus === 'Out of Stock' ||
       (!isOverviewMode && Boolean(activeVariant.isOutOfStock));
     const selectedVariantDetail =
-      !isOverviewMode && group.variants.length > 1
+      !isOverviewMode && (group.variants.length > 1 || Boolean(group.isBrandScoped))
         ? getVariantDisplayDetail(group, activeVariant)
         : undefined;
     const showDetailInTitle = Boolean(

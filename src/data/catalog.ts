@@ -128,6 +128,8 @@ export interface GroupedCatalogProduct {
   hasMultipleMaterials: boolean;
   hasMultipleColours: boolean;
   hasRedundantColours: boolean;
+  /** True when a multi-variant group's variants were narrowed to a specific active brand filter */
+  isBrandScoped?: boolean;
 }
 
 export interface CategoryDefinition {

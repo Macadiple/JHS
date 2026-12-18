@@ -1,11 +1,19 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Printer, X } from 'lucide-react';
-import { CATALOG_BY_ID, type CatalogItem } from '../data/catalog';
+import {
+  CATALOG_BY_ID,
+  type CatalogItem,
+  type GroupedCatalogProduct,
+} from '../data/catalog';
 import { SHOP_INFO } from '../data/shopInfo';
 import type { Language, Translations } from '../data/translations';
 import {
+  findGroupForQuoteEntry,
+  findMatchingVariantInGroup,
   formatQuoteItemDisplayName,
   normalizeSizeSpec,
+  resolveQuoteEntryBrand,
+  resolveQuoteEntryThumbnailUrl,
   toBengaliDigits,
   type QuoteEntry,
 } from '../utils/catalogLogic';
@@ -15,6 +23,7 @@ interface InquirySheetModalProps {
   t: Translations;
   language: Language;
   catalogById: Record<string, CatalogItem>;
+  allGroups?: GroupedCatalogProduct[];
   isOpen: boolean;
   onClose: () => void;
   entries: QuoteEntry[];
@@ -26,6 +35,20 @@ interface InquirySheetModalProps {
   onNotify: (message: string) => void;
 }
 
+export interface ResolvedInquirySheetRow {
+  rowKey: string;
+  rowNumber: string;
+  slNo: string;
+  displayName: string;
+  displayBrand: string;
+  thumbnailUrl?: string;
+  combinedSpecText: string;
+  isUnlisted: boolean;
+  isRestock: boolean;
+  qtyDisplay: string;
+  unitDisplay: string;
+}
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -35,10 +58,103 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function buildStandalonePrintableHtml({
+function toStandaloneImageSrc(rawUrl: string): string {
+  if (/^https?:\/\//i.test(rawUrl)) return rawUrl;
+  if (rawUrl.startsWith('/') && typeof window !== 'undefined' && window.location?.origin) {
+    return `${window.location.origin}${rawUrl}`;
+  }
+  return rawUrl;
+}
+
+export function resolveInquirySheetRow(options: {
+  entry: QuoteEntry;
+  idx: number;
+  t: Translations;
+  language: Language;
+  catalogById: Record<string, CatalogItem>;
+  allGroups: GroupedCatalogProduct[];
+}): ResolvedInquirySheetRow | null {
+  const { entry, idx, t, language, catalogById, allGroups } = options;
+  const liveItem = entry.unlisted ? undefined : catalogById[entry.itemId];
+  const fallbackItem = liveItem ?? (entry.savedName ? undefined : CATALOG_BY_ID[entry.itemId]);
+  const isUnlisted = Boolean(entry.unlisted || (!liveItem && entry.savedName));
+  const baseDisplayName = liveItem?.name ?? entry.savedName ?? fallbackItem?.name;
+  if (!baseDisplayName) return null;
+
+  const displayName = formatQuoteItemDisplayName(baseDisplayName, entry);
+  const matchingGroup = !isUnlisted ? findGroupForQuoteEntry(entry, allGroups) : undefined;
+  const multiVariantGroup =
+    matchingGroup && matchingGroup.variants.length > 1 ? matchingGroup : undefined;
+  const matchedVariant = multiVariantGroup
+    ? findMatchingVariantInGroup(entry, multiVariantGroup)
+    : undefined;
+  const resolvedCatalogItem = liveItem ?? fallbackItem;
+
+  const rawBrand = matchedVariant
+    ? matchedVariant.brand
+    : liveItem
+      ? liveItem.brand
+      : (entry.savedBrand ?? fallbackItem?.brand ?? '');
+  const displayBrand = resolveQuoteEntryBrand(entry, { brand: rawBrand });
+
+  const thumbnailUrl = !isUnlisted
+    ? resolveQuoteEntryThumbnailUrl(entry, {
+        catalogItem: resolvedCatalogItem,
+        group: matchingGroup,
+        matchedVariant,
+      })
+    : undefined;
+
+  const isRestock =
+    !isUnlisted &&
+    Boolean(
+      entry.restockInquiry ||
+        liveItem?.isOutOfStock ||
+        liveItem?.stockStatus === 'Out of Stock' ||
+        fallbackItem?.isOutOfStock ||
+        fallbackItem?.stockStatus === 'Out of Stock',
+    );
+
+  const specText = normalizeSizeSpec(entry.sizeSpec);
+  const selectedSizeText = (entry.selectedSize ?? '').trim();
+  const selectedThicknessText = (entry.selectedThickness ?? '').trim();
+  const structuredSpecParts: string[] = [];
+  if (entry.material?.trim()) {
+    structuredSpecParts.push(`${t.catalog.materialLabel} ${entry.material.trim()}`);
+  }
+  if (entry.colour?.trim()) {
+    structuredSpecParts.push(`${t.catalog.colourLabel} ${entry.colour.trim()}`);
+  }
+  if (selectedSizeText) {
+    structuredSpecParts.push(`${t.drawer.sizeLabel}: ${selectedSizeText}`);
+  }
+  if (selectedThicknessText) {
+    structuredSpecParts.push(`${t.drawer.thicknessLabel}: ${selectedThicknessText}`);
+  }
+  if (specText && specText.toLowerCase() !== selectedSizeText.toLowerCase()) {
+    structuredSpecParts.push(selectedSizeText ? specText : `${t.drawer.sizeLabel}: ${specText}`);
+  }
+
+  return {
+    rowKey: `${entry.itemId}-${entry.material ?? ''}-${entry.colour ?? ''}-${entry.finish ?? ''}-${entry.selectedSize ?? ''}-${entry.selectedThickness ?? ''}-${entry.unit}-${entry.sizeSpec ?? ''}-${idx}`,
+    rowNumber: language === 'bn' ? toBengaliDigits(idx + 1) : String(idx + 1),
+    slNo: entry.slNo || liveItem?.itemCode || fallbackItem?.itemCode || '',
+    displayName,
+    displayBrand,
+    thumbnailUrl,
+    combinedSpecText: structuredSpecParts.join(' · '),
+    isUnlisted,
+    isRestock,
+    qtyDisplay: language === 'bn' ? toBengaliDigits(entry.qty) : String(entry.qty),
+    unitDisplay: language === 'bn' ? (t.catalog.unitNames[entry.unit] ?? entry.unit) : entry.unit,
+  };
+}
+
+export function buildStandalonePrintableHtml({
   t,
   language,
   catalogById,
+  allGroups = [],
   entries,
   referenceNumber,
   customerName,
@@ -67,55 +183,36 @@ function buildStandalonePrintableHtml({
 
   const rowsHtml = entries
     .map((entry, idx) => {
-      const liveItem = entry.unlisted ? undefined : catalogById[entry.itemId];
-      const fallbackItem = liveItem ?? (entry.savedName ? undefined : CATALOG_BY_ID[entry.itemId]);
-      const isUnlisted = Boolean(entry.unlisted || (!liveItem && entry.savedName));
-      const baseDisplayName = liveItem?.name ?? entry.savedName ?? fallbackItem?.name;
-      if (!baseDisplayName) return '';
-      const displayName = formatQuoteItemDisplayName(baseDisplayName, entry);
-      const displayBrand =
-        (liveItem?.brand || entry.savedBrand || fallbackItem?.brand || '').trim() || '—';
-      const isRestock =
-        !isUnlisted &&
-        Boolean(
-          entry.restockInquiry ||
-            liveItem?.isOutOfStock ||
-            liveItem?.stockStatus === 'Out of Stock' ||
-            fallbackItem?.isOutOfStock ||
-            fallbackItem?.stockStatus === 'Out of Stock',
-        );
-      const specText = normalizeSizeSpec(entry.sizeSpec);
-      const selectedSizeText = (entry.selectedSize ?? '').trim();
-      const selectedThicknessText = (entry.selectedThickness ?? '').trim();
-      const structuredSpecParts: string[] = [];
-      if (selectedSizeText) {
-        structuredSpecParts.push(`${t.drawer.sizeLabel}: ${selectedSizeText}`);
-      }
-      if (selectedThicknessText) {
-        structuredSpecParts.push(`${t.drawer.thicknessLabel}: ${selectedThicknessText}`);
-      }
-      if (specText && specText.toLowerCase() !== selectedSizeText.toLowerCase()) {
-        structuredSpecParts.push(
-          selectedSizeText ? specText : `${t.drawer.sizeLabel}: ${specText}`,
-        );
-      }
-      const combinedSpecHtml = structuredSpecParts.join(' · ');
-      const rowNumber = language === 'bn' ? toBengaliDigits(idx + 1) : String(idx + 1);
-      const qtyDisplay = language === 'bn' ? toBengaliDigits(entry.qty) : String(entry.qty);
-      const unitDisplay =
-        language === 'bn' ? (t.catalog.unitNames[entry.unit] ?? entry.unit) : entry.unit;
+      const row = resolveInquirySheetRow({
+        entry,
+        idx,
+        t,
+        language,
+        catalogById,
+        allGroups,
+      });
+      if (!row) return '';
+
+      const thumbHtml = row.thumbnailUrl
+        ? `<div class="item-thumb"><img src="${escapeHtml(toStandaloneImageSrc(row.thumbnailUrl))}" alt="${escapeHtml(row.displayName)}" onerror="this.parentElement && this.parentElement.remove()" /></div>`
+        : '';
 
       return `<tr>
-        <td class="num">${escapeHtml(rowNumber)}</td>
+        <td class="num">${escapeHtml(row.rowNumber)}</td>
         <td class="item">
-          <div>${escapeHtml(displayName)}</div>
-          ${combinedSpecHtml ? `<div class="spec">${escapeHtml(combinedSpecHtml)}</div>` : ''}
-          ${isUnlisted ? `<div class="restock">[${escapeHtml(t.drawer.unlistedItemTag)}]</div>` : ''}
-          ${isRestock ? `<div class="restock">[${escapeHtml(t.catalog.stockRequestTag)}]</div>` : ''}
+          <div class="item-row">
+            ${thumbHtml}
+            <div class="item-meta">
+              ${row.displayBrand ? `<div class="item-brand">${escapeHtml(row.displayBrand)}</div>` : ''}
+              <div class="item-name">${escapeHtml(row.displayName)}</div>
+              ${row.combinedSpecText ? `<div class="spec">${escapeHtml(row.combinedSpecText)}</div>` : ''}
+              ${row.isUnlisted ? `<div class="unlisted">[${escapeHtml(t.drawer.unlistedItemTag)}]</div>` : ''}
+              ${row.isRestock ? `<div class="restock">[${escapeHtml(t.catalog.stockRequestTag)}]</div>` : ''}
+            </div>
+          </div>
         </td>
-        <td>${escapeHtml(displayBrand)}</td>
-        <td class="qty">${escapeHtml(qtyDisplay)}</td>
-        <td>${escapeHtml(unitDisplay)}</td>
+        <td class="qty">${escapeHtml(row.qtyDisplay)}</td>
+        <td class="unit">${escapeHtml(row.unitDisplay)}</td>
       </tr>`;
     })
     .join('');
@@ -131,7 +228,11 @@ function buildStandalonePrintableHtml({
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&family=Roboto+Slab:wght@700&display=swap" rel="stylesheet" />
   <style>
     @page { size: A4; margin: 12mm; }
-    * { box-sizing: border-box; }
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
     body {
       margin: 0;
       padding: 20px;
@@ -165,13 +266,13 @@ function buildStandalonePrintableHtml({
       background: #FFFFFF;
       border: 1px solid #DDD7C8;
       border-radius: 8px;
-      padding: 28px;
+      padding: 24px 28px;
       font-size: 12px;
     }
     .header {
       border-bottom: 2px solid #1B4332;
-      padding-bottom: 14px;
-      margin-bottom: 18px;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
@@ -224,12 +325,12 @@ function buildStandalonePrintableHtml({
       background: #F7F4EC;
       border: 1px solid #DDD7C8;
       border-radius: 6px;
-      padding: 10px 14px;
-      margin-bottom: 18px;
+      padding: 9px 14px;
+      margin-bottom: 14px;
       font-size: 11px;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 6px 20px;
+      gap: 5px 20px;
     }
     .details .full { grid-column: 1 / -1; }
     table {
@@ -242,24 +343,63 @@ function buildStandalonePrintableHtml({
       background: #1B4332;
       color: #FFFFFF;
       text-align: left;
-      padding: 8px 10px;
+      padding: 7px 10px;
       font-weight: 600;
     }
     th.qty, td.qty { text-align: right; font-variant-numeric: tabular-nums; }
     td {
-      padding: 8px 10px;
+      padding: 6px 10px;
       border-bottom: 1px solid #DDD7C8;
-      vertical-align: top;
+      vertical-align: middle;
     }
     tr, td, th { break-inside: avoid; page-break-inside: avoid; }
-    td.num { font-variant-numeric: tabular-nums; color: rgba(22, 25, 23, 0.7); width: 38px; }
-    td.item { font-weight: 600; color: #161917; }
-    td.qty { font-weight: 600; width: 64px; }
-    .spec { font-size: 10px; font-weight: 500; color: rgba(22, 25, 23, 0.72); margin-top: 2px; }
+    td.num { font-variant-numeric: tabular-nums; color: rgba(22, 25, 23, 0.7); width: 36px; vertical-align: top; padding-top: 8px; }
+    td.item { color: #161917; }
+    td.qty { font-weight: 600; width: 64px; vertical-align: top; padding-top: 8px; }
+    td.unit { width: 88px; color: rgba(22, 25, 23, 0.82); vertical-align: top; padding-top: 8px; }
+    .item-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .item-thumb {
+      width: 36px;
+      height: 36px;
+      flex-shrink: 0;
+      background: #FFFFFF;
+      border: 1px solid #E5E7EB;
+      border-radius: 4px;
+      padding: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .item-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .item-meta { min-width: 0; flex: 1; }
+    .item-brand {
+      font-size: 10px;
+      font-weight: 600;
+      color: #1B4332;
+      line-height: 1.25;
+      margin-bottom: 1px;
+    }
+    .item-name {
+      font-weight: 600;
+      color: #161917;
+      line-height: 1.3;
+    }
+    .spec { font-size: 10px; font-weight: 500; color: rgba(22, 25, 23, 0.72); margin-top: 2px; line-height: 1.3; }
+    .unlisted { font-size: 10px; font-weight: 600; color: #7A5410; margin-top: 2px; }
     .restock { font-size: 10px; font-weight: 600; color: #C1292E; margin-top: 2px; }
     .footer {
-      margin-top: 22px;
-      padding-top: 12px;
+      margin-top: 18px;
+      padding-top: 10px;
       border-top: 1px solid #DDD7C8;
       font-size: 11px;
       font-weight: 500;
@@ -302,7 +442,6 @@ function buildStandalonePrintableHtml({
         <tr>
           <th>${escapeHtml(t.inquirySheet.colSl)}</th>
           <th>${escapeHtml(t.inquirySheet.colProduct)}</th>
-          <th>${escapeHtml(t.inquirySheet.colBrand)}</th>
           <th class="qty">${escapeHtml(t.inquirySheet.colQty)}</th>
           <th>${escapeHtml(t.inquirySheet.colUnit)}</th>
         </tr>
@@ -319,13 +458,19 @@ function InquirySheetDocument({
   t,
   language,
   catalogById,
+  allGroups = [],
   entries,
   referenceNumber,
   customerName,
   customerPhone,
   projectRef,
   notes,
-}: Omit<InquirySheetModalProps, 'isOpen' | 'onClose' | 'onNotify'>) {
+  failedThumbUrls,
+  onThumbError,
+}: Omit<InquirySheetModalProps, 'isOpen' | 'onClose' | 'onNotify'> & {
+  failedThumbUrls: Record<string, boolean>;
+  onThumbError: (url: string) => void;
+}) {
   const dateLabel = formatDhakaDate(new Date(), language);
   const shopName = language === 'bn' ? SHOP_INFO.shopNameBn : SHOP_INFO.shopName;
   const shopAddress = language === 'bn' ? SHOP_INFO.fullAddressBn : SHOP_INFO.fullAddress;
@@ -335,9 +480,9 @@ function InquirySheetDocument({
   );
 
   return (
-    <div className="bg-white text-[#161917] p-5 sm:p-8 print:p-0 text-xs">
+    <div className="bg-white text-[#161917] p-5 sm:p-7 print:p-0 text-xs">
       {/* 1. Shop Logo, Name, Address & Today's Date (Dhaka time) */}
-      <div className="border-b-2 border-[#1B4332] pb-4 mb-5 flex flex-col sm:flex-row print:flex-row sm:items-start print:items-start justify-between gap-4">
+      <div className="border-b-2 border-[#1B4332] pb-3.5 mb-4 flex flex-col sm:flex-row print:flex-row sm:items-start print:items-start justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="w-11 h-10 rounded-md bg-[#1B4332] flex items-center justify-center p-1.5 shrink-0">
             <svg
@@ -379,7 +524,7 @@ function InquirySheetDocument({
 
       {/* Optional Customer Details (only shown when filled) */}
       {hasCustomerDetails && (
-        <div className="bg-[#F7F4EC] border border-[#DDD7C8] rounded-md px-3.5 py-2.5 mb-5 text-[11px] grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-6 gap-y-1.5">
+        <div className="bg-[#F7F4EC] border border-[#DDD7C8] rounded-md px-3.5 py-2 mb-4 text-[11px] grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-x-6 gap-y-1">
           {customerName.trim() && (
             <div>
               <strong className="text-[#161917]/75">{t.inquirySheet.clientLabel}</strong>{' '}
@@ -407,100 +552,98 @@ function InquirySheetDocument({
         </div>
       )}
 
-      {/* 2. Clean 5-Column Item Table: number, item, brand, quantity, unit */}
+      {/* 2. Clean 4-Column Item Table: #, Product (thumbnail + brand + name + specs), Qty, Unit */}
       <div className="overflow-x-auto print:overflow-visible">
-        <table className="w-full min-w-[460px] print:min-w-0 border-collapse text-[11px]">
+        <table className="w-full min-w-[440px] print:min-w-0 border-collapse text-[11px]">
           <thead>
             <tr className="bg-[#1B4332] text-white text-left">
-              <th className="py-2 px-2.5 font-semibold w-10">{t.inquirySheet.colSl}</th>
-              <th className="py-2 px-2.5 font-semibold">{t.inquirySheet.colProduct}</th>
-              <th className="py-2 px-2.5 font-semibold w-32">{t.inquirySheet.colBrand}</th>
-              <th className="py-2 px-2.5 font-semibold text-right w-16">{t.inquirySheet.colQty}</th>
-              <th className="py-2 px-2.5 font-semibold w-24">{t.inquirySheet.colUnit}</th>
+              <th className="py-1.5 px-2.5 font-semibold w-9">{t.inquirySheet.colSl}</th>
+              <th className="py-1.5 px-2.5 font-semibold">{t.inquirySheet.colProduct}</th>
+              <th className="py-1.5 px-2.5 font-semibold text-right w-16">{t.inquirySheet.colQty}</th>
+              <th className="py-1.5 px-2.5 font-semibold w-24">{t.inquirySheet.colUnit}</th>
             </tr>
           </thead>
           <tbody>
             {entries.map((entry, idx) => {
-              const liveItem = entry.unlisted ? undefined : catalogById[entry.itemId];
-              const fallbackItem = liveItem ?? (entry.savedName ? undefined : CATALOG_BY_ID[entry.itemId]);
-              const isUnlisted = Boolean(entry.unlisted || (!liveItem && entry.savedName));
-              const baseDisplayName = liveItem?.name ?? entry.savedName ?? fallbackItem?.name;
-              if (!baseDisplayName) return null;
-              const displayName = formatQuoteItemDisplayName(baseDisplayName, entry);
-              const displayBrand =
-                (liveItem?.brand || entry.savedBrand || fallbackItem?.brand || '').trim() || '—';
-              const isRestock =
-                !isUnlisted &&
-                Boolean(
-                  entry.restockInquiry ||
-                    liveItem?.isOutOfStock ||
-                    liveItem?.stockStatus === 'Out of Stock' ||
-                    fallbackItem?.isOutOfStock ||
-                    fallbackItem?.stockStatus === 'Out of Stock',
-                );
-              const specText = normalizeSizeSpec(entry.sizeSpec);
-              const selectedSizeText = (entry.selectedSize ?? '').trim();
-              const selectedThicknessText = (entry.selectedThickness ?? '').trim();
-              const structuredSpecParts: string[] = [];
-              if (selectedSizeText) {
-                structuredSpecParts.push(`${t.drawer.sizeLabel}: ${selectedSizeText}`);
-              }
-              if (selectedThicknessText) {
-                structuredSpecParts.push(`${t.drawer.thicknessLabel}: ${selectedThicknessText}`);
-              }
-              if (specText && specText.toLowerCase() !== selectedSizeText.toLowerCase()) {
-                structuredSpecParts.push(
-                  selectedSizeText ? specText : `${t.drawer.sizeLabel}: ${specText}`,
-                );
-              }
-              const combinedSpecText = structuredSpecParts.join(' · ');
-              const rowNumber =
-                language === 'bn' ? toBengaliDigits(idx + 1) : String(idx + 1);
-              const qtyDisplay =
-                language === 'bn' ? toBengaliDigits(entry.qty) : String(entry.qty);
-              const unitDisplay =
-                language === 'bn'
-                  ? (t.catalog.unitNames[entry.unit] ?? entry.unit)
-                  : entry.unit;
+              const row = resolveInquirySheetRow({
+                entry,
+                idx,
+                t,
+                language,
+                catalogById,
+                allGroups,
+              });
+              if (!row) return null;
+              const showThumb = Boolean(row.thumbnailUrl && !failedThumbUrls[row.thumbnailUrl]);
 
               return (
                 <tr
-                  key={`${entry.itemId}-${entry.material ?? ''}-${entry.colour ?? ''}-${entry.finish ?? ''}-${entry.selectedSize ?? ''}-${entry.selectedThickness ?? ''}-${entry.unit}-${entry.sizeSpec ?? ''}-${idx}`}
-                  data-sl-no={entry.slNo || liveItem?.itemCode || fallbackItem?.itemCode || ''}
+                  key={row.rowKey}
+                  data-sl-no={row.slNo}
                   className="border-b border-[#DDD7C8]"
                 >
-                  <td className="py-2 px-2.5 tabular-nums font-medium text-[#161917]/70 whitespace-nowrap align-top">
-                    {rowNumber}
+                  <td className="py-1.5 px-2.5 tabular-nums font-medium text-[#161917]/70 whitespace-nowrap align-top pt-2">
+                    {row.rowNumber}
                   </td>
-                  <td className="py-2 px-2.5 font-semibold text-[#161917] align-top">
-                    <div>{displayName}</div>
-                    {combinedSpecText && (
-                      <div className="text-[10px] font-medium text-[#161917]/70 mt-0.5">
-                        {combinedSpecText}
+                  <td className="py-1.5 px-2.5 align-middle">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {showThumb && row.thumbnailUrl && (
+                        <div
+                          data-testid="sheet-item-thumbnail"
+                          className="w-9 h-9 shrink-0 rounded-[4px] border border-[#E5E7EB] bg-white p-0.5 overflow-hidden flex items-center justify-center"
+                        >
+                          <img
+                            src={row.thumbnailUrl}
+                            alt={row.displayName}
+                            loading="eager"
+                            decoding="sync"
+                            onError={() => onThumbError(row.thumbnailUrl!)}
+                            className="w-full h-full object-contain block"
+                          />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        {row.displayBrand && (
+                          <div
+                            data-testid="sheet-item-brand"
+                            className="text-[10px] font-semibold text-[#1B4332] leading-tight mb-0.5"
+                          >
+                            {row.displayBrand}
+                          </div>
+                        )}
+                        <div className="font-semibold text-[#161917] leading-snug break-words">
+                          {row.displayName}
+                        </div>
+                        {row.combinedSpecText && (
+                          <div className="text-[10px] font-medium text-[#161917]/70 mt-0.5 leading-snug">
+                            {row.combinedSpecText}
+                          </div>
+                        )}
+                        {row.isUnlisted && (
+                          <div
+                            data-testid="sheet-unlisted-tag"
+                            className="text-[10px] font-semibold text-[#7A5410] mt-0.5"
+                          >
+                            [{t.drawer.unlistedItemTag}]
+                          </div>
+                        )}
+                        {row.isRestock && (
+                          <div
+                            data-testid="sheet-stock-request-tag"
+                            className="text-[10px] font-semibold text-[#C1292E] mt-0.5"
+                          >
+                            [{t.catalog.stockRequestTag}]
+                          </div>
+                        )}
                       </div>
-                    )}
-                    {isUnlisted && (
-                      <div
-                        data-testid="sheet-unlisted-tag"
-                        className="text-[10px] font-semibold text-[#7A5410] mt-0.5"
-                      >
-                        [{t.drawer.unlistedItemTag}]
-                      </div>
-                    )}
-                    {isRestock && (
-                      <div
-                        data-testid="sheet-stock-request-tag"
-                        className="text-[10px] font-semibold text-[#C1292E] mt-0.5"
-                      >
-                        [{t.catalog.stockRequestTag}]
-                      </div>
-                    )}
+                    </div>
                   </td>
-                  <td className="py-2 px-2.5 text-[#161917]/80 align-top">{displayBrand}</td>
-                  <td className="py-2 px-2.5 text-right tabular-nums font-semibold align-top">
-                    {qtyDisplay}
+                  <td className="py-1.5 px-2.5 text-right tabular-nums font-semibold align-top pt-2">
+                    {row.qtyDisplay}
                   </td>
-                  <td className="py-2 px-2.5 text-[#161917]/80 align-top">{unitDisplay}</td>
+                  <td className="py-1.5 px-2.5 text-[#161917]/80 align-top pt-2">
+                    {row.unitDisplay}
+                  </td>
                 </tr>
               );
             })}
@@ -509,7 +652,7 @@ function InquirySheetDocument({
       </div>
 
       {/* 3. Required Clean Print Footer */}
-      <div className="mt-6 pt-3 border-t border-[#DDD7C8] flex items-center justify-between gap-4 text-[11px] font-medium text-[#161917]/80">
+      <div className="mt-5 pt-2.5 border-t border-[#DDD7C8] flex items-center justify-between gap-4 text-[11px] font-medium text-[#161917]/80">
         <p data-testid="print-sheet-footer">{t.inquirySheet.printFooterLine}</p>
       </div>
     </div>
@@ -520,6 +663,7 @@ export function InquirySheetModal({
   t,
   language,
   catalogById,
+  allGroups = [],
   isOpen,
   onClose,
   entries,
@@ -531,6 +675,11 @@ export function InquirySheetModal({
   onNotify,
 }: InquirySheetModalProps) {
   const fallbackTimerRef = useRef<number | null>(null);
+  const [failedThumbUrls, setFailedThumbUrls] = useState<Record<string, boolean>>({});
+
+  const handleThumbError = (url: string) => {
+    setFailedThumbUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
+  };
 
   useEffect(() => {
     return () => {
@@ -554,6 +703,7 @@ export function InquirySheetModal({
       t,
       language,
       catalogById,
+      allGroups,
       entries,
       referenceNumber,
       customerName,
@@ -612,12 +762,15 @@ export function InquirySheetModal({
           t={t}
           language={language}
           catalogById={catalogById}
+          allGroups={allGroups}
           entries={entries}
           referenceNumber={referenceNumber}
           customerName={customerName}
           customerPhone={customerPhone}
           projectRef={projectRef}
           notes={notes}
+          failedThumbUrls={failedThumbUrls}
+          onThumbError={handleThumbError}
         />
       </div>
 
@@ -675,12 +828,15 @@ export function InquirySheetModal({
                   t={t}
                   language={language}
                   catalogById={catalogById}
+                  allGroups={allGroups}
                   entries={entries}
                   referenceNumber={referenceNumber}
                   customerName={customerName}
                   customerPhone={customerPhone}
                   projectRef={projectRef}
                   notes={notes}
+                  failedThumbUrls={failedThumbUrls}
+                  onThumbError={handleThumbError}
                 />
               </div>
             </div>

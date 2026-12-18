@@ -93,7 +93,7 @@ export function VariantSelector({
   compact = false,
   borderless = false,
 }: VariantSelectorProps) {
-  if (group.variants.length <= 1) return null;
+  if (group.variants.length <= 1 && !group.isBrandScoped) return null;
 
   const rawMaterialOptions = getGroupMaterialOptions(group);
   const colourOptions = getGroupColourOptions(group);
@@ -112,9 +112,11 @@ export function VariantSelector({
     return true;
   });
 
-  const showMaterialRow = materialOptions.length > 1;
+  const showMaterialRow =
+    materialOptions.length > 1 || (Boolean(group.isBrandScoped) && materialOptions.length === 1);
   const showColourRow =
-    colourOptions.length > 1 && !(group.hasRedundantColours && showMaterialRow);
+    (colourOptions.length > 1 || (Boolean(group.isBrandScoped) && colourOptions.length === 1)) &&
+    !(group.hasRedundantColours && showMaterialRow);
   if (!showMaterialRow && !showColourRow) return null;
   const showResetButton = Boolean(group.overviewImage && !isOverviewMode && onResetOverview);
 

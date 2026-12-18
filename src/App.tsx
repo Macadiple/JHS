@@ -31,6 +31,7 @@ import {
   filterVisibleCatalogGroups,
   getGroupedCategoryCounts,
   groupCatalogProducts,
+  scopeGroupToBrand,
 } from './utils/productGrouping';
 import {
   SAVED_QUOTES_STORAGE_KEY,
@@ -232,13 +233,17 @@ export default function App() {
     }
   }, [syncStatus, debouncedSearchQuery, filteredGroups.length]);
 
+  useEffect(() => {
+    setSelectedVariantByGroup({});
+  }, [selectedBrand]);
+
   const activeModalGroup = useMemo(() => {
     if (!activeModalState) return null;
-    return (
-      groupedCatalog.find((g) => g.groupId === activeModalState.group.groupId) ??
-      null
+    const baseGroup = groupedCatalog.find(
+      (g) => g.groupId === activeModalState.group.groupId,
     );
-  }, [activeModalState, groupedCatalog]);
+    return baseGroup ? scopeGroupToBrand(baseGroup, selectedBrand) : null;
+  }, [activeModalState, groupedCatalog, selectedBrand]);
 
   const handleOpenGroupDetails = useCallback(
     (group: GroupedCatalogProduct, initialVariantId?: string) => {
@@ -469,6 +474,9 @@ export default function App() {
     const resolvedImageUrl =
       variant?.image ?? variant?.imageUrl ?? item.image ?? item.imageUrl;
 
+    const rawBrand = (variant ? variant.brand : item.brand)?.trim() ?? '';
+    const resolvedBrand = rawBrand && !rawBrand.includes(' · ') ? rawBrand : undefined;
+
     setQuoteEntries((prev) =>
       upsertQuoteEntry(prev, item.id, qty, unit, sizeSpec, isOutOfStock, {
         material: resolvedMaterial,
@@ -478,7 +486,7 @@ export default function App() {
         slNo: resolvedSlNo,
         imageUrl: resolvedImageUrl,
         savedName: item.name,
-        savedBrand: item.brand,
+        savedBrand: resolvedBrand,
       }),
     );
 
@@ -881,6 +889,7 @@ export default function App() {
         language={language}
         group={activeModalGroup}
         allGroups={groupedCatalog}
+        selectedBrand={selectedBrand}
         initialVariantId={activeModalState?.initialVariantId}
         selectedVariantId={
           activeModalGroup ? selectedVariantByGroup[activeModalGroup.groupId] : undefined
@@ -946,6 +955,7 @@ export default function App() {
         t={t}
         language={language}
         catalogById={catalogById}
+        allGroups={allCatalogGroups}
         isOpen={inquirySheetOpen}
         onClose={() => setInquirySheetOpen(false)}
         entries={quoteEntries}

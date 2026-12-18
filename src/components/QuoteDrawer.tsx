@@ -412,7 +412,6 @@ export function QuoteDrawer({
                 const baseDisplayName = liveItem?.name ?? entry.savedName ?? fallbackItem?.name;
                 if (!baseDisplayName) return null;
                 const displayName = formatQuoteItemDisplayName(baseDisplayName, entry);
-                const displayBrand = liveItem?.brand ?? entry.savedBrand ?? fallbackItem?.brand ?? '';
                 const rawPresets = liveItem
                   ? getSizeSpecPresets(liveItem)
                   : fallbackItem
@@ -445,6 +444,21 @@ export function QuoteDrawer({
                 const matchedVariant = multiVariantGroup
                   ? findMatchingVariantInGroup(entry, multiVariantGroup)
                   : undefined;
+                const displayBrand = (
+                  matchedVariant
+                    ? matchedVariant.brand
+                    : liveItem
+                      ? liveItem.brand
+                      : (entry.savedBrand ?? fallbackItem?.brand ?? '')
+                ).trim();
+                const hasDistinctVariantBrands = Boolean(
+                  multiVariantGroup &&
+                    new Set(
+                      multiVariantGroup.variants
+                        .map((v) => v.brand.trim().toLowerCase())
+                        .filter(Boolean),
+                    ).size > 1,
+                );
                 const resolvedCatalogItem = liveItem ?? fallbackItem;
                 const rawAvailableSizes = !isUnlisted
                   ? (matchedVariant?.availableSizes ??
@@ -624,10 +638,17 @@ export function QuoteDrawer({
                             <option value="">{t.drawer.standardAny}</option>
                           )}
                           {multiVariantGroup.variants.map((variant) => {
-                            const optionText =
+                            const baseOptionText =
                               getVariantDisplayDetail(multiVariantGroup, variant, {
                                 includeRedundantColour: true,
                               }) || variant.name;
+                            const variantBrandTrimmed = variant.brand.trim();
+                            const optionText =
+                              hasDistinctVariantBrands &&
+                              variantBrandTrimmed &&
+                              !baseOptionText.toLowerCase().includes(variantBrandTrimmed.toLowerCase())
+                                ? `${baseOptionText} (${variantBrandTrimmed})`
+                                : baseOptionText;
                             return (
                               <option key={variant.id} value={variant.id}>
                                 {optionText}

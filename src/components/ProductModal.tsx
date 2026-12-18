@@ -3,6 +3,7 @@ import { BellPlus, Check, MapPin, Minus, Plus, X } from 'lucide-react';
 import {
   STORE_INFO,
   getSizeSpecPresets,
+  type BrandFilter,
   type CatalogItem,
   type GroupedCatalogProduct,
   type ProductVariant,
@@ -12,9 +13,12 @@ import type { Language, Translations } from '../data/translations';
 import {
   areAvailableSizesCoveredByVariants,
   doesCardRequireModalSelection,
+  getGroupColourOptions,
+  getGroupMaterialOptions,
   getGroupOverviewStockStatus,
   getRelatedGroupedProducts,
   getVariantDisplayDetail,
+  scopeGroupToBrand,
 } from '../utils/productGrouping';
 import { getAllowedUnitsForProduct } from '../utils/sheetSync';
 import { ProductBadgePill } from './ProductBadgePill';
@@ -27,6 +31,7 @@ interface ProductModalProps {
   language: Language;
   group: GroupedCatalogProduct | null;
   allGroups: GroupedCatalogProduct[];
+  selectedBrand?: BrandFilter;
   initialVariantId?: string;
   selectedVariantId?: string | null;
   onSelectVariant: (groupId: string, variantId: string | null) => void;
@@ -46,8 +51,9 @@ interface ProductModalProps {
 export function ProductModal({
   t,
   language,
-  group,
+  group: rawGroup,
   allGroups,
+  selectedBrand = 'All Brands',
   initialVariantId,
   selectedVariantId,
   onSelectVariant,
@@ -56,6 +62,10 @@ export function ProductModal({
   onAddToQuote,
   onImageError,
 }: ProductModalProps) {
+  const group = useMemo(
+    () => (rawGroup ? (rawGroup.isBrandScoped ? rawGroup : scopeGroupToBrand(rawGroup, selectedBrand)) : null),
+    [rawGroup, selectedBrand],
+  );
   const [qty, setQty] = useState(1);
   const [qtyDraft, setQtyDraft] = useState('1');
   const [unit, setUnit] = useState<UnitOption>('Piece');
@@ -337,7 +347,7 @@ export function ProductModal({
   };
 
   const selectedVariantDetail =
-    !isOverviewMode && group.variants.length > 1
+    !isOverviewMode && (group.variants.length > 1 || Boolean(group.isBrandScoped))
       ? getVariantDisplayDetail(group, activeVariant)
       : undefined;
   const showDetailInTitle = Boolean(
@@ -347,6 +357,10 @@ export function ProductModal({
   const modalDisplayTitle = showDetailInTitle
     ? `${group.name} — ${selectedVariantDetail}`
     : group.name;
+  const showModalVariantSelector =
+    group.variants.length > 1 ||
+    (Boolean(group.isBrandScoped) &&
+      (getGroupColourOptions(group).length > 0 || getGroupMaterialOptions(group).length > 0));
 
   return (
     <div
@@ -404,7 +418,7 @@ export function ProductModal({
           />
 
           {/* Data-Driven Material / Colour Variant Selector (synced with Catalogue Card) */}
-          {group.variants.length > 1 && (
+          {showModalVariantSelector && (
             <div className="bg-white border border-[#DDD7C8] rounded-lg px-4 py-3.5">
               <VariantSelector
                 group={group}

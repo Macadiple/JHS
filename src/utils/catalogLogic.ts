@@ -345,6 +345,9 @@ const SECONDARY_BRAND_ORDER = [
   'Sigma',
   'Rasa',
   'Uberarch',
+  'Boss',
+  'Tiger',
+  'Zebra',
   'Gold Elephant',
   'China Star',
   'Crocodile & Konka',
@@ -923,13 +926,33 @@ export function formatQuoteSizeThicknessLabel(
   return parts.join(', ');
 }
 
+export function resolveQuoteEntryBrand(
+  entry: Pick<QuoteEntry, 'savedBrand' | 'unlisted'>,
+  item?: { brand?: string } | null,
+): string {
+  const raw = entry.unlisted
+    ? (entry.savedBrand ?? '')
+    : typeof item?.brand === 'string'
+      ? item.brand
+      : (entry.savedBrand ?? '');
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.includes(' · ')) return '';
+  if (GENERIC_NON_BRANDS.has(trimmed.toLowerCase())) return '';
+  return trimmed;
+}
+
 export function formatQuoteLine(
   index: number,
-  item: Pick<CatalogItem, 'name' | 'isOutOfStock' | 'stockStatus'>,
+  item: Pick<CatalogItem, 'name' | 'isOutOfStock' | 'stockStatus'> & { brand?: string },
   entry: QuoteEntry,
 ): string {
   const unitText = formatCompactUnit(entry.unit, entry.qty);
   const lineItemName = formatQuoteItemDisplayName(item.name, entry);
+  const effectiveBrand = resolveQuoteEntryBrand(entry, item);
+  const brandSuffix =
+    effectiveBrand && !containsWholeBrandToken(lineItemName, effectiveBrand)
+      ? ` (${effectiveBrand})`
+      : '';
   const sizeThicknessText = formatQuoteSizeThicknessLabel(entry);
   const sizeThicknessSuffix = sizeThicknessText ? ` (${sizeThicknessText})` : '';
   const noteText = formatQuoteEntryNote(entry, { omitVariant: true });
@@ -940,7 +963,7 @@ export function formatQuoteLine(
     (entry.restockInquiry || item.isOutOfStock || item.stockStatus === 'Out of Stock')
       ? ' [STOCK REQUEST - CURRENTLY OUT OF STOCK]'
       : '';
-  return `${index + 1}. ${lineItemName}${sizeThicknessSuffix}, ${entry.qty} ${unitText}${noteSuffix}${unlistedTag}${restockTag}`;
+  return `${index + 1}. ${lineItemName}${brandSuffix}${sizeThicknessSuffix}, ${entry.qty} ${unitText}${noteSuffix}${unlistedTag}${restockTag}`;
 }
 
 export interface UpsertQuoteOptions {
@@ -1247,18 +1270,20 @@ export function applyVariantToQuoteEntry(
     const resolvedImage = normalizeProductImageUrl(
       variant.image ?? variant.imageUrl ?? group.imageUrl ?? group.image,
     );
+    const variantBrand = variant.brand.trim();
     const next: QuoteEntry = {
       ...entry,
       itemId: variant.itemId,
       slNo: variant.slNo,
       savedName: group.name,
-      savedBrand: variant.brand,
+      savedBrand: variantBrand || undefined,
       imageUrl: resolvedImage || undefined,
       restockInquiry: variant.isOutOfStock ? true : undefined,
       material: variant.material || undefined,
       colour: variant.colour || undefined,
       finish: undefined,
     };
+    if (!next.savedBrand) delete next.savedBrand;
     if (!next.material) delete next.material;
     if (!next.colour) delete next.colour;
     if (!next.finish) delete next.finish;
@@ -1318,7 +1343,9 @@ export function buildDuplicateVariantQuoteEntry(
         ...(variantImage ? { imageUrl: variantImage } : {}),
         ...(nextUnselectedVariant.isOutOfStock ? { restockInquiry: true } : {}),
         savedName: group.name,
-        savedBrand: nextUnselectedVariant.brand,
+        ...(nextUnselectedVariant.brand.trim()
+          ? { savedBrand: nextUnselectedVariant.brand.trim() }
+          : {}),
       };
       const nextEntries = [
         ...entries.slice(0, insertedIndex),
@@ -1418,6 +1445,7 @@ export function buildWhatsAppQuoteMessage(params: {
       : entry.savedName
         ? {
             name: entry.savedName,
+            ...(entry.savedBrand ? { brand: entry.savedBrand } : {}),
             isOutOfStock: false,
             stockStatus: 'Call to Confirm' as const,
           }
@@ -1523,6 +1551,7 @@ export function formatQuoteRequestText(params: {
       : entry.savedName
         ? {
             name: entry.savedName,
+            ...(entry.savedBrand ? { brand: entry.savedBrand } : {}),
             isOutOfStock: false,
             stockStatus: 'Call to Confirm' as const,
           }
