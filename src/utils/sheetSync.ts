@@ -347,15 +347,31 @@ const KNOWN_BRAND_MATCHERS: Array<{ pattern: RegExp; brand: string }> = [
   { pattern: /\brooftex\b/i, brand: 'Rooftex' },
   { pattern: /\bsprayway\b/i, brand: 'Sprayway' },
   { pattern: /\besab\b/i, brand: 'ESAB' },
+  { pattern: /\btiger\b/i, brand: 'Tiger' },
+  { pattern: /\bzebra\b/i, brand: 'Zebra' },
   { pattern: /\bsalam\b/i, brand: 'Salam' },
   { pattern: /\bcrystal\b/i, brand: 'Crystal' },
   { pattern: /\bchina\s*&\s*korea\b/i, brand: 'China & Korea' },
   { pattern: /\bgolden\b/i, brand: 'Golden' },
   { pattern: /\bindian\b/i, brand: 'Indian' },
-  { pattern: /\bstainless\s+steel\b/i, brand: 'Stainless Steel' },
-  { pattern: /\bbrass\b/i, brand: 'Brass' },
-  { pattern: /\(all\)|others\s*\/\s*all|other\s*&\s*all/i, brand: 'Assorted' },
 ];
+
+const PLACEHOLDER_BRAND_VALUES = new Set([
+  'standard',
+  'assorted',
+  'other',
+  'others',
+  'stainless steel',
+  'brass',
+]);
+
+export function normalizeSheetBrand(rawBrand?: string | null): string {
+  const trimmed = (rawBrand ?? '').trim();
+  if (!trimmed || EMPTY_SPEC_PLACEHOLDER.test(trimmed)) {
+    return '';
+  }
+  return trimmed;
+}
 
 export function inferBrandFromName(name: string): string {
   for (const matcher of KNOWN_BRAND_MATCHERS) {
@@ -363,7 +379,7 @@ export function inferBrandFromName(name: string): string {
       return matcher.brand;
     }
   }
-  return 'Standard';
+  return '';
 }
 
 export function cleanCustomerNote(rawNote?: string): string | undefined {
@@ -923,10 +939,8 @@ export function parseGoogleSheetCsv(
   const cols = detectHeaderColumns(rows);
   if (!cols) return [];
 
-  const fallbackByCode = new Map<string, CatalogItem>();
   const fallbackByName = new Map<string, CatalogItem>();
   for (const item of fallbackCatalog) {
-    fallbackByCode.set(item.itemCode.trim().toUpperCase(), item);
     fallbackByName.set(normalizeNameKey(item.name), item);
   }
 
@@ -954,9 +968,10 @@ export function parseGoogleSheetCsv(
       cols.ledgerPageIdx >= 0 ? (row[cols.ledgerPageIdx] ?? '').trim() : '';
     const ledgerPage = rawLedgerPage && rawLedgerPage !== '-' ? rawLedgerPage : undefined;
 
-    const matchedSeed =
-      fallbackByName.get(normalizeNameKey(rawName)) ??
-      fallbackByCode.get(itemCode.toUpperCase());
+    // Match fallback seed strictly by exact normalized product name — never by SL No,
+    // because renumbered Google Sheet rows (e.g. SL 79 Pipe Wrench vs old SL 79 Tower Bolt)
+    // must never inherit an unrelated product's brand, keywords, or notes.
+    const matchedSeed = fallbackByName.get(normalizeNameKey(rawName));
 
     const rawCategory = cols.categoryIdx >= 0 ? (row[cols.categoryIdx] ?? '').trim() : '';
     const category = rawCategory
@@ -982,8 +997,14 @@ export function parseGoogleSheetCsv(
     const stockStatus = mapSheetStockStatus(rawStatus, rawCurrentStock, rawReorderLevel);
     const isOutOfStock = stockStatus === 'Out of Stock';
 
-    const rawBrand = cols.brandIdx >= 0 ? (row[cols.brandIdx] ?? '').trim() : '';
-    const brand = rawBrand || matchedSeed?.brand || inferBrandFromName(rawName);
+    const matchedSeedBrand =
+      matchedSeed?.brand && !PLACEHOLDER_BRAND_VALUES.has(matchedSeed.brand.trim().toLowerCase())
+        ? matchedSeed.brand.trim()
+        : '';
+    const brand =
+      cols.brandIdx >= 0
+        ? normalizeSheetBrand(row[cols.brandIdx])
+        : inferBrandFromName(rawName) || matchedSeedBrand;
 
     const rawNote = cols.notesIdx >= 0 ? row[cols.notesIdx] : undefined;
     const parsedNoteSpecs = parseSheetNoteSpecs(rawNote);

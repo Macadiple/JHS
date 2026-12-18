@@ -73,7 +73,8 @@ function buildStandalonePrintableHtml({
       const baseDisplayName = liveItem?.name ?? entry.savedName ?? fallbackItem?.name;
       if (!baseDisplayName) return '';
       const displayName = formatQuoteItemDisplayName(baseDisplayName, entry);
-      const displayBrand = liveItem?.brand ?? entry.savedBrand ?? fallbackItem?.brand ?? '—';
+      const displayBrand =
+        (liveItem?.brand || entry.savedBrand || fallbackItem?.brand || '').trim() || '—';
       const isRestock =
         !isUnlisted &&
         Boolean(
@@ -426,7 +427,8 @@ function InquirySheetDocument({
               const baseDisplayName = liveItem?.name ?? entry.savedName ?? fallbackItem?.name;
               if (!baseDisplayName) return null;
               const displayName = formatQuoteItemDisplayName(baseDisplayName, entry);
-              const displayBrand = liveItem?.brand ?? entry.savedBrand ?? fallbackItem?.brand ?? '—';
+              const displayBrand =
+                (liveItem?.brand || entry.savedBrand || fallbackItem?.brand || '').trim() || '—';
               const isRestock =
                 !isUnlisted &&
                 Boolean(

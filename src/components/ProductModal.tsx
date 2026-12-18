@@ -11,6 +11,7 @@ import {
 import type { Language, Translations } from '../data/translations';
 import {
   areAvailableSizesCoveredByVariants,
+  doesCardRequireModalSelection,
   getGroupOverviewStockStatus,
   getRelatedGroupedProducts,
   getVariantDisplayDetail,
@@ -226,10 +227,13 @@ export function ProductModal({
   if (!group || !activeVariant || !activeCatalogItem) return null;
 
   const handleAddRelated = (relGroup: GroupedCatalogProduct, relVariant: ProductVariant) => {
-    const relSizes = relVariant.availableSizes ?? relGroup.availableSizes ?? [];
-    const relThicknesses =
-      relVariant.availableThicknesses ?? relGroup.availableThicknesses ?? [];
-    if (relSizes.length > 0 || relThicknesses.length > 0) {
+    if (
+      doesCardRequireModalSelection({
+        group: relGroup,
+        activeVariant: relVariant,
+        isOverviewMode: false,
+      })
+    ) {
       onSelectRelated(relGroup, relVariant.id);
       return;
     }
@@ -427,12 +431,19 @@ export function ProductModal({
               </dd>
             </div>
 
-            <div className="bg-white border border-[#DDD7C8] rounded-lg p-3.5">
-              <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#161917]/55">
-                {t.modal.brandType}
-              </dt>
-              <dd className="font-medium text-[#1B4332] mt-1">{activeCatalogItem.brand}</dd>
-            </div>
+            {activeCatalogItem.brand?.trim() && (
+              <div
+                data-testid="modal-brand-box"
+                className="bg-white border border-[#DDD7C8] rounded-lg p-3.5"
+              >
+                <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#161917]/55">
+                  {t.modal.brandType}
+                </dt>
+                <dd className="font-medium text-[#1B4332] mt-1">
+                  {activeCatalogItem.brand.trim()}
+                </dd>
+              </div>
+            )}
 
             <div className="bg-white border border-[#DDD7C8] rounded-lg p-3.5">
               <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#161917]/55">
@@ -445,7 +456,11 @@ export function ProductModal({
               </dd>
             </div>
 
-            <div className="bg-white border border-[#DDD7C8] rounded-lg p-3.5">
+            <div
+              className={`bg-white border border-[#DDD7C8] rounded-lg p-3.5 ${
+                activeCatalogItem.brand?.trim() ? '' : 'sm:col-span-2'
+              }`}
+            >
               <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#161917]/55">
                 {t.modal.pricingAvailability}
               </dt>

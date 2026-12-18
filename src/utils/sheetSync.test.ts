@@ -9,10 +9,12 @@ import {
   clearLiveCatalogCache,
   fetchLiveCatalog,
   filterStorefrontItemsWithImages,
+  inferBrandFromName,
   isValidProductImageUrl,
   mapSheetCategory,
   mapSheetStockStatus,
   mapSheetUnit,
+  normalizeSheetBrand,
   parseCsvRows,
   parseGoogleSheetCsv,
 } from './sheetSync';
@@ -358,4 +360,58 @@ test('filterStorefrontItemsWithImages hides blank/placeholder images while prese
   // Sibling variant inherits the valid group fallback image
   assert.equal(visible[1].image, '/products/albion-lock-chrome.jpg');
 });
+
+test('parseGoogleSheetCsv keeps blank/placeholder brands empty and never bleeds fallback brands like Salam across SL numbers', () => {
+  assert.equal(normalizeSheetBrand(''), '');
+  assert.equal(normalizeSheetBrand('   '), '');
+  assert.equal(normalizeSheetBrand('—'), '');
+  assert.equal(normalizeSheetBrand('-'), '');
+  assert.equal(normalizeSheetBrand('N/A'), '');
+  assert.equal(normalizeSheetBrand(null), '');
+  assert.equal(normalizeSheetBrand(undefined), '');
+  assert.equal(normalizeSheetBrand('Tiger'), 'Tiger');
+
+  assert.equal(inferBrandFromName('Pipe Wrench'), '');
+  assert.equal(inferBrandFromName('Door Hinges (Black)'), '');
+  assert.equal(inferBrandFromName('Albion Door Cylinder Lock'), 'Albion');
+  assert.equal(inferBrandFromName('Tiger Saw Blade'), 'Tiger');
+  assert.equal(inferBrandFromName('Zebra Brush'), 'Zebra');
+
+  // 1. Live sheet without a Brand column (SL 79/80 Pipe Wrench must NEVER inherit SL 79 Salam / SL 80 Brass!)
+  const noBrandColCsv = [
+    'SL No,Category,Product Name,Unit,Status,Parent Product,Material / Spec,Colour,Image URL',
+    '79,"Hand Tools, Welding & Ladders",Pipe Wrench,Piece,Pending Count,Pipe Wrench,10",Red,/products/pipe-wrench-10.jpg',
+    '80,"Hand Tools, Welding & Ladders",Pipe Wrench,Piece,Pending Count,Pipe Wrench,14",Yellow,/products/pipe-wrench-14.jpg',
+    '35,"Door, Window & Furniture Fittings",Door Hinges (Black),Piece,Pending Count,Door Hinges,,Black,/products/door-hinges-matte-black.jpg',
+    '02,"Locks, Latches & Security",Albion Door Cylinder Lock,Piece,In Stock,Albion Door Cylinder Lock,,,/products/albion-cylindrical-lock.jpg',
+    '42,"Adhesives, Sealants & Finishes",Dr. Fixit LW (Pidiproof LW+),Tin,In Stock,Dr. Fixit LW (Pidiproof LW+),,,/products/dr.fixit-lw.webp',
+    '55,"Adhesives, Sealants & Finishes",Fevicol-SH Glue,Jar,In Stock,Fevicol-SH Glue,,,/products/fevicol-sh.webp',
+    '63,"Locks, Latches & Security",Guli Dead Bolt Lock,Piece,In Stock,Guli Dead Bolt Lock,,,/products/guli-deadbolt-lock-default.jpg',
+  ].join('\n');
+
+  const noBrandItems = parseGoogleSheetCsv(noBrandColCsv, CATALOG_ITEMS);
+  assert.equal(noBrandItems[0].brand, ''); // SL 79 Pipe Wrench -> empty, NOT Salam
+  assert.equal(noBrandItems[1].brand, ''); // SL 80 Pipe Wrench -> empty, NOT Brass
+  assert.equal(noBrandItems[2].brand, ''); // SL 35 Door Hinges -> empty, NOT Fevicol
+  assert.equal(noBrandItems[3].brand, 'Albion');
+  assert.equal(noBrandItems[4].brand, 'Dr. Fixit');
+  assert.equal(noBrandItems[5].brand, 'Fevicol');
+  assert.equal(noBrandItems[6].brand, 'Guli');
+
+  // 2. Sheet with an explicit Brand column: blank / "—" cells stay empty, real brands render cleanly
+  const withBrandColCsv = [
+    'SL No,Category,Product Name,Brand,Unit,Status',
+    '79,"Hand Tools, Welding & Ladders",Pipe Wrench,,Piece,In Stock',
+    '80,"Hand Tools, Welding & Ladders",Pipe Wrench 14",—,Piece,In Stock',
+    '81,"Hand Tools, Welding & Ladders",Tiger Blade,Tiger,Piece,In Stock',
+    '82,"Hand Tools, Welding & Ladders",Zebra Brush,Zebra,Piece,In Stock',
+  ].join('\n');
+
+  const brandItems = parseGoogleSheetCsv(withBrandColCsv, CATALOG_ITEMS);
+  assert.equal(brandItems[0].brand, '');
+  assert.equal(brandItems[1].brand, '');
+  assert.equal(brandItems[2].brand, 'Tiger');
+  assert.equal(brandItems[3].brand, 'Zebra');
+});
+
 

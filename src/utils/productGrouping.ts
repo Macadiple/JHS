@@ -581,9 +581,15 @@ export function groupCatalogProducts(items: CatalogItem[]): GroupedCatalogProduc
       variants.map((v) => v.colour?.trim()).filter((c): c is string => Boolean(c)),
     );
 
-    const distinctBrands = new Set(variants.map((v) => v.brand).filter(Boolean));
+    const distinctBrands = new Set(
+      variants.map((v) => v.brand.trim()).filter(Boolean),
+    );
     const resolvedBrand =
-      distinctBrands.size === 1 ? Array.from(distinctBrands)[0] : g.brand;
+      distinctBrands.size === 1
+        ? Array.from(distinctBrands)[0]
+        : distinctBrands.size === 0
+          ? ''
+          : g.brand.trim();
 
     // For a single-row group that came from an auto rule (e.g. if only SL 57 was in a custom test CSV),
     // keep the original row name so it still reads naturally.

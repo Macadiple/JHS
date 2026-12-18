@@ -39,7 +39,10 @@ import {
   trackAnalyticsEvent,
   type QuoteEntry,
 } from '../utils/catalogLogic';
-import { getVariantDisplayDetail } from '../utils/productGrouping';
+import {
+  areAvailableSizesCoveredByVariants,
+  getVariantDisplayDetail,
+} from '../utils/productGrouping';
 import { getAllowedUnitsForProduct } from '../utils/sheetSync';
 import {
   formatDefaultSavedQuoteLabel,
@@ -443,12 +446,17 @@ export function QuoteDrawer({
                   ? findMatchingVariantInGroup(entry, multiVariantGroup)
                   : undefined;
                 const resolvedCatalogItem = liveItem ?? fallbackItem;
-                const availableSizes = !isUnlisted
+                const rawAvailableSizes = !isUnlisted
                   ? (matchedVariant?.availableSizes ??
                       resolvedCatalogItem?.availableSizes ??
                       matchingGroup?.availableSizes ??
                       [])
                   : [];
+                const availableSizes =
+                  matchingGroup &&
+                  areAvailableSizesCoveredByVariants(matchingGroup, rawAvailableSizes)
+                    ? []
+                    : rawAvailableSizes;
                 const availableThicknesses = !isUnlisted
                   ? (matchedVariant?.availableThicknesses ??
                       resolvedCatalogItem?.availableThicknesses ??
@@ -540,7 +548,11 @@ export function QuoteDrawer({
                               {displayBrand}
                             </div>
                           )}
-                          <div className="font-semibold text-sm text-[#161917] mt-0.5 leading-snug break-words">
+                          <div
+                            className={`font-semibold text-sm text-[#161917] leading-snug break-words ${
+                              displayBrand ? 'mt-0.5' : ''
+                            }`}
+                          >
                             {displayName}
                           </div>
                           {showSpecSubtitle && (

@@ -824,10 +824,19 @@ export function CatalogSection({
                   </button>
 
                   {/* 1. Small Muted Brand + Clean Inline Stock Indicator */}
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-[#161917]/65 truncate">
-                      {activeItem.brand}
-                    </span>
+                  <div
+                    className={`flex items-center gap-2 ${
+                      activeItem.brand?.trim() ? 'justify-between' : 'justify-end'
+                    }`}
+                  >
+                    {activeItem.brand?.trim() && (
+                      <span
+                        data-testid="card-brand-label"
+                        className="text-xs font-medium text-[#161917]/65 truncate"
+                      >
+                        {activeItem.brand.trim()}
+                      </span>
+                    )}
                     <StockStatusBadge
                       status={displayStockStatus}
                       t={t}
@@ -1068,9 +1077,11 @@ export function CatalogSection({
                             />
                           </button>
                           <div className="min-w-0">
-                            <div className="text-[11px] font-medium text-[#161917]/65">
-                              {activeItem.brand}
-                            </div>
+                            {activeItem.brand?.trim() && (
+                              <div className="text-[11px] font-medium text-[#161917]/65">
+                                {activeItem.brand.trim()}
+                              </div>
+                            )}
                             <div className="flex flex-wrap items-center gap-1.5">
                               <button
                                 type="button"
